@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>webMine 交互原型优化方案 v2</title>
+<style>
+:root{
+  --bg:#0A1628; --bg2:#0C1C30; --panel:#102A42; --panel2:#14314C; --panel3:#17395A;
+  --line:#1E3A52; --line2:#2B4D6B;
+  --text:#E6EDF5; --text2:#9FB3C8; --text3:#6B8299;
+  --cyan:#00D4FF; --cyan2:#0891B2; --cyan-bg:rgba(0,212,255,.10); --cyan-bd:rgba(0,212,255,.35);
+  --green:#22C55E; --green-bg:rgba(34,197,94,.12);
+  --amber:#F59E0B; --amber-bg:rgba(245,158,11,.12);
+  --red:#EF4444; --red-bg:rgba(239,68,68,.12);
+  --violet:#A78BFA;
+  --mono:"Consolas","Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:14px/1.75 "Microsoft YaHei","PingFang SC",-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#1E3A52;border-radius:5px}
+::-webkit-scrollbar-thumb:hover{background:#2B4D6B}
+
+/* ===== 布局 ===== */
+.doc{display:flex;height:100vh;overflow:hidden}
+.doc-side{width:252px;flex:none;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.side-brand{height:56px;display:flex;align-items:center;gap:9px;padding:0 18px;border-bottom:1px solid var(--line);flex:none}
+.side-brand .dot{width:20px;height:20px;border-radius:3px;background:linear-gradient(135deg,#00D4FF,#0891B2);position:relative;flex:none}
+.side-brand .dot::after{content:"";position:absolute;inset:5px;border:1.5px solid #06141F;border-radius:1px}
+.side-brand b{font-size:13.5px;letter-spacing:.02em}
+.side-brand em{font-size:9px;color:var(--text3);font-style:normal;display:block;letter-spacing:.1em}
+.toc{flex:1;overflow-y:auto;padding:12px 0 30px}
+.toc a{display:block;padding:5px 18px 5px 26px;font-size:12.5px;color:var(--text2);text-decoration:none;border-left:2px solid transparent;line-height:1.6}
+.toc a:hover{background:var(--panel);color:var(--text)}
+.toc a.on{color:var(--cyan);border-left-color:var(--cyan);background:var(--cyan-bg)}
+.toc a.lv2{padding-left:40px;font-size:11.5px;color:var(--text3)}
+.toc a.lv2:hover{color:var(--text2)}
+.toc .grp{padding:12px 18px 5px;font-size:10px;color:var(--text3);letter-spacing:.14em}
+
+.doc-main{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
+.wrap{max-width:1120px;margin:0 auto;padding:0 36px}
+
+/* ===== 封面 ===== */
+.hero{padding:64px 0 40px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;left:-120px;top:-160px;width:560px;height:560px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,212,255,.12),transparent 65%);pointer-events:none}
+.hero .kick{font-family:var(--mono);font-size:11px;color:var(--cyan2);letter-spacing:.2em;margin-bottom:14px}
+.hero h1{font-size:34px;line-height:1.35;font-weight:700;letter-spacing:-.01em;margin-bottom:16px}
+.hero h1 em{font-style:normal;color:var(--cyan)}
+.hero .lede{font-size:14.5px;color:var(--text2);line-height:1.95;max-width:820px}
+.hero .meta{margin-top:26px;display:flex;gap:26px;flex-wrap:wrap;font-size:11.5px;color:var(--text3)}
+.hero .meta b{color:var(--text2);font-weight:600}
+
+/* ===== 章节 ===== */
+section{padding:44px 0 8px;border-bottom:1px solid #14283C}
+section#s1-2,section#s1-3{padding-top:30px;border-bottom:none}
+section:last-child{border-bottom:none}
+h2{font-size:23px;font-weight:700;margin-bottom:8px;letter-spacing:-.01em;display:flex;align-items:baseline;gap:11px}
+h2 .no{font-family:var(--mono);font-size:13px;color:var(--cyan2);font-weight:400}
+h2 .tag{font-size:10.5px;color:var(--text3);font-weight:400;border:1px solid var(--line2);border-radius:3px;padding:1px 7px;letter-spacing:.06em}
+h3{font-size:16px;font-weight:600;margin:30px 0 12px;color:var(--text);display:flex;align-items:center;gap:9px}
+h3::before{content:"";width:3px;height:14px;background:var(--cyan);border-radius:2px;flex:none}
+h4{font-size:13.5px;font-weight:600;margin:20px 0 8px;color:var(--text2)}
+p{color:var(--text2);margin-bottom:12px;line-height:1.95}
+p.lead{font-size:15px;color:var(--text);line-height:1.9;margin-bottom:18px}
+strong{color:var(--text);font-weight:600}
+code{font-family:var(--mono);font-size:12.5px;background:#0E2740;border:1px solid var(--line);border-radius:3px;padding:1px 5px;color:#7DD3FC}
+ul,ol{color:var(--text2);margin:0 0 14px 20px;line-height:2}
+li{margin-bottom:3px}
+li::marker{color:var(--cyan2)}
+
+/* ===== 组件 ===== */
+.kpirow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 8px}
+@media(max-width:900px){.kpirow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:14px 15px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cyan);opacity:.6}
+.kpi.bad::after{background:var(--red)}
+.kpi.good::after{background:var(--green)}
+.kpi .k{font-size:11px;color:var(--text3);margin-bottom:8px}
+.kpi .v{font-size:26px;font-weight:700;font-family:var(--mono);letter-spacing:-.02em;line-height:1.1}
+.kpi .v small{font-size:12px;font-weight:400;color:var(--text3);margin-left:3px;font-family:inherit}
+.kpi .f{margin-top:6px;font-size:10.5px;color:var(--text3)}
+
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px;margin:14px 0 18px;background:var(--panel);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+table.tb th{text-align:left;font-weight:600;font-size:11.5px;color:var(--cyan);background:#0E2740;padding:10px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.tb td{padding:9px 12px;border-bottom:1px solid #16304A;color:var(--text2);vertical-align:top;line-height:1.75}
+table.tb tr:last-child td{border-bottom:none}
+table.tb tr:hover td{background:#122C46}
+table.tb td.c,table.tb th.c{text-align:center}
+table.tb td.s{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+table.tb b{color:var(--text)}
+
+.pill{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:3px;border:1px solid transparent;white-space:nowrap;line-height:18px}
+.p-red{background:var(--red-bg);color:#FCA5A5;border-color:rgba(239,68,68,.3)}
+.p-amb{background:var(--amber-bg);color:#FCD34D;border-color:rgba(245,158,11,.3)}
+.p-grn{background:var(--green-bg);color:#86EFAC;border-color:rgba(34,197,94,.3)}
+.p-cyn{background:var(--cyan-bg);color:#7DD3FC;border-color:var(--cyan-bd)}
+.p-vio{background:rgba(167,139,250,.12);color:var(--violet);border-color:rgba(167,139,250,.3)}
+.p-gry{background:#16304A;color:var(--text3);border-color:var(--line)}
+
+.box{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:16px 18px;margin:14px 0}
+.box.warn{border-left:3px solid var(--amber);background:linear-gradient(100deg,rgba(245,158,11,.05),var(--panel))}
+.box.info{border-left:3px solid var(--cyan);background:linear-gradient(100deg,rgba(0,212,255,.05),var(--panel))}
+.box.err{border-left:3px solid var(--red);background:linear-gradient(100deg,rgba(239,68,68,.05),var(--panel))}
+.box .bt{font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px;display:flex;align-items:center;gap:7px}
+.box .bd{font-size:12.5px;color:var(--text2);line-height:1.9}
+
+/* 前后对比图 */
+figure{margin:18px 0 22px}
+.wire{background:#081726;border:1px solid var(--line);border-radius:5px;padding:0;overflow:hidden}
+.wire svg{display:block;width:100%;height:auto}
+figcaption{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.7;padding-left:2px}
+figcaption b{color:var(--text2);font-weight:600}
+
+/* 联动机制卡片 */
+.lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+@media(max-width:900px){.lgrid{grid-template-columns:1fr}}
+.lcard{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:15px 16px;position:relative}
+.lcard .lh{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.lcard .lid{font-family:var(--mono);font-size:11px;color:#04141F;background:var(--cyan);border-radius:3px;padding:1px 7px;font-weight:700}
+.lcard .lt{font-size:13.5px;font-weight:600}
+.lcard .ld{font-size:12px;color:var(--text2);line-height:1.85}
+.lcard .lm{margin-top:9px;font-size:11px;color:var(--text3);border-top:1px dashed #16304A;padding-top:8px}
+
+.rule{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed #14283C}
+.rule:last-child{border-bottom:none}
+.rule .rn{font-family:var(--mono);font-size:12px;color:var(--cyan);flex:none;width:22px;font-weight:700}
+.rule .rb{font-size:12.5px;color:var(--text2);line-height:1.85}
+.rule .rb b{color:var(--text)}
+
+/* 步骤条 */
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 16px}
+.flow .st{background:var(--panel2);border:1px solid var(--line2);border-radius:3px;padding:4px 9px;font-size:11.5px;color:var(--text2);white-space:nowrap}
+.flow .st.hit{background:var(--red-bg);border-color:rgba(239,68,68,.35);color:#FCA5A5}
+.flow .st.ok{background:var(--cyan-bg);border-color:var(--cyan-bd);color:var(--cyan)}
+.flow .ar{color:var(--line2);font-size:11px}
+
+/* 演示区 */
+.demo{background:#081726;border:1px solid var(--line2);border-radius:6px;overflow:hidden;margin:18px 0 8px}
+.demo-hd{height:38px;display:flex;align-items:center;gap:9px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600}
+.demo-hd .hint{margin-left:auto;font-size:11px;color:var(--text3);font-weight:400}
+.demo-bd{padding:14px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;background:#0A1A2C}
+@media(max-width:980px){.demo-bd{grid-template-columns:1fr}}
+.mono{font-family:var(--mono)}
+.txt3{color:var(--text3)}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<aside class="doc-side">
+  <div class="side-brand">
+    <div class="dot"></div>
+    <div><b>webMine v2</b><em>交互原型优化方案</em></div>
+  </div>
+  <nav class="toc" id="toc">
+    <div class="grp">诊断</div>
+    <a href="#s0">00 结论摘要</a>
+    <a href="#s1">01 现状评估</a>
+    <a href="#s1-1" class="lv2">1.1 做对了什么</a>
+    <a href="#s1-2" class="lv2">1.2 七个硬伤</a>
+    <a href="#s1-3" class="lv2">1.3 六维评分</a>
+    <div class="grp">设计</div>
+    <a href="#s2">02 优化总原则</a>
+    <a href="#s3">03 图数联动机制</a>
+    <a href="#s3-1" class="lv2">3.1 四类联动</a>
+    <a href="#s3-2" class="lv2">3.2 状态与反模式</a>
+    <a href="#s3-3" class="lv2">3.3 数据流与性能</a>
+    <a href="#s4">04 分模块图形化</a>
+    <a href="#s4-1" class="lv2">4.1 全局与坐标系</a>
+    <a href="#s4-2" class="lv2">4.2 地质数据</a>
+    <a href="#s4-3" class="lv2">4.3 圈矿与储量</a>
+    <a href="#s4-4" class="lv2">4.4 表面模型与算量</a>
+    <a href="#s4-5" class="lv2">4.5 地下测量与成图</a>
+    <a href="#s4-6" class="lv2">4.6 报表与平台</a>
+    <div class="grp">验证</div>
+    <a href="#s5">05 改造前后对比</a>
+    <a href="#s6">06 可操作演示</a>
+    <a href="#s7">07 实施建议</a>
+  </nav>
+</aside>
+
+<main class="doc-main" id="main">
+
+<div class="wrap">
+<div class="hero">
+  <div class="kick">WEBMINE · PROTOTYPE REVIEW &amp; REDESIGN · V2</div>
+  <h1>从「填表」到「在图上做」<br><em>交互原型优化方案</em></h1>
+  <p class="lede">
+    v1 原型把 62 项功能铺完了，业务流程是通的，但交互形态还停留在「表格 + 按钮」。
+    本方案要解决的不是页面数量，而是一个更根本的问题：<b>矿山的业务对象全都有位置关系，而我们的界面让用户用文字去描述位置。</b>
+    方案给出四类图数联动机制、八个模块的图形化改造清单，以及可现场点击验证的演示。
+  </p>
+  <div class="meta">
+    <span><b>评估对象</b> v1 原型 52 页 / 13 个高保真</span>
+    <span><b>改造范围</b> 8 模块 · 19 个页面</span>
+    <span><b>新增机制</b> L1–L4 联动规范</span>
+    <span><b>版本</b> 2026-11-05</span>
+  </div>
+</div>
+</div>
+
+<section id="s0"><div class="wrap">
+<h2><span class="no">00</span>结论摘要<span class="tag">先看这页</span></h2>
+
+<p class="lead">
+  v1 的骨架是对的，问题在于<b>图形化程度只有三成，且图与数各说各话</b>。
+  优化不需要推翻重做，只需要补上一套「选中态 + 双向联动」的机制，再把 19 个关键操作从表格搬到画布上。
+</p>
+
+<div class="kpirow">
+  <div class="kpi bad"><div class="k">有实质图形的页面</div><div class="v">4<small>/ 13</small></div><div class="f">仅 PG-40 / 47 / 62 / 66，占 31%</div></div>
+  <div class="kpi bad"><div class="k">真正的双向联动</div><div class="v">0<small>处</small></div><div class="f">现有联动全部为单向、一次性</div></div>
+  <div class="kpi"><div class="k">待图形化改造</div><div class="v">19<small>页</small></div><div class="f">其中 6 页为 P0 必改</div></div>
+  <div class="kpi good"><div class="k">可复用的正确设计</div><div class="v">5<small>项</small></div><div class="f">三栏骨架、规则上界面等</div></div>
+</div>
+
+<div class="box info">
+  <div class="bt">一句话主张</div>
+  <div class="bd">
+    凡是<b>有坐标、有几何、有空间关系</b>的数据，默认给图形视图，操作在图上完成；
+    表格退化为「口径、汇总与审计」的载体，不再承担主要的录入与判断工作。
+  </div>
+</div>
+
+<h3>三个判断</h3>
+<table class="tb">
+  <thead><tr><th style="width:120px">判断</th><th>依据</th><th style="width:330px">对应动作</th></tr></thead>
+  <tbody>
+    <tr><td><b>图形不是装饰</b></td><td>13 个高保真页里 9 个是「工具栏 + 表格」，用户在脑子里把数字还原成形状。测量步距录入、块段划分、DTM 生成这三个最费脑的活，恰恰一个图形都没有。</td><td>P0：步距图形录入、块段画布、DTM 三视图，先补这三处</td></tr>
+    <tr><td><b>联动不是高亮</b></td><td>v1 的「联动」只是「点树 → 换高亮色」。图上点图形不会回选表格，表格筛选不会影响图形，图上编辑不回写数据。</td><td>建立 L1–L4 四类联动 + 全局单一选中态，作为框架能力而非页面特性</td></tr>
+    <tr><td><b>状态要能看见</b></td><td>「数据质量 92 分」「两法差异 1.6%」都是孤立数字。用户看不出问题集中在哪个中段、差异出在哪个块段。</td><td>把评分改成热力图、把差异改成色带、把进度改成空间分布</td></tr>
+  </tbody>
+</table>
+</div></section>
+
+<section id="s1"><div class="wrap">
+<h2><span class="no">01</span>现状评估<span class="tag">先说好的，再说狠的</span></h2>
+
+<p>评估基于 v1 的 13 个高保真页面与 52 页清单，逐页看过交互与状态。结论分三块：值得保留的、必须改的、以及量化打分。</p>
+
+<h3 id="s1-1">1.1 做对了什么（这五条不要动）</h3>
+<table class="tb">
+  <thead><tr><th style="width:34px" class="c">#</th><th style="width:210px">做法</th><th>为什么是对的</th><th style="width:180px">证据</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td><b>业务规则直接上界面</b></td><td>三厚度配对校验、岔口合并记账、假出口未处置禁止出量、未审批加草稿水印、计算链三次点击可下钻。竞品大多只在手册里写规则，我们在界面上拦住。</td><td>PG-44 绿色「配对正确」提示条；PG-62 合并记录 −75.2 m³</td></tr>
+    <tr><td class="c">2</td><td><b>三栏工作台骨架统一</b></td><td>对象树 200 / 画布 1fr / 属性 260，13 个高保真页里 6 个复用同一骨架。用户学一次，后面七个模块都能上手。</td><td>PG-40 / 47 / 62 / 66 布局一致</td></tr>
+    <tr><td class="c">3</td><td><b>信息密度贴着专业软件</b></td><td>表格 12px、行高 30px，一屏 8–12 行；没有为「好看」牺牲密度。矿业用户习惯 AutoCAD 和 Excel，密度低了反而低效。</td><td>PG-44 块段表一屏 8 行 12 列</td></tr>
+    <tr><td class="c">4</td><td><b>全页面可追溯</b></td><td>52 页 176 条跳转边，机器校验无断链、无孤儿出口；每页都写了入口与出口。这在评审时省掉大量解释。</td><td>清单 Excel「跳转关系」表</td></tr>
+    <tr><td class="c">5</td><td><b>关键页确实有真图形</b></td><td>断面轮廓带外推段与尖灭点、等轴测巷道带假出口标记、DXF 图面带图签图例。这三张图是加分项，方向是对的。</td><td>PG-47 / PG-62 / PG-66</td></tr>
+  </tbody>
+</table>
+</div></section>
+<section id="s1-2"><div class="wrap">
+<h3 style="margin-top:0">1.2 七个硬伤（按严重度排序）</h3>
+<p>每一条都指到具体页面和具体元素，不做「体验不佳」这种无法验收的描述。</p>
+
+<table class="tb">
+  <thead><tr>
+    <th style="width:44px" class="c">编号</th>
+    <th style="width:150px">硬伤</th>
+    <th>表现与证据</th>
+    <th style="width:230px">后果</th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td class="c"><span class="pill p-red">H1</span></td>
+      <td><b>图形覆盖率只有三成</b></td>
+      <td>13 个高保真页中仅 4 页有实质图形（PG-40/47/62/66）。<b>M4 表面模型 6 个页面零图形高保真</b>——而 DTM 构网、挖填着色、土方平衡恰恰是最依赖图形的模块。</td>
+      <td>评审时需要口头解释「这页长什么样」；开发拿到规格页只能自己发挥，做出来千页千面。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-red">H2</span></td>
+      <td><b>联动是单向且一次性的</b></td>
+      <td>PG-40 左树点矿段 → 图高亮；但图上点矿体不会回选树。PG-44 点行只换背景色，图上没有对应对象。<b>全系统没有框选、没有悬停探针、没有联动过滤。</b></td>
+      <td>用户要在两个视图间反复对照，靠记忆建立映射。对象一多就彻底失效。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-red">H3</span></td>
+      <td><b>录入全靠键盘想象</b></td>
+      <td>PG-60 步距表五列数字（步距/左距/右距/上高 Z1/下高 Z2），测量员要在脑子里还原断面形状。<b>输错一位，要到出图或算量时才发现。</b></td>
+      <td>月度高频操作，错误发现太晚，返工成本高。这是测量员每月最累的活。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-amb">H4</span></td>
+      <td><b>状态不可感知</b></td>
+      <td>「数据质量 92 分」是孤立数字；PG-24 数据体检是 10 项清单 + 明细表。<b>看不出问题集中在哪个中段、哪片孔位。</b></td>
+      <td>体检从「发现问题」退化成「读一份报表」，用户不会主动用。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-amb">H5</span></td>
+      <td><b>对比靠人眼读数</b></td>
+      <td>PG-49 两法对比、PG-32 版本对比都是表格并列。差异率超 5% 要强制填说明，但界面上<b>没有任何视觉提示哪个块段超了</b>。</td>
+      <td>强制规则形同虚设——用户看不出来哪里要填，就整段跳过。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-amb">H6</span></td>
+      <td><b>参数盲填</b></td>
+      <td>PG-54 分层报量要手写 <code>1500,1560,5</code> 这种表达式。<b>只有解析后的表格，没有在剖面上看到分带线</b>；改一个数字不知道会影响哪几段。</td>
+      <td>DSL 学习成本高，且无法预判结果。本可以用拖分带线解决。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-gry">H7</span></td>
+      <td><b>没有空间查询</b></td>
+      <td>要回答「1400 中段 0–4 线之间东翼的矿量」，只能拼筛选条件。图上不能框选，也不能沿勘探线选带。</td>
+      <td>空间问题被迫用属性查询表达，效率低且容易漏。</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="box warn">
+  <div class="bt">这七条的共同根因</div>
+  <div class="bd">
+    我们把「功能」理解成了「把数据存进去、把数算出来」，而矿山工程师的工作方式其实是<b>「在图上看着做判断」</b>。
+    v1 的每一页都在回答「数据在哪」，没有回答「它在哪儿」。<b>位置</b>才是矿业软件的第一属性，而位置只能用图表达。
+  </div>
+</div>
+</div></section>
+
+<section id="s1-3"><div class="wrap">
+<h3 style="margin-top:0">1.3 六维评分</h3>
+<p>10 分制，按「能否支撑真实生产作业」而非「页面好不好看」打分。</p>
+
+<table class="tb">
+  <thead><tr><th style="width:150px">维度</th><th style="width:120px" class="c">得分</th><th>判断依据</th></tr></thead>
+  <tbody>
+    <tr><td>业务流程覆盖</td><td class="c"><b style="color:var(--green)">9.0</b></td><td>62 项功能 100% 有页面承接，四条主流程链路完整可走通。</td></tr>
+    <tr><td>业务规则表达</td><td class="c"><b style="color:var(--green)">9.0</b></td><td>35 条 BR 中与界面强相关的 12 条全部落到控件与提示上，含拦截与留痕。</td></tr>
+    <tr><td>视觉一致性</td><td class="c"><b style="color:var(--green)">8.0</b></td><td>深色工业风统一，色彩语义（青=主、琥珀=待办、红=错误）贯彻到位。</td></tr>
+    <tr><td>状态可感知</td><td class="c"><b style="color:var(--amber)">5.0</b></td><td>有状态标签，但缺少空间分布类信息（热力、色带、进度在地图上的位置）。</td></tr>
+    <tr><td>录入效率</td><td class="c"><b style="color:var(--amber)">4.0</b></td><td>步距、块段边界、分层分带三处核心录入全靠键盘，无图形辅助。</td></tr>
+    <tr><td>图形化程度</td><td class="c"><b style="color:var(--red)">4.0</b></td><td>31% 页面有实质图形；M4 整模块缺失。</td></tr>
+    <tr><td>图数联动</td><td class="c"><b style="color:var(--red)">2.0</b></td><td>零双向联动，零悬停探针，零框选过滤。</td></tr>
+    <tr style="background:#0E2740"><td><b>加权平均</b></td><td class="c"><b style="font-size:15px;color:var(--cyan)">5.9</b></td><td><b>流程完整，图形薄弱。</b>可以直接拿去做流程评审，不能直接拿去做交互验收。</td></tr>
+  </tbody>
+</table>
+
+<div class="box info">
+  <div class="bt">评分的意义</div>
+  <div class="bd">
+    5.9 分不是「不及格」，而是<b>「结构对了、血肉没长上」</b>。业务流程与规则表达都在 9 分档，说明前期建模是扎实的；
+    掉分全在三项交互能力上。这意味着优化不需要重做信息架构，只需要在现有骨架上补一层<b>联动框架</b>和<b>图形化操作</b>。
+  </div>
+</div>
+</div></section>
+
+<section id="s2"><div class="wrap">
+<h2><span class="no">02</span>优化总原则<span class="tag">三条设计律</span></h2>
+
+<p class="lead">
+  优化不是「多画几张图」，而是把交互的第一性原理换掉：<b>从「先想清楚再填进去」变成「边看边调」。</b>
+  三条设计律，每一条都直接对应上面的硬伤。
+</p>
+
+<div class="lgrid">
+  <div class="lcard">
+    <div class="lh"><span class="lid">律 1</span><span class="lt">图优先 · Graphic First</span></div>
+    <div class="ld">有坐标、有几何、有空间关系的对象，<b>默认进入图形视图</b>；表格是它的另一种呈现，不是主入口。列表页保留，但一律配一张位置图。</div>
+    <div class="lm">解决 → H1 图形覆盖率 · H7 空间查询</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">律 2</span><span class="lt">单一选中态 · One Selection</span></div>
+    <div class="ld">全局只有一份 <code>selection</code> 与 <code>filter</code> 状态，图与表都从它渲染。<b>禁止图与表各自维护副本</b>——那是所有「不同步」bug 的源头。</div>
+    <div class="lm">解决 → H2 单向联动 · H5 对比失效</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">律 3</span><span class="lt">变更可见 · Visible Change</span></div>
+    <div class="ld">任何修改必须在 200 ms 内反映到另一视图，并<b>高亮「刚改了什么」</b>（琥珀闪烁 600 ms）。用户不需要对比前后状态，界面主动告诉他。</div>
+    <div class="lm">解决 → H3 录入错误晚发现 · H6 参数盲填</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">律 4</span><span class="lt">退化可用 · Graceful Degrade</span></div>
+    <div class="ld">图形视图永远提供<b>键盘/表格兜底</b>：老测量员习惯敲数字，就让他敲，但敲完立刻在图上看到结果。图形是加速器，不是门槛。</div>
+    <div class="lm">解决 → 推广阻力：不让老用户被新交互挡在门外</div>
+  </div>
+</div>
+
+<div class="box">
+  <div class="bt">一条边界：什么不该图形化</div>
+  <div class="bd">
+    纯配置类（坐标系参数、单位换算矩阵、角色权限）、纯文本类（审计日志、报告正文）、一次性向导（新建项目四步）——这些强行图形化只会增加负担。
+    <b>判断标准：这个对象的多个实例之间是否存在位置或拓扑关系？</b>存在则图形化，不存在则保持表单。
+  </div>
+</div>
+</div></section>
+<section id="s3"><div class="wrap">
+<h2><span class="no">03</span>图数联动机制<span class="tag">框架能力，不是页面特性</span></h2>
+
+<p class="lead">
+  联动必须是<b>一次建好、全局复用</b>的框架能力。如果每个页面各写一套「点了之后高亮一下」，
+  最后一定演变成图与表各存一份状态，然后不同步。下面四类联动 + 两条硬约束，是给开发的接口级规范。
+</p>
+
+<h3 id="s3-1">3.1 四类联动</h3>
+
+<div class="lgrid">
+  <div class="lcard">
+    <div class="lh"><span class="lid">L1</span><span class="lt">选中同步 Selection Sync</span></div>
+    <div class="ld">
+      <b>表格 → 图形</b>：点行，图上对象描边高亮并轻微居中（不跳视野，只做 pan 补偿）。<br>
+      <b>图形 → 表格</b>：点图形对象，表格滚动到该行并保持可见，同时刷新属性面板。<br>
+      支持 Ctrl 加选、Shift 区间选，多选时属性面板显示「已选 5 项」与聚合值。
+    </div>
+    <div class="lm">典型：块段表 ↔ 块段平面图 · 钻孔列表 ↔ 孔位图 · 断面列表 ↔ 断面布置图</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">L2</span><span class="lt">悬停探针 Hover Probe</span></div>
+    <div class="ld">
+      <b>不改变选中态</b>，只做临时视觉反馈 + tooltip。<br>
+      表悬停行 → 图上对象描边提亮（不改填充）；图悬停对象 → 浮出关键数值卡（块段号 / 吨位 / 品位 / 储量类别）。<br>
+      移动端无悬停，长按代替。
+    </div>
+    <div class="lm">典型：块段表悬停 → 图上对应多边形亮起；孔位图悬停 → 显示孔深与平均品位</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">L3</span><span class="lt">过滤同步 Filter Sync</span></div>
+    <div class="ld">
+      表上筛选条件、图上框选/沿勘探线选带，<b>双向合并</b>为同一个过滤条件。<br>
+      未命中对象<b>置灰但不隐藏</b>——保留空间上下文，否则用户会失去「被筛掉的东西在哪儿」的参照。<br>
+      顶部常驻一条「已筛 32 / 517 · 清除」。
+    </div>
+    <div class="lm">典型：矿段树筛选 ↔ 断面图置灰 · 图上框选一块区域 → 块段表只剩框内</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">L4</span><span class="lt">编辑回写 Edit Write-back</span></div>
+    <div class="ld">
+      <b>图上编辑</b>：拖顶点、画切分线、拉分带线、移动断面位置 → 表格行<b>实时重算</b>并琥珀闪烁。<br>
+      <b>表上编辑</b>：改数值 → 图形几何重建（如改块段面积，多边形随之缩放并提示"面积被手工覆盖"）。<br>
+      所有 L4 操作必须可撤销（Ctrl+Z），且写审计日志。
+    </div>
+    <div class="lm">典型：块段划分画切分线 · 步距录入长断面 · 分层报量拖分带线</div>
+  </div>
+</div>
+
+<h3 id="s3-2">3.2 状态视觉规范与反模式</h3>
+
+<table class="tb">
+  <thead><tr>
+    <th style="width:110px">状态</th><th style="width:280px">图形侧表现</th><th style="width:280px">表格侧表现</th><th style="width:150px">持续</th>
+  </tr></thead>
+  <tbody>
+    <tr><td><b>选中</b></td><td>2 px 青色描边 <code>#00D4FF</code> + 18% 填充</td><td>行底色青 10% + 左侧 2 px 青条 + 自动滚动可见</td><td>保持</td></tr>
+    <tr><td><b>悬停</b></td><td>1 px 青描边 + 10% 填充（不改描边宽度）</td><td>行底色青 6%，不改变文字色</td><td>悬停期间</td></tr>
+    <tr><td><b>未命中</b></td><td>整体灰度 40%，不隐藏、不缩小</td><td>文字降为 <code>#6B8299</code>，不改行高</td><td>过滤期间</td></tr>
+    <tr><td><b>变更</b></td><td>琥珀外发光 <code>#F59E0B</code>，600 ms 单次脉冲</td><td>行底色琥珀 12% → 淡出至透明</td><td>600 ms</td></tr>
+    <tr><td><b>错误</b></td><td>红色描边 + 右上角红点角标（不是整片染红）</td><td>行左侧 3 px 红条 + 关键字段红字</td><td>保持到修复</td></tr>
+  </tbody>
+</table>
+
+<div class="box err">
+  <div class="bt">三条反模式（评审时直接按这三条扣分）</div>
+  <div class="bd">
+    <div class="rule"><div class="rn">✕1</div><div class="rb"><b>图与表各存一份 selectedId。</b>短期能跑，一旦加了「批量选择」「跨页保留选中」必然分叉，症状是「明明点了但另一边没反应」，且极难复现。</div></div>
+    <div class="rule"><div class="rn">✕2</div><div class="rb"><b>未命中即隐藏。</b>筛完只剩 3 个多边形，用户不知道剩下这 3 个在地质体的哪个部位，空间关系断了。必须置灰保留。</div></div>
+    <div class="rule"><div class="rn">✕3</div><div class="rb"><b>无差别全量重绘。</b>5000 个块段每次 hover 都重建 DOM，直接卡死。必须按规模分档（见 3.3）。</div></div>
+  </div>
+</div>
+
+<h3 id="s3-3">3.3 数据流与性能分级</h3>
+
+<p>所有视图（表格、图形、属性面板）都是同一个状态的<b>只读投影</b>，互相之间不允许直接调用。这是唯一能保证长期一致的结构。</p>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 320" width="100%">
+  <defs>
+    <marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+      <path d="M0 0 L7 3.2 L0 6.4 Z" fill="#00D4FF"/>
+    </marker>
+    <marker id="ah2" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+      <path d="M0 0 L7 3.2 L0 6.4 Z" fill="#F59E0B"/>
+    </marker>
+  </defs>
+
+  <!-- Store -->
+  <rect x="80" y="30" width="840" height="86" rx="5" fill="#0E2740" stroke="#00D4FF" stroke-width="1.4"/>
+  <text x="104" y="58" fill="#00D4FF" font-size="14" font-weight="700" font-family="Consolas,monospace">SelectionStore</text>
+  <text x="240" y="58" fill="#6B8299" font-size="11.5">唯一状态源 · 版本号驱动重绘</text>
+  <text x="104" y="82" fill="#9FB3C8" font-size="12" font-family="Consolas,monospace">selection: {id: true, ...}   filter: {中段, 线号, 框选polygon}   dataVersion: 41</text>
+  <text x="104" y="102" fill="#6B8299" font-size="11.5">dispatch(action) 是唯一写入口；任何视图不得直接修改 state</text>
+
+  <!-- Views -->
+  <rect x="80" y="212" width="252" height="72" rx="5" fill="#102A42" stroke="#2B4D6B"/>
+  <text x="206" y="242" fill="#E6EDF5" font-size="13" font-weight="600" text-anchor="middle">表格视图</text>
+  <text x="206" y="263" fill="#6B8299" font-size="11" text-anchor="middle">滚动定位 · 行高亮 · 筛选器</text>
+
+  <rect x="374" y="212" width="252" height="72" rx="5" fill="#102A42" stroke="#2B4D6B"/>
+  <text x="500" y="242" fill="#E6EDF5" font-size="13" font-weight="600" text-anchor="middle">图形视图</text>
+  <text x="500" y="263" fill="#6B8299" font-size="11" text-anchor="middle">SVG / Canvas / WebGL</text>
+
+  <rect x="668" y="212" width="252" height="72" rx="5" fill="#102A42" stroke="#2B4D6B"/>
+  <text x="794" y="242" fill="#E6EDF5" font-size="13" font-weight="600" text-anchor="middle">属性面板</text>
+  <text x="794" y="263" fill="#6B8299" font-size="11" text-anchor="middle">单选取值 · 多选聚合 · 计算链</text>
+
+  <!-- dispatch arrows up -->
+  <path d="M190 212 L190 122" stroke="#F59E0B" stroke-width="1.4" fill="none" marker-end="url(#ah2)"/>
+  <path d="M484 212 L484 122" stroke="#F59E0B" stroke-width="1.4" fill="none" marker-end="url(#ah2)"/>
+  <path d="M778 212 L778 122" stroke="#F59E0B" stroke-width="1.4" fill="none" marker-end="url(#ah2)"/>
+  <text x="196" y="170" fill="#F59E0B" font-size="10.5" font-family="Consolas,monospace">dispatch</text>
+  <text x="490" y="170" fill="#F59E0B" font-size="10.5" font-family="Consolas,monospace">dispatch</text>
+  <text x="784" y="170" fill="#F59E0B" font-size="10.5" font-family="Consolas,monospace">dispatch</text>
+
+  <!-- notify arrows down -->
+  <path d="M232 122 L232 212" stroke="#00D4FF" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
+  <path d="M526 122 L526 212" stroke="#00D4FF" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
+  <path d="M820 122 L820 212" stroke="#00D4FF" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
+  <text x="240" y="196" fill="#00D4FF" font-size="10.5" font-family="Consolas,monospace">notify(v41)</text>
+  <text x="534" y="196" fill="#00D4FF" font-size="10.5" font-family="Consolas,monospace">notify(v41)</text>
+  <text x="828" y="196" fill="#00D4FF" font-size="10.5" font-family="Consolas,monospace">notify(v41)</text>
+
+  <!-- forbidden direct link -->
+  <path d="M332 248 L374 248" stroke="#EF4444" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
+  <path d="M626 248 L668 248" stroke="#EF4444" stroke-width="1.4" stroke-dasharray="5 4" fill="none"/>
+  <circle cx="353" cy="248" r="9" fill="#0A1628" stroke="#EF4444" stroke-width="1.2"/>
+  <text x="353" y="252" fill="#EF4444" font-size="11" text-anchor="middle" font-weight="700">✕</text>
+  <circle cx="647" cy="248" r="9" fill="#0A1628" stroke="#EF4444" stroke-width="1.2"/>
+  <text x="647" y="252" fill="#EF4444" font-size="11" text-anchor="middle" font-weight="700">✕</text>
+  <text x="500" y="308" fill="#6B8299" font-size="11" text-anchor="middle">视图之间禁止直接调用——任何跨视图交互都必须绕回 Store</text>
+</svg>
+</div>
+<figcaption><b>图 3-1</b> 单向数据流。用户操作只产生 action，Store 更新后广播版本号，各视图按需 diff 重绘。视图之间那条红线是禁止的。</figcaption>
+</figure>
+
+<h4>按对象规模分档的渲染策略</h4>
+<table class="tb">
+  <thead><tr><th style="width:170px">对象数</th><th style="width:330px">渲染策略</th><th style="width:120px" class="c">帧预算</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td class="s">≤ 500</td><td>SVG 全量重绘，直接绑 DOM 事件</td><td class="c">16 ms</td><td>断面轮廓、块段（单中段）、钻孔（单矿段）</td></tr>
+    <tr><td class="s">500 – 5 000</td><td>SVG 增量 diff（按 id 改属性）+ 视口裁剪</td><td class="c">16 ms</td><td>全矿块段表、钻孔库全览</td></tr>
+    <tr><td class="s">5 000 – 50 000</td><td>Canvas 2D + 四叉树空间索引 + LOD（远处只画轮廓）</td><td class="c">33 ms</td><td>等高线、测量点云、三角网</td></tr>
+    <tr><td class="s">&gt; 50 000 / 三维</td><td>WebGL + 分块流式加载 + 实例化绘制</td><td class="c">33 ms</td><td>DTM 大范围、巷道实体系列</td></tr>
+  </tbody>
+</table>
+
+<div class="box info">
+  <div class="bt">给开发的验收口径</div>
+  <div class="bd">
+    联动不是「看起来同步」，而是可测的：<b>从触发到另一视图可见变化 ≤ 200 ms</b>；
+    <b>连续 hover 20 个对象不掉帧</b>；<b>撤销栈能回到任意上一步且图数一致</b>。这三条写进提测单。
+  </div>
+</div>
+</div></section>
+<section id="s4"><div class="wrap">
+<h2><span class="no">04</span>分模块图形化方案<span class="tag">19 个页面逐个说清</span></h2>
+
+<p class="lead">
+  下面每个模块给出：改造清单（现状 → 改法 → 联动关系），以及一张改造后的界面线框。
+  线框不是装饰，是用来对齐「图放哪、表放哪、联动点在哪」的。
+</p>
+
+<!-- ===== 4.1 ===== -->
+<h3 id="s4-1">4.1 全局与坐标系（M0 / M1）</h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-12<br>坐标系配置</td><td>纯参数表单（椭球/中央子午线/带号/假东假北）。已知点校验只给「转换前后坐标」两列数字。</td><td>参数表单 + <b>已知点残差矢量图</b>：平面图上每个控制点画一支箭头，箭头长度=平面残差，超限变红并标注毫米数。改中央子午线，箭头实时重算。</td><td>L4：改参数 → 残差图与「受影响对象 1,284 个」同步刷新</td></tr>
+    <tr><td class="s">PG-14<br>图层规则</td><td>图层字典是文字表格（代号/中文名/颜色/线型）。</td><td>每行左侧加<b>实时样式预览条</b>（按该图层的颜色、线宽、线型画一段 40 px 样线），改颜色立即变。</td><td>L1：选中某图层 → 右侧 DXF 预览里该层要素闪烁</td></tr>
+    <tr><td class="s">PG-15<br>单位制</td><td>三选一下拉 + 换算系数矩阵。</td><td>加<b>换算链示意条</b>：<code>t × g/t = g ÷ 10⁶ = t</code> 三段方框，中间乘除号可点开看推导；改动时整链高亮。</td><td>L4：换单位 → 下游块段表数值与表头单位同步变</td></tr>
+    <tr><td class="s">PG-02<br>工作台</td><td>四张 KPI 卡 + 待办表 + 最近成果表。</td><td>顶部加<b>矿山一张图</b>缩略：中段平面轮廓 + 关键指标气泡（储量/工程量/质量问题数），点气泡下钻。</td><td>L3：点气泡 = 带条件跳转，落地页自动筛好</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 348" width="100%">
+  <rect width="1000" height="348" fill="#081726"/>
+  <!-- 左：参数 -->
+  <rect x="16" y="16" width="316" height="316" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="32" y="42" fill="#E6EDF5" font-size="12.5" font-weight="600">坐标系参数</text>
+  <line x1="16" y1="54" x2="332" y2="54" stroke="#1E3A52"/>
+  <g font-size="11" font-family="Consolas,monospace">
+    <text x="32" y="78" fill="#6B8299">椭球</text><text x="150" y="78" fill="#E6EDF5">CGCS2000</text>
+    <text x="32" y="104" fill="#6B8299">投影</text><text x="150" y="104" fill="#E6EDF5">高斯 3° 带</text>
+    <text x="32" y="130" fill="#6B8299">中央子午线</text><text x="150" y="130" fill="#00D4FF">105°E</text>
+    <text x="32" y="156" fill="#6B8299">带号</text><text x="150" y="156" fill="#E6EDF5">35</text>
+    <text x="32" y="182" fill="#6B8299">假东 / 假北</text><text x="150" y="182" fill="#E6EDF5">500000 / 0</text>
+    <text x="32" y="208" fill="#6B8299">Y 含带号</text><text x="150" y="208" fill="#E6EDF5">是</text>
+  </g>
+  <rect x="32" y="226" width="284" height="1" fill="#1E3A52"/>
+  <text x="32" y="250" fill="#E6EDF5" font-size="12.5" font-weight="600">已知点校验</text>
+  <text x="32" y="272" fill="#6B8299" font-size="10.5">4 个控制点 · 最大残差 48.2 mm</text>
+  <rect x="32" y="284" width="130" height="26" rx="3" fill="rgba(0,212,255,.10)" stroke="#00D4FF"/>
+  <text x="97" y="301" fill="#00D4FF" font-size="11" text-anchor="middle">重新平差</text>
+  <rect x="172" y="284" width="130" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+  <text x="237" y="301" fill="#9FB3C8" font-size="11" text-anchor="middle">导出残差报告</text>
+  <text x="32" y="324" fill="#6B8299" font-size="10">改中央子午线 → 全矿 1,284 个对象需重投影</text>
+
+  <!-- 右：残差图 -->
+  <rect x="348" y="16" width="636" height="316" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="364" y="40" fill="#E6EDF5" font-size="12.5" font-weight="600">已知点残差矢量图</text>
+  <text x="500" y="40" fill="#6B8299" font-size="10.5">箭头长度 = 平面残差 ×20 放大显示</text>
+  <g stroke="#12293E" stroke-width=".6">
+    <path d="M380 70 V316 M460 70 V316 M540 70 V316 M620 70 V316 M700 70 V316 M780 70 V316 M860 70 V316 M940 70 V316"/>
+    <path d="M368 110 H970 M368 150 H970 M368 190 H970 M368 230 H970 M368 270 H970"/>
+  </g>
+  <g fill="#4A6076" font-size="8" font-family="Consolas,monospace">
+    <text x="380" y="66">3 428 500</text><text x="540" y="66">3 428 900</text><text x="700" y="66">3 429 300</text><text x="860" y="66">3 429 700</text>
+  </g>
+
+  <!-- GCP 1 -->
+  <circle cx="470" cy="150" r="5" fill="#0E3145" stroke="#00D4FF" stroke-width="1.4"/>
+  <line x1="470" y1="150" x2="496" y2="140" stroke="#22C55E" stroke-width="1.6"/>
+  <path d="M496 140 l-6 -1 l3 5 z" fill="#22C55E"/>
+  <text x="502" y="136" fill="#22C55E" font-size="10" font-family="Consolas,monospace">GCP-01  12.4 mm</text>
+
+  <!-- GCP 2 -->
+  <circle cx="700" cy="132" r="5" fill="#0E3145" stroke="#00D4FF" stroke-width="1.4"/>
+  <line x1="700" y1="132" x2="722" y2="140" stroke="#22C55E" stroke-width="1.6"/>
+  <path d="M722 140 l-6 -3 l0 6 z" fill="#22C55E"/>
+  <text x="728" y="148" fill="#22C55E" font-size="10" font-family="Consolas,monospace">GCP-02  8.1 mm</text>
+
+  <!-- GCP 3 超限 -->
+  <circle cx="572" cy="250" r="5" fill="#1A0E12" stroke="#EF4444" stroke-width="1.6"/>
+  <line x1="572" y1="250" x2="646" y2="222" stroke="#EF4444" stroke-width="2"/>
+  <path d="M646 222 l-8 -2 l2 8 z" fill="#EF4444"/>
+  <text x="652" y="218" fill="#EF4444" font-size="10" font-family="Consolas,monospace">GCP-03  48.2 mm  超限</text>
+
+  <!-- GCP 4 -->
+  <circle cx="852" cy="236" r="5" fill="#0E3145" stroke="#00D4FF" stroke-width="1.4"/>
+  <line x1="852" y1="236" x2="864" y2="248" stroke="#22C55E" stroke-width="1.6"/>
+  <path d="M864 248 l-5 -5 l-1 6 z" fill="#22C55E"/>
+  <text x="762" y="270" fill="#22C55E" font-size="10" font-family="Consolas,monospace">GCP-04  6.7 mm</text>
+
+  <!-- 图例 -->
+  <rect x="364" y="286" width="604" height="34" rx="3" fill="rgba(8,23,38,.9)" stroke="#1E3A52"/>
+  <circle cx="382" cy="303" r="4" fill="#0E3145" stroke="#00D4FF" stroke-width="1.2"/>
+  <text x="392" y="307" fill="#9FB3C8" font-size="10">实测位置</text>
+  <line x1="470" y1="303" x2="494" y2="303" stroke="#22C55E" stroke-width="1.6"/>
+  <text x="500" y="307" fill="#9FB3C8" font-size="10">残差矢量（合格 ≤20 mm）</text>
+  <line x1="680" y1="303" x2="704" y2="303" stroke="#EF4444" stroke-width="2"/>
+  <text x="710" y="307" fill="#9FB3C8" font-size="10">超限点，需重测或剔除</text>
+  <text x="836" y="307" fill="#6B8299" font-size="10">④ 偏大，调子午线复算</text>
+</svg>
+</div>
+<figcaption><b>图 4-1</b> 坐标系配置：把「残差 48.2 mm」从一行数字变成一支看得见方向与大小的箭头。工程师一眼知道哪个点偏了、偏多少、该不该重测。</figcaption>
+</figure>
+
+<!-- ===== 4.2 ===== -->
+<h3 id="s4-2">4.2 地质数据（M2）</h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-20<br>钻孔库</td><td>四张 KPI + 一张 12 列钻孔表。</td><td>表格左侧加<b>孔位平面图</b>：每个孔一个气泡，半径=孔深，颜色=平均品位（灰/黄/红三档），孔口画倾向短线。框选一片 → 表只剩这片孔。</td><td>L1 点孔高亮 + L2 悬停浮数值 + L3 框选过滤</td></tr>
+    <tr><td class="s">PG-22<br>单孔详情</td><td>五表页签 + 一张细长孔迹示意（只有一根线）。</td><td>把孔迹换成<b>钻孔柱状图</b>：左栏岩性柱（按岩性上色），右栏品位折线，样品段画成分段小格，见矿段描红。点柱上某段 → 样品表定位并闪烁。</td><td>L1 双向：柱段 ↔ 样品行</td></tr>
+    <tr><td class="s">PG-24<br>数据体检</td><td>10 项检查清单（文字）+ 明细表。</td><td>加<b>问题热力图</b>：孔位图上按「该孔问题数」着色，红≥3 / 黄 1–2 / 绿 0；点红点直接跳到该孔的问题定位。</td><td>L3 热力过滤 + L1 点选下钻</td></tr>
+    <tr><td class="s">PG-28<br>组合样品</td><td>参数表单 + 组合前后对比表。</td><td>加<b>组合段示意</b>：一排原始样品小格（长度按比例），下方投影出组合后的大格，标组合长度与加权品位；改组合长度，大格实时重排。</td><td>L4 改参数 → 示意重排 + 品位重算</td></tr>
+    <tr><td class="s">PG-30<br>CAD 导入</td><td>图层映射列表 + 一句「实体预览」。</td><td>真做<b>双栏预览</b>：左 DXF 图面（可缩放），右映射列表；勾一个图层，左侧对应要素闪烁三次。</td><td>L1 图层 ↔ 图面要素</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 372" width="100%">
+  <rect width="1000" height="372" fill="#081726"/>
+
+  <!-- 左：列表 -->
+  <rect x="12" y="12" width="236" height="348" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="26" y="36" fill="#E6EDF5" font-size="12" font-weight="600">钻孔列表</text>
+  <text x="200" y="36" fill="#6B8299" font-size="10" text-anchor="end">186 孔</text>
+  <line x1="12" y1="46" x2="248" y2="46" stroke="#1E3A52"/>
+  <g font-size="10.5" font-family="Consolas,monospace">
+    <rect x="12" y="48" width="236" height="26" fill="rgba(0,212,255,.10)"/>
+    <rect x="12" y="48" width="2" height="26" fill="#00D4FF"/>
+    <text x="26" y="65" fill="#00D4FF">ZK1401</text><text x="150" y="65" fill="#6B8299">232.5 m</text><text x="212" y="65" fill="#22C55E">2.14</text>
+    <text x="26" y="91" fill="#9FB3C8">ZK1402</text><text x="150" y="91" fill="#6B8299">215.8 m</text><text x="212" y="91" fill="#22C55E">1.82</text>
+    <text x="26" y="117" fill="#9FB3C8">ZK1403</text><text x="150" y="117" fill="#6B8299">198.2 m</text><text x="212" y="117" fill="#F59E0B">0.94</text>
+    <text x="26" y="143" fill="#6B8299">ZK1404</text><text x="150" y="143" fill="#6B8299">176.4 m</text><text x="212" y="143" fill="#6B8299">0.41</text>
+    <text x="26" y="169" fill="#9FB3C8">ZK1405</text><text x="150" y="169" fill="#6B8299">241.6 m</text><text x="212" y="169" fill="#22C55E">2.06</text>
+    <text x="26" y="195" fill="#9FB3C8">ZK1407</text><text x="150" y="195" fill="#6B8299">204.1 m</text><text x="212" y="195" fill="#F59E0B">1.12</text>
+    <text x="26" y="221" fill="#6B8299">ZK1351</text><text x="150" y="221" fill="#6B8299">184.1 m</text><text x="212" y="221" fill="#6B8299">0.38</text>
+    <text x="26" y="247" fill="#6B8299">ZK1352</text><text x="150" y="247" fill="#6B8299">218.7 m</text><text x="212" y="247" fill="#6B8299">0.52</text>
+    <text x="26" y="273" fill="#6B8299">ZK1353</text><text x="150" y="273" fill="#6B8299">192.3 m</text><text x="212" y="273" fill="#6B8299">0.47</text>
+  </g>
+  <rect x="12" y="286" width="236" height="74" fill="#0A1628" stroke="#1E3A52"/>
+  <text x="26" y="306" fill="#6B8299" font-size="10">框选 8 孔 · 已筛 8 / 186</text>
+  <rect x="26" y="316" width="90" height="24" rx="3" fill="rgba(0,212,255,.10)" stroke="#00D4FF"/>
+  <text x="71" y="332" fill="#00D4FF" font-size="10" text-anchor="middle">清除筛选</text>
+  <text x="26" y="356" fill="#6B8299" font-size="9.5">③ 筛选与图共享同一状态</text>
+
+  <!-- 中：孔位图 -->
+  <rect x="258" y="12" width="500" height="348" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="272" y="36" fill="#E6EDF5" font-size="12" font-weight="600">孔位平面图 · 1400 中段</text>
+  <text x="742" y="36" fill="#6B8299" font-size="9.5" text-anchor="end">气泡半径=孔深 · 色=平均品位</text>
+  <g stroke="#12293E" stroke-width=".6">
+    <path d="M280 60 V336 M360 60 V336 M440 60 V336 M520 60 V336 M600 60 V336 M680 60 V336 M740 60 V336"/>
+    <path d="M270 100 H748 M270 160 H748 M270 220 H748 M270 280 H748"/>
+  </g>
+  <!-- 勘探线 -->
+  <g stroke="#A78BFA" stroke-width=".8" stroke-dasharray="8 4 2 4" opacity=".5">
+    <path d="M360 55 V340"/><path d="M520 55 V340"/><path d="M680 55 V340"/>
+  </g>
+  <g fill="#A78BFA" font-size="8.5" font-family="Consolas,monospace" opacity=".9">
+    <text x="364" y="70">0 线</text><text x="524" y="70">4 线</text><text x="684" y="70">8 线</text>
+  </g>
+
+  <!-- 框选区域 -->
+  <rect x="322" y="118" width="290" height="132" fill="rgba(0,212,255,.05)" stroke="#00D4FF" stroke-width="1" stroke-dasharray="5 4"/>
+  <text x="330" y="114" fill="#00D4FF" font-size="9.5">框选区域</text>
+
+  <!-- 气泡：选中 -->
+  <circle cx="392" cy="168" r="16" fill="rgba(34,197,94,.20)" stroke="#00D4FF" stroke-width="2"/>
+  <circle cx="392" cy="168" r="4" fill="#22C55E"/>
+  <text x="392" y="196" fill="#00D4FF" font-size="9" text-anchor="middle" font-family="Consolas,monospace">ZK1401</text>
+  <!-- 悬停 tooltip -->
+  <rect x="414" y="140" width="126" height="46" rx="3" fill="rgba(16,42,66,.97)" stroke="#00D4FF"/>
+  <text x="424" y="157" fill="#E6EDF5" font-size="9.5" font-family="Consolas,monospace">ZK1401 · 232.5 m</text>
+  <text x="424" y="171" fill="#9FB3C8" font-size="9.5" font-family="Consolas,monospace">Cu 2.14% · 样品 146</text>
+  <text x="424" y="182" fill="#F59E0B" font-size="9">见矿 3 段 / 24.6 m</text>
+
+  <circle cx="470" cy="200" r="13" fill="rgba(34,197,94,.16)" stroke="#2B4D6B"/>
+  <circle cx="470" cy="200" r="3" fill="#22C55E"/>
+  <circle cx="540" cy="160" r="11" fill="rgba(34,197,94,.16)" stroke="#2B4D6B"/>
+  <circle cx="540" cy="160" r="3" fill="#22C55E"/>
+  <circle cx="600" cy="215" r="14" fill="rgba(245,158,11,.16)" stroke="#2B4D6B"/>
+  <circle cx="600" cy="215" r="3" fill="#F59E0B"/>
+  <circle cx="660" cy="140" r="10" fill="rgba(245,158,11,.16)" stroke="#2B4D6B"/>
+  <circle cx="660" cy="140" r="3" fill="#F59E0B"/>
+  <circle cx="700" cy="250" r="12" fill="rgba(34,197,94,.16)" stroke="#2B4D6B"/>
+  <circle cx="700" cy="250" r="3" fill="#22C55E"/>
+
+  <!-- 框外置灰示例 -->
+  <circle cx="300" cy="300" r="10" fill="rgba(107,130,153,.10)" stroke="#16304A" opacity=".55"/>
+  <text x="297" y="330" fill="#4A6076" font-size="8.5" text-anchor="middle">框外置灰不隐藏</text>
+
+  <!-- 标注 -->
+  <circle cx="310" cy="126" r="9" fill="#0A1628" stroke="#00D4FF" stroke-width="1.2"/>
+  <text x="310" y="130" fill="#00D4FF" font-size="10" text-anchor="middle" font-weight="700">1</text>
+  <circle cx="606" cy="118" r="9" fill="#0A1628" stroke="#00D4FF" stroke-width="1.2"/>
+  <text x="606" y="122" fill="#00D4FF" font-size="10" text-anchor="middle" font-weight="700">2</text>
+  <circle cx="352" cy="302" r="9" fill="#0A1628" stroke="#00D4FF" stroke-width="1.2"/>
+  <text x="352" y="306" fill="#00D4FF" font-size="10" text-anchor="middle" font-weight="700">3</text>
+
+  <!-- 右：属性 -->
+  <rect x="770" y="12" width="218" height="348" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="784" y="36" fill="#E6EDF5" font-size="12" font-weight="600">钻孔属性</text>
+  <line x1="770" y1="46" x2="988" y2="46" stroke="#1E3A52"/>
+  <g font-size="10.5" font-family="Consolas,monospace">
+    <text x="784" y="68" fill="#6B8299">孔号</text><text x="870" y="68" fill="#00D4FF" text-anchor="end" style="text-anchor:end">ZK1401</text>
+    <text x="784" y="90" fill="#6B8299">开孔坐标</text><text x="976" y="90" fill="#E6EDF5" text-anchor="end">412 066 / 2 518 365</text>
+    <text x="784" y="112" fill="#6B8299">孔口标高</text><text x="976" y="112" fill="#E6EDF5" text-anchor="end">1 842.36 m</text>
+    <text x="784" y="134" fill="#6B8299">孔深 / 倾角</text><text x="976" y="134" fill="#E6EDF5" text-anchor="end">232.5 m / 75°</text>
+    <text x="784" y="156" fill="#6B8299">样品数</text><text x="976" y="156" fill="#E6EDF5" text-anchor="end">146</text>
+    <text x="784" y="178" fill="#6B8299">平均品位</text><text x="976" y="178" fill="#22C55E" text-anchor="end">2.14 %</text>
+    <text x="784" y="200" fill="#6B8299">见矿段</text><text x="976" y="200" fill="#E6EDF5" text-anchor="end">3 段 / 24.6 m</text>
+  </g>
+  <rect x="784" y="216" width="192" height="1" fill="#1E3A52"/>
+  <rect x="784" y="228" width="192" height="58" rx="3" fill="#0E1F32" stroke="#1E3A52"/>
+  <text x="796" y="246" fill="#9FB3C8" font-size="9.5">品位 96.2 – 98.2 m</text>
+  <text x="796" y="260" fill="#E6EDF5" font-size="9.5" font-family="Consolas,monospace">Cu 0.42%  表外</text>
+  <text x="796" y="276" fill="#F59E0B" font-size="9">点击柱状图可定位该段</text>
+  <rect x="784" y="300" width="192" height="26" rx="3" fill="rgba(0,212,255,.10)" stroke="#00D4FF"/>
+  <text x="880" y="317" fill="#00D4FF" font-size="10.5" text-anchor="middle">打开钻孔柱状图</text>
+  <text x="784" y="344" fill="#6B8299" font-size="9.5">从列表 / 图上任意一侧选中，此处一致</text>
+</svg>
+</div>
+<figcaption><b>图 4-2</b> 钻孔库三视图联动。① 框选一片孔 → 表格与属性同步收窄；② 悬停即浮出品位与见矿段，不用点开；③ 框外的孔置灰但保留，用户仍知道它们在地质体的哪一侧。</figcaption>
+</figure>
+</div></section>
+<!-- ===== 4.3 ===== -->
+<section id="s4-3"><div class="wrap">
+<h3 style="margin-top:0">4.3 圈矿与储量（M3）<span class="pill p-cyn" style="margin-left:6px">改造重点</span></h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-40<br>圈矿工作台</td><td>断面图已有，但矿体边界是静态的；改工业指标要跳页去 PG-41 改，回来重算。</td><td>把工业指标做成<b>画布下方的三个滑块</b>（边界品位 / 最小可采厚度 / 夹石剔除厚度）。拖滑块，图上矿体边界实时重画，矿段表同步增删行。<b>拖的过程中不落库，松手才提交</b>（带撤销）。</td><td>L4 滑块 ↔ 边界 ↔ 矿段表</td></tr>
+    <tr><td class="s">PG-43<br>块段划分</td><td>规格页里写着「手动画线」，但没有画布；块段表要等算完才出现。</td><td><b>真做画布</b>：在矿体轮廓上画切分线（沿勘探线自动吸附 / 手工任意角度），每画一条，下方块段表<b>立即多出两行</b>并重算面积。表里点某块 → 图上对应多边形高亮。</td><td>L4 画线 → 表增行；L1 表行 ↔ 图块</td></tr>
+    <tr><td class="s">PG-44<br>块段计算</td><td>12 列大表，图表分离，看不到块段在矿体的什么位置。</td><td>表格右侧加<b>窄条定位图</b>（块段在矿段中的相对位置俯视图）。点行 → 图上该块描边；图上点块 → 表格滚动到行。</td><td>L1 双向 + L2 悬停显示吨位</td></tr>
+    <tr><td class="s">PG-46<br>断面系列</td><td>断面列表 + 一句「平面位置预览」。</td><td>做<b>断面布置图</b>：平面上一排平行短线代表断面，<b>直接拖动短线</b>改间距，右侧缩略图瀑布随之重排。加断面 = 在图上点一下。</td><td>L4 拖动 → 间距重算 → 缩略图重排</td></tr>
+    <tr><td class="s">PG-48<br>断面法计算</td><td>面积序列表 + 公式下拉。</td><td><b>三视图联动</b>：上=断面序列缩略图，中=面积折线，下=逐段体积柱。点折线上任一断面，上下的缩略图与体积柱同时定位。</td><td>L1 三视图共享选中</td></tr>
+    <tr><td class="s">PG-49<br>两法对比</td><td>两列数字并列，差异率是第三列数字。</td><td><b>逐块段哑铃图</b>：每个块段画一条横线连接两法的吨位点，差值区块染色（≤5% 灰、5–10% 琥珀、&gt;10% 红）。红块自动进「待填说明」清单。</td><td>L3 点色块 → 筛出超限块段</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 396" width="100%">
+  <rect width="1000" height="396" fill="#081726"/>
+
+  <!-- 左工具条 -->
+  <rect x="12" y="12" width="48" height="212" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <rect x="22" y="24" width="28" height="26" rx="3" fill="rgba(0,212,255,.14)" stroke="#00D4FF"/>
+  <path d="M30 44 L38 30 L46 44" stroke="#00D4FF" stroke-width="1.4" fill="none"/>
+  <rect x="22" y="58" width="28" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+  <path d="M32 66 h12 M32 72 h12 M32 78 h12" stroke="#9FB3C8" stroke-width="1.2"/>
+  <rect x="22" y="92" width="28" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+  <circle cx="36" cy="105" r="6" stroke="#9FB3C8" stroke-width="1.2" fill="none"/>
+  <rect x="22" y="126" width="28" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+  <path d="M31 133 l10 6 l-10 6 z" stroke="#9FB3C8" stroke-width="1.2" fill="none"/>
+  <text x="36" y="176" fill="#6B8299" font-size="8.5" text-anchor="middle">画</text>
+  <text x="36" y="188" fill="#6B8299" font-size="8.5" text-anchor="middle">切</text>
+  <text x="36" y="200" fill="#6B8299" font-size="8.5" text-anchor="middle">线</text>
+  <text x="36" y="216" fill="#4A6076" font-size="8" text-anchor="middle">1 条</text>
+
+  <!-- 画布 -->
+  <rect x="70" y="12" width="624" height="212" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="84" y="34" fill="#E6EDF5" font-size="12" font-weight="600">块段划分 · 0 线断面（水平投影）</text>
+  <text x="680" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">切分线自动吸附勘探线 4 线</text>
+
+  <!-- 矿体轮廓 -->
+  <path d="M110 88 L250 74 L340 82 L392 112 L404 158 L352 186 L248 192 L150 180 L104 148 Z"
+        fill="rgba(34,197,94,.09)" stroke="#22C55E" stroke-width="1.6"/>
+  <text x="112" y="66" fill="#22C55E" font-size="9.5">矿段 MD-2-01 · 面积 1 842.60 m²</text>
+
+  <!-- 切分线 -->
+  <line x1="356" y1="62" x2="356" y2="206" stroke="#A78BFA" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <circle cx="356" cy="62" r="6" fill="#0A1628" stroke="#A78BFA" stroke-width="1.6"/>
+  <circle cx="356" cy="206" r="6" fill="#0A1628" stroke="#A78BFA" stroke-width="1.6"/>
+  <rect x="316" y="216" width="82" height="18" rx="3" fill="rgba(167,139,250,.14)" stroke="#A78BFA"/>
+  <text x="357" y="229" fill="#A78BFA" font-size="9" text-anchor="middle">拖动改角度</text>
+
+  <!-- 块段填充 -->
+  <path d="M110 88 L250 74 L340 82 L356 92 L356 172 L352 186 L248 192 L150 180 L104 148 Z"
+        fill="rgba(0,212,255,.16)" stroke="none"/>
+  <path d="M356 92 L392 112 L404 158 L356 172 Z" fill="rgba(245,158,11,.18)" stroke="none"/>
+  <text x="180" y="140" fill="#7DD3FC" font-size="11" font-weight="600" font-family="Consolas,monospace">BK-0-1400-01</text>
+  <text x="180" y="156" fill="#6B8299" font-size="9.5" font-family="Consolas,monospace">面积 1 106.30 m²</text>
+  <text x="366" y="136" fill="#FCD34D" font-size="10" font-weight="600" font-family="Consolas,monospace">BK-…-03</text>
+
+  <!-- 已选块段描边 -->
+  <path d="M110 88 L250 74 L340 82 L356 92 L356 172 L352 186 L248 192 L150 180 L104 148 Z"
+        fill="none" stroke="#00D4FF" stroke-width="2.2"/>
+
+  <!-- 勘探线 -->
+  <g stroke="#4A6076" stroke-width=".7" stroke-dasharray="6 4" opacity=".7">
+    <path d="M250 40 V220"/><path d="M440 40 V220"/>
+  </g>
+  <text x="252" y="228" fill="#4A6076" font-size="8">2 线</text>
+  <text x="442" y="228" fill="#4A6076" font-size="8">6 线</text>
+
+  <!-- 右：参数小卡 -->
+  <rect x="706" y="12" width="282" height="212" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="720" y="34" fill="#E6EDF5" font-size="12" font-weight="600">切分参数</text>
+  <g font-size="10.5" font-family="Consolas,monospace">
+    <text x="720" y="60" fill="#6B8299">切分依据</text><text x="974" y="60" fill="#E6EDF5" text-anchor="end">勘探线 4 线</text>
+    <text x="720" y="82" fill="#6B8299">方位角</text><text x="974" y="82" fill="#E6EDF5" text-anchor="end">90.0°</text>
+    <text x="720" y="104" fill="#6B8299">块段数</text><text x="974" y="104" fill="#00D4FF" text-anchor="end">3</text>
+    <text x="720" y="126" fill="#6B8299">面积和</text><text x="974" y="126" fill="#22C55E" text-anchor="end">1 842.60 m²</text>
+  </g>
+  <text x="720" y="150" fill="#22C55E" font-size="9.5">✓ 面积和 = 矿段面积，无重叠</text>
+  <rect x="720" y="164" width="254" height="1" fill="#1E3A52"/>
+  <text x="720" y="186" fill="#6B8299" font-size="9.5">每画一条切分线，下方便实时多出块段行。</text>
+  <text x="720" y="202" fill="#6B8299" font-size="9.5">松手才提交，中途可 Ctrl+Z 撤销。</text>
+
+  <!-- 表格 -->
+  <rect x="70" y="234" width="918" height="150" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="84" y="256" fill="#E6EDF5" font-size="11.5" font-weight="600">块段表</text>
+  <text x="140" y="256" fill="#F59E0B" font-size="9.5">← 由切分线实时生成（含 1 个新增）</text>
+  <line x1="70" y1="266" x2="988" y2="266" stroke="#1E3A52"/>
+  <g font-size="10.5" font-family="Consolas,monospace">
+    <text x="84" y="284" fill="#00D4FF" font-size="9.5">块段号</text>
+    <text x="240" y="284" fill="#00D4FF" font-size="9.5">面积 m²</text>
+    <text x="360" y="284" fill="#00D4FF" font-size="9.5">厚度 m</text>
+    <text x="460" y="284" fill="#00D4FF" font-size="9.5">体积 m³</text>
+    <text x="580" y="284" fill="#00D4FF" font-size="9.5">吨位 t</text>
+    <text x="700" y="284" fill="#00D4FF" font-size="9.5">Cu %</text>
+    <text x="790" y="284" fill="#00D4FF" font-size="9.5">金属量 t</text>
+    <text x="900" y="284" fill="#00D4FF" font-size="9.5">类别</text>
+
+    <rect x="70" y="292" width="918" height="26" fill="rgba(0,212,255,.10)"/>
+    <rect x="70" y="292" width="2" height="26" fill="#00D4FF"/>
+    <text x="84" y="309" fill="#00D4FF">BK-0-1400-01</text>
+    <text x="240" y="309" fill="#E6EDF5">1 106.30</text>
+    <text x="360" y="309" fill="#9FB3C8">12.400</text>
+    <text x="460" y="309" fill="#9FB3C8">13 718.12</text>
+    <text x="580" y="309" fill="#9FB3C8">37 313.29</text>
+    <text x="700" y="309" fill="#9FB3C8">1.41</text>
+    <text x="790" y="309" fill="#9FB3C8">526.12</text>
+    <text x="900" y="309" fill="#A78BFA">控制</text>
+
+    <rect x="70" y="318" width="918" height="26" fill="#0E1F32"/>
+    <text x="84" y="335" fill="#9FB3C8">BK-0-1400-02</text>
+    <text x="240" y="335" fill="#9FB3C8">736.30</text>
+    <text x="360" y="335" fill="#9FB3C8">12.400</text>
+    <text x="460" y="335" fill="#9FB3C8">9 130.12</text>
+    <text x="580" y="335" fill="#9FB3C8">24 833.93</text>
+    <text x="700" y="335" fill="#9FB3C8">1.33</text>
+    <text x="790" y="335" fill="#9FB3C8">330.29</text>
+    <text x="900" y="335" fill="#A78BFA">控制</text>
+
+    <rect x="70" y="344" width="918" height="26" fill="rgba(245,158,11,.14)"/>
+    <rect x="70" y="344" width="2" height="26" fill="#F59E0B"/>
+    <text x="84" y="361" fill="#FCD34D">BK-0-1400-03</text>
+    <text x="240" y="361" fill="#E6EDF5">—</text>
+    <text x="460" y="361" fill="#6B8299">计算中…</text>
+    <text x="900" y="361" fill="#F59E0B">新增</text>
+  </g>
+</svg>
+</div>
+<figcaption><b>图 4-3</b> 块段划分：画一条线，表格立刻多两行；新增行琥珀闪烁并标「计算中」，算完自动填数。点击任一行，画布对应块段青色描边；在画布上点块段，表格滚动定位到行。</figcaption>
+</figure>
+</div></section>
+
+<!-- ===== 4.4 ===== -->
+<section id="s4-4"><div class="wrap">
+<h3 style="margin-top:0">4.4 表面模型与算量（M4）<span class="pill p-red" style="margin-left:6px">v1 完全缺失图形</span></h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-51<br>DTM 生成</td><td>构网参数表单（最小角/最大边长/约束线）+ 一句「预览三角网」。</td><td>右侧<b>三角网实时预览</b>：拖最小角滑块，网眼当场变化，<b>空洞与尖刺用红/黄标出</b>。约束线直接在预览上画。</td><td>L4 参数 ↔ 网格；L1 点空洞 → 定位到点集</td></tr>
+    <tr><td class="s">PG-52<br>DTM 查看器</td><td>无高保真，仅文字描述「三维地形 / 等高线叠加 / 挖填分区着色」。</td><td>三合一视图：<b>三维面 + 等高线 + 挖填双色着色</b>（挖方暖红、填方冷蓝），右侧一个<b>剖切面滑块</b>，拖动即在下方生成剖面。</td><td>L1 三维拾取 → 剖面定位；L4 拖剖切面 → 剖面重画</td></tr>
+    <tr><td class="s">PG-53<br>体积计算</td><td>上下表面下拉 + 4 张 KPI + 分层表（表达式 <code>1500,1560,5</code>）。</td><td>加<b>两期面叠影</b>与<b>剖面分带线</b>：分层不再靠写表达式，而是在剖面上拖分带线，拖动时分层表实时增减行。<b>表达式框保留</b>（律 4 兜底）。</td><td>L4 拖分带线 ↔ 分层表；L1 表行 ↔ 剖面色带</td></tr>
+    <tr><td class="s">PG-55<br>土方平衡</td><td>参数 + 结果数字 + 一句「迭代收敛过程」。</td><td>左<b>收敛曲线</b>（迭代次数 vs 平衡误差，标出收敛点），右<b>平衡面三维</b>（挖填零线高亮）。</td><td>L1 曲线上选迭代点 → 平衡面显示该步状态</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 404" width="100%">
+  <rect width="1000" height="404" fill="#081726"/>
+
+  <!-- 三维区 -->
+  <rect x="12" y="12" width="700" height="230" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="26" y="34" fill="#E6EDF5" font-size="12" font-weight="600">排土场 两期面叠影 · 挖填着色</text>
+  <text x="694" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">2026-11 现状 − 2026-10 原面</text>
+
+  <!-- 上表面（现状） -->
+  <path d="M92 118 C 170 82, 250 104, 330 88 C 410 72, 500 108, 580 94 L640 90 C 668 88, 686 96, 694 100"
+        stroke="#7DD3FC" stroke-width="1.8" fill="none"/>
+  <!-- 下表面（原面） -->
+  <path d="M92 176 C 170 150, 250 162, 330 148 C 410 134, 500 158, 580 146 L640 142 C 668 140, 686 148, 694 152"
+        stroke="#6B8299" stroke-width="1.4" fill="none" stroke-dasharray="6 4"/>
+  <!-- 层间：挖方（红） -->
+  <path d="M92 118 C 170 82, 250 104, 330 88 C 410 72, 500 108, 580 94 L640 90 C 668 88, 686 96, 694 100
+           L694 152 C 686 148, 668 140, 640 142 L580 146 C 500 158, 410 134, 330 148 C 250 162, 170 150, 92 176 Z"
+        fill="rgba(239,68,68,.26)"/>
+  <!-- 填方段（蓝） -->
+  <path d="M330 88 C 410 72, 500 108, 580 94 L580 146 C 500 158, 410 134, 330 148 Z"
+        fill="rgba(56,189,248,.24)"/>
+
+  <!-- 竖向测线 -->
+  <g stroke="#1E3A52" stroke-width=".7" stroke-dasharray="3 3">
+    <path d="M180 96 V186"/><path d="M300 84 V172"/><path d="M440 80 V168"/><path d="M560 92 V178"/>
+  </g>
+
+  <!-- 剖切面 -->
+  <rect x="430" y="64" width="4" height="132" fill="#00D4FF" opacity=".85"/>
+  <circle cx="432" cy="64" r="5" fill="#0A1628" stroke="#00D4FF" stroke-width="1.6"/>
+  <text x="440" y="58" fill="#00D4FF" font-size="9.5">剖切位置（可拖）</text>
+
+  <!-- 图例 -->
+  <g font-size="9.5">
+    <rect x="26" y="196" width="12" height="8" fill="rgba(239,68,68,.5)" stroke="#EF4444" stroke-width=".8"/>
+    <text x="44" y="204" fill="#9FB3C8">挖方 11 486.32 m³</text>
+    <rect x="176" y="196" width="12" height="8" fill="rgba(56,189,248,.5)" stroke="#38BDF8" stroke-width=".8"/>
+    <text x="194" y="204" fill="#9FB3C8">填方 3 204.58 m³</text>
+    <path d="M310 200 H332" stroke="#7DD3FC" stroke-width="1.8"/><text x="338" y="204" fill="#9FB3C8">现状面</text>
+    <path d="M396 200 H418" stroke="#6B8299" stroke-width="1.4" stroke-dasharray="5 3"/><text x="424" y="204" fill="#9FB3C8">原面</text>
+  </g>
+  <text x="26" y="228" fill="#6B8299" font-size="9.5">拖动蓝色剖切线 → 下方剖面与分层表同步重画</text>
+
+  <!-- 右：KPI -->
+  <rect x="724" y="12" width="264" height="230" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="738" y="34" fill="#E6EDF5" font-size="12" font-weight="600">计算结果</text>
+  <g font-family="Consolas,monospace">
+    <text x="738" y="62" fill="#6B8299" font-size="10">挖方</text>
+    <text x="974" y="62" fill="#FCA5A5" font-size="15" text-anchor="end">11 486.32</text>
+    <text x="738" y="90" fill="#6B8299" font-size="10">填方</text>
+    <text x="974" y="90" fill="#7DD3FC" font-size="15" text-anchor="end">3 204.58</text>
+    <text x="738" y="118" fill="#6B8299" font-size="10">净方</text>
+    <text x="974" y="118" fill="#E6EDF5" font-size="15" text-anchor="end">8 281.74</text>
+    <text x="738" y="146" fill="#6B8299" font-size="10">两法差异</text>
+    <text x="974" y="146" fill="#22C55E" font-size="15" text-anchor="end">1.6 %</text>
+  </g>
+  <line x1="738" y1="158" x2="974" y2="158" stroke="#1E3A52"/>
+  <text x="738" y="178" fill="#6B8299" font-size="9.5">分层：拖剖面分带线，或用表达式</text>
+  <rect x="738" y="188" width="236" height="24" rx="3" fill="#0B1C2E" stroke="#1E3A52"/>
+  <text x="748" y="204" fill="#00D4FF" font-size="10.5" font-family="Consolas,monospace">1500,1560,5</text>
+  <text x="738" y="230" fill="#6B8299" font-size="9">两种入口等价，结果一致</text>
+
+  <!-- 剖面 + 分带 -->
+  <rect x="12" y="252" width="976" height="140" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="26" y="274" fill="#E6EDF5" font-size="11.5" font-weight="600">剖面 · 4 线 @ 剖切位置</text>
+  <text x="300" y="274" fill="#6B8299" font-size="9.5">拖动分带线上的手柄即可增加 / 删除分层</text>
+
+  <!-- 地层剖面 -->
+  <path d="M40 300 C 160 288, 300 296, 440 288 C 560 282, 660 292, 760 286 L920 284"
+        stroke="#7DD3FC" stroke-width="1.6" fill="none"/>
+  <path d="M40 334 C 160 322, 300 330, 440 322 C 560 316, 660 326, 760 320 L920 318"
+        stroke="#6B8299" stroke-width="1.3" fill="none" stroke-dasharray="6 4"/>
+  <path d="M40 300 C 160 288, 300 296, 440 288 C 560 282, 660 292, 760 286 L920 284
+           L920 318 L760 320 C 660 326, 560 316, 440 322 C 300 330, 160 322, 40 334 Z"
+        fill="rgba(239,68,68,.22)"/>
+
+  <!-- 分带线 -->
+  <g stroke="#F59E0B" stroke-width="1.3" stroke-dasharray="5 4">
+    <path d="M186 292 V340"/><path d="M332 290 V338"/><path d="M478 288 V336"/><path d="M624 290 V334"/><path d="M770 286 V330"/>
+  </g>
+  <g fill="#F59E0B">
+    <circle cx="186" cy="292" r="3.4"/><circle cx="332" cy="290" r="3.4"/><circle cx="478" cy="288" r="3.4"/>
+    <circle cx="624" cy="290" r="3.4"/><circle cx="770" cy="286" r="3.4"/>
+  </g>
+  <g fill="#9FB3C8" font-size="8.5" font-family="Consolas,monospace">
+    <text x="164" y="352">1500</text><text x="310" y="352">1505</text><text x="456" y="352">1510</text>
+    <text x="602" y="352">1515</text><text x="748" y="352">1520</text><text x="896" y="352">1525</text>
+  </g>
+  <text x="40" y="352" fill="#6B8299" font-size="8.5" font-family="Consolas,monospace">标高 m</text>
+
+  <!-- 当前分带高亮 -->
+  <rect x="478" y="288" width="146" height="46" fill="rgba(0,212,255,.12)" stroke="#00D4FF" stroke-width="1"/>
+  <text x="486" y="284" fill="#00D4FF" font-size="9">1510–1515 · 挖 2 468.92 / 填 418.60</text>
+</svg>
+</div>
+<figcaption><b>图 4-4</b> 表面算量：三维看全局（哪块在挖、哪块在填），剖面看局部（分带线拖到哪、表就变到哪）。v1 只有右侧那张数字卡，用户完全不知道这 11 486 m³ 分布在什么地方。</figcaption>
+</figure>
+</div></section>
+<!-- ===== 4.5 ===== -->
+<section id="s4-5"><div class="wrap">
+<h3 style="margin-top:0">4.5 地下测量与成图（M5）<span class="pill p-cyn" style="margin-left:6px">改造重点</span></h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-60<br>步距录入</td><td>五列数字表格（步距/左距/右距/上高 Z1/下高 Z2），纯键盘录入，无任何图形反馈。</td><td><b>左表右图，边输边长</b>：每敲完一行，右侧巷道平面立刻多出一段断面轮廓，尺寸标注直接画在图上。<b>反向也通</b>：在图上拖帮线端点，表格里对应的左距/右距实时改。<b>异常值当场标红</b>（帮距突变 &gt;30%、顶底板倒置）。</td><td>L4 表↔图双向；L1 点断面 ↔ 表行</td></tr>
+    <tr><td class="s">PG-61<br>断面列表</td><td>7 列表格，看断面要逐条点开。</td><td>行首加 <b>36×36 断面缩略图</b>（按真实比例画的断面轮廓），一眼比较宽窄；拖动缩略图可重排断面顺序。</td><td>L1 缩略图 ↔ 巷道实体中的断面位置</td></tr>
+    <tr><td class="s">PG-62<br>巷道实体</td><td>三维图 + 右侧出口检查清单，处置要点按钮。</td><td>清单里的「连控制线」改成<b>图上一键连线</b>：点假出口圈 → 图上拖出一条引导线到目标断面，落笔即生效。三维里实时看到补上的那一段。</td><td>L4 图上画线 → 清单条目状态变「已处置」</td></tr>
+    <tr><td class="s">PG-63<br>岔口裁剪</td><td>四步引导 + 裁剪前后体积对比数字。</td><td>加<b>裁剪叠影</b>：重叠段用琥珀半透明高亮，右滑一个「裁剪量 0 → 100%」滑块，实体随滑块实时被"削掉"，体积数字同步走。</td><td>L4 滑块 ↔ 几何 ↔ 体积</td></tr>
+    <tr><td class="s">PG-64<br>腰线生成</td><td>参数 + 一句「坡度统计与高程剖面」。</td><td>真做<b>高程剖面 + 坡度色带</b>：沿中线的坡度用色带表示（&gt;3‰ 红、1–3‰ 黄、&lt;1‰ 绿），异常段一键定位。</td><td>L1 剖面点 ↔ 三维腰线位置</td></tr>
+    <tr><td class="s">PG-65<br>出图配置</td><td>要素勾选清单 + 参数。</td><td>右侧<b>实时图框预览</b>：勾一个要素，预览里立刻显隐；拖图框改范围，预览跟着变。所见即所得，不用先出图再看。</td><td>L4 勾选 ↔ 预览显隐</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 400" width="100%">
+  <rect width="1000" height="400" fill="#081726"/>
+
+  <!-- 左：录入表 -->
+  <rect x="12" y="12" width="440" height="376" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="26" y="34" fill="#E6EDF5" font-size="12" font-weight="600">步距录入 · CM1400-1</text>
+  <text x="438" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">每行 = 一个断面</text>
+  <line x1="12" y1="44" x2="452" y2="44" stroke="#1E3A52"/>
+  <g font-size="9.5" font-family="Consolas,monospace" fill="#00D4FF">
+    <text x="26" y="62">断面</text><text x="86" y="62">步距</text><text x="150" y="62">左距</text>
+    <text x="214" y="62">右距</text><text x="278" y="62">Z1</text><text x="330" y="62">Z2</text><text x="384" y="62">面积</text>
+  </g>
+  <line x1="12" y1="70" x2="452" y2="70" stroke="#1E3A52"/>
+  <g font-size="10.5" font-family="Consolas,monospace">
+    <text x="26" y="90" fill="#9FB3C8">S01</text><text x="86" y="90" fill="#9FB3C8">0.00</text><text x="150" y="90" fill="#9FB3C8">1.25</text>
+    <text x="214" y="90" fill="#9FB3C8">1.35</text><text x="278" y="90" fill="#9FB3C8">2.05</text><text x="330" y="90" fill="#9FB3C8">0.15</text><text x="384" y="90" fill="#6B8299">8.42</text>
+
+    <text x="26" y="114" fill="#9FB3C8">S02</text><text x="86" y="114" fill="#9FB3C8">3.00</text><text x="150" y="114" fill="#9FB3C8">1.30</text>
+    <text x="214" y="114" fill="#9FB3C8">1.30</text><text x="278" y="114" fill="#9FB3C8">2.10</text><text x="330" y="114" fill="#9FB3C8">0.12</text><text x="384" y="114" fill="#6B8299">8.71</text>
+
+    <rect x="12" y="122" width="440" height="26" fill="rgba(0,212,255,.10)"/>
+    <rect x="12" y="122" width="2" height="26" fill="#00D4FF"/>
+    <text x="26" y="139" fill="#00D4FF">S03</text><text x="86" y="139" fill="#00D4FF">3.00</text><text x="150" y="139" fill="#00D4FF">1.32</text>
+    <text x="214" y="139" fill="#00D4FF">1.28</text><text x="278" y="139" fill="#00D4FF">2.08</text><text x="330" y="139" fill="#00D4FF">0.14</text><text x="384" y="139" fill="#00D4FF">8.62</text>
+    <rect x="392" y="124" width="56" height="16" rx="2" fill="rgba(245,158,11,.16)" stroke="#F59E0B"/>
+    <text x="420" y="135" fill="#F59E0B" font-size="8.5" text-anchor="middle">正在录入</text>
+
+    <text x="26" y="163" fill="#9FB3C8">S04</text><text x="86" y="163" fill="#9FB3C8">3.00</text><text x="150" y="163" fill="#9FB3C8">1.28</text>
+    <text x="214" y="163" fill="#9FB3C8">1.34</text><text x="278" y="163" fill="#9FB3C8">2.12</text><text x="330" y="163" fill="#9FB3C8">0.10</text><text x="384" y="163" fill="#6B8299">8.78</text>
+
+    <rect x="12" y="170" width="440" height="26" fill="rgba(239,68,68,.10)"/>
+    <rect x="12" y="170" width="2" height="26" fill="#EF4444"/>
+    <text x="26" y="187" fill="#FCA5A5">S05</text><text x="86" y="187" fill="#FCA5A5">3.00</text><text x="150" y="187" fill="#FCA5A5">1.30</text>
+    <text x="214" y="187" fill="#FCA5A5">4.80</text><text x="278" y="187" fill="#FCA5A5">2.09</text><text x="330" y="187" fill="#FCA5A5">0.13</text><text x="384" y="187" fill="#EF4444">14.12</text>
+    <text x="26" y="212" fill="#EF4444" font-size="9">⚠ 右距 4.80 m 较上行突变 +258%，帮距异常，请核对</text>
+  </g>
+
+  <line x1="12" y1="222" x2="452" y2="222" stroke="#1E3A52"/>
+  <text x="26" y="244" fill="#E6EDF5" font-size="11.5" font-weight="600">当前断面 S03 放大</text>
+  <rect x="26" y="256" width="150" height="118" rx="3" fill="#081726" stroke="#1E3A52"/>
+  <!-- 断面轮廓：梯形 -->
+  <path d="M58 278 L144 278 L152 356 L50 356 Z" fill="rgba(0,212,255,.12)" stroke="#00D4FF" stroke-width="1.8"/>
+  <line x1="101" y1="278" x2="101" y2="356" stroke="#6B8299" stroke-width=".8" stroke-dasharray="4 4"/>
+  <text x="101" y="272" fill="#6B8299" font-size="8" text-anchor="middle">中线</text>
+  <text x="101" y="320" fill="#7DD3FC" font-size="9" text-anchor="middle">2.60 × 3.18</text>
+  <text x="101" y="334" fill="#6B8299" font-size="8.5" text-anchor="middle">8.62 m²</text>
+
+  <g font-size="9.5" font-family="Consolas,monospace">
+    <text x="196" y="272" fill="#6B8299">左距</text><text x="270" y="272" fill="#E6EDF5">1.32 m</text>
+    <text x="196" y="292" fill="#6B8299">右距</text><text x="270" y="292" fill="#E6EDF5">1.28 m</text>
+    <text x="196" y="312" fill="#6B8299">顶高 Z1</text><text x="270" y="312" fill="#E6EDF5">2.08 m</text>
+    <text x="196" y="332" fill="#6B8299">底高 Z2</text><text x="270" y="332" fill="#E6EDF5">0.14 m</text>
+    <text x="196" y="352" fill="#6B8299">净高</text><text x="270" y="352" fill="#00D4FF">3.18 m</text>
+  </g>
+  <text x="330" y="272" fill="#F59E0B" font-size="9.5">提示</text>
+  <text x="330" y="290" fill="#6B8299" font-size="9">拖动右图中</text>
+  <text x="330" y="304" fill="#6B8299" font-size="9">帮线端点可直接</text>
+  <text x="330" y="318" fill="#6B8299" font-size="9">改左/右距</text>
+  <text x="330" y="340" fill="#6B8299" font-size="9">表格与图形</text>
+  <text x="330" y="354" fill="#6B8299" font-size="9">双向同步</text>
+
+  <!-- 右：巷道平面 -->
+  <rect x="464" y="12" width="524" height="376" rx="4" fill="#0B1A2B" stroke="#1E3A52"/>
+  <text x="478" y="34" fill="#E6EDF5" font-size="12" font-weight="600">巷道平面 · 支距法实时成图</text>
+  <text x="974" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">1 格 = 5 m</text>
+
+  <g stroke="#12293E" stroke-width=".6">
+    <path d="M490 60 V370 M570 60 V370 M650 60 V370 M730 60 V370 M810 60 V370 M890 60 V370 M960 60 V370"/>
+    <path d="M482 100 H976 M482 160 H976 M482 220 H976 M482 280 H976 M482 340 H976"/>
+  </g>
+
+  <!-- 中线（导线） -->
+  <path d="M508 310 L596 278 L684 244 L772 210 L860 176 L944 146" stroke="#A78BFA" stroke-width="1.4" stroke-dasharray="7 5" fill="none"/>
+  <text x="476" y="330" fill="#A78BFA" font-size="9">中线</text>
+
+  <!-- 断面帮线（垂直于中线，长度≈左距+右距） -->
+  <g stroke="#38BDF8" stroke-width="1.5" opacity=".8">
+    <path d="M496 278 L520 342"/><path d="M584 246 L608 310"/>
+    <path d="M760 178 L784 242"/><path d="M848 144 L872 208"/><path d="M933 114 L955 178"/>
+  </g>
+  <!-- 当前断面 S03 高亮 -->
+  <path d="M672 212 L696 276" stroke="#00D4FF" stroke-width="3.4"/>
+  <circle cx="672" cy="212" r="4.6" fill="#0A1628" stroke="#00D4FF" stroke-width="1.8"/>
+  <circle cx="696" cy="276" r="4.6" fill="#0A1628" stroke="#00D4FF" stroke-width="1.8"/>
+  <rect x="650" y="188" width="88" height="18" rx="3" fill="rgba(0,212,255,.14)" stroke="#00D4FF"/>
+  <text x="694" y="201" fill="#00D4FF" font-size="9" text-anchor="middle">S03 · 2.60 m</text>
+
+  <!-- 断面号 -->
+  <g fill="#6B8299" font-size="8.5" font-family="Consolas,monospace">
+    <text x="472" y="272">S01</text><text x="560" y="240">S02</text>
+    <text x="736" y="172">S04</text><text x="824" y="138">S05</text><text x="904" y="106">S06</text>
+  </g>
+
+  <!-- 异常段标红 -->
+  <path d="M848 144 L872 208" stroke="#EF4444" stroke-width="3.4" opacity=".55"/>
+  <circle cx="886" cy="134" r="9" fill="#0A1628" stroke="#EF4444" stroke-width="1.2"/>
+  <text x="886" y="138" fill="#EF4444" font-size="10" text-anchor="middle" font-weight="700">!</text>
+  <text x="836" y="232" fill="#EF4444" font-size="9">S05 帮距异常</text>
+
+  <!-- 图例 -->
+  <rect x="482" y="356" width="490" height="24" rx="3" fill="rgba(8,23,38,.9)" stroke="#1E3A52"/>
+  <path d="M492 368 H512" stroke="#A78BFA" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="518" y="371" fill="#9FB3C8" font-size="9">中线</text>
+  <path d="M566 362 L586 374" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="592" y="371" fill="#9FB3C8" font-size="9">断面帮线</text>
+  <path d="M660 362 L680 374" stroke="#00D4FF" stroke-width="3.2"/>
+  <text x="686" y="371" fill="#9FB3C8" font-size="9">当前行</text>
+  <path d="M752 362 L772 374" stroke="#EF4444" stroke-width="3.2"/>
+  <text x="778" y="371" fill="#9FB3C8" font-size="9">异常</text>
+</svg>
+</div>
+<figcaption><b>图 4-5</b> 步距法录入：把「五列数字」变成「一段段正在长出来的巷道」。测量员每敲一行就能看到断面形状与帮距是否合理，异常当场标红，不用等到出图才发现错。这是本方案收益最高的一处改造。</figcaption>
+</figure>
+</div></section>
+
+<!-- ===== 4.6 ===== -->
+<section id="s4-6"><div class="wrap">
+<h3 style="margin-top:0">4.6 报表与平台（M6 / M7）</h3>
+
+<table class="tb">
+  <thead><tr><th style="width:110px">页面</th><th style="width:270px">现在的做法</th><th style="width:330px">改成怎么做</th><th>联动</th></tr></thead>
+  <tbody>
+    <tr><td class="s">PG-70<br>模板映射</td><td>上传 xlsx 模板 + 字段映射列表（文字描述「模板列 ← 系统字段」）。</td><td>左<b>模板格子原样还原</b>（表头行、数据行、合并单元格都用格子画出来），右<b>字段池</b>。把字段条拖到某个格子上即完成映射，格子右侧浮出「示例值」预览。</td><td>L4 拖拽 ↔ 映射表生成；L1 点格子 ↔ 高亮对应字段</td></tr>
+    <tr><td class="s">PG-71<br>报表导出</td><td>表格预览 + 导出按钮。</td><td>加<b>数据条</b>：吨位/金属量列在数字后画一条按比例的长度条，一眼看出哪个块段贡献最大；超限值用色阶底纹。</td><td>L1 点数据条 ↔ 图 4-3 定位该块段</td></tr>
+    <tr><td class="s">PG-80<br>系统设置</td><td>六张配置卡，纯入口。</td><td>每张卡显示<b>当前生效摘要</b>：坐标系卡画一张带经纬网格的小图 + 「CGCS2000 / 35 带」；单位卡画换算链。</td><td>点卡直达子页，返回时摘要刷新</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<div class="wire">
+<svg viewBox="0 0 1000 344" width="100%">
+  <rect width="1000" height="344" fill="#081726"/>
+
+  <!-- 左：模板 -->
+  <rect x="12" y="12" width="560" height="320" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="26" y="34" fill="#E6EDF5" font-size="12" font-weight="600">客户模板 · 月度储量表.xlsx</text>
+  <text x="558" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">已识别 3 行 5 列</text>
+
+  <!-- 表头 -->
+  <g font-size="10">
+    <rect x="30" y="48" width="520" height="26" fill="#0E2740" stroke="#1E3A52"/>
+    <text x="40" y="65" fill="#9FB3C8">块段号</text>
+    <text x="150" y="65" fill="#00D4FF">矿石量(t)</text>
+    <text x="270" y="65" fill="#00D4FF">品位(%)</text>
+    <text x="380" y="65" fill="#00D4FF">金属量(t)</text>
+    <text x="486" y="65" fill="#9FB3C8">备注</text>
+  </g>
+  <!-- 映射成功格 -->
+  <rect x="146" y="48" width="106" height="26" fill="rgba(0,212,255,.16)" stroke="#00D4FF"/>
+  <rect x="266" y="48" width="94" height="26" fill="rgba(0,212,255,.16)" stroke="#00D4FF"/>
+  <rect x="376" y="48" width="94" height="26" fill="rgba(0,212,255,.16)" stroke="#00D4FF"/>
+
+  <!-- 数据行 -->
+  <g font-size="9.5" font-family="Consolas,monospace">
+    <rect x="30" y="76" width="520" height="24" fill="#0B1C2E" stroke="#1E3A52" stroke-width=".6"/>
+    <text x="40" y="92" fill="#6B8299">BK-0-1400-01</text>
+    <text x="150" y="92" fill="#7DD3FC">37 313.29</text>
+    <text x="270" y="92" fill="#7DD3FC">1.41</text>
+    <text x="380" y="92" fill="#7DD3FC">526.12</text>
+    <text x="486" y="92" fill="#4A6076">·</text>
+
+    <rect x="30" y="100" width="520" height="24" fill="#0B1C2E" stroke="#1E3A52" stroke-width=".6"/>
+    <text x="40" y="116" fill="#6B8299">BK-0-1400-02</text>
+    <text x="150" y="116" fill="#7DD3FC">24 833.93</text>
+    <text x="270" y="116" fill="#7DD3FC">1.33</text>
+    <text x="380" y="116" fill="#7DD3FC">330.29</text>
+    <text x="486" y="116" fill="#4A6076">·</text>
+
+    <rect x="30" y="124" width="520" height="24" fill="rgba(245,158,11,.10)" stroke="#F59E0B" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="40" y="140" fill="#FCD34D">BK-0-1400-03</text>
+    <text x="150" y="140" fill="#FCD34D">拖到此处 →</text>
+  </g>
+
+  <!-- 悬停示例值 -->
+  <rect x="120" y="152" width="200" height="42" rx="3" fill="rgba(16,42,66,.98)" stroke="#00D4FF"/>
+  <text x="130" y="169" fill="#E6EDF5" font-size="9.5" font-family="Consolas,monospace">矿石量 ← 块段表.吨位</text>
+  <text x="130" y="185" fill="#6B8299" font-size="9" font-family="Consolas,monospace">示例值：62 147.21（第 1 行）</text>
+
+  <text x="30" y="216" fill="#6B8299" font-size="9.5">字段拖到格子上即完成映射；一个字段可映到多列（自动换算单位）。</text>
+  <text x="30" y="234" fill="#6B8299" font-size="9.5">未映射的列在上传时保留原样，导出时原值透传。</text>
+
+  <!-- 映射结果 -->
+  <text x="30" y="264" fill="#E6EDF5" font-size="11" font-weight="600">映射结果</text>
+  <g font-size="9.5" font-family="Consolas,monospace">
+    <text x="30" y="286" fill="#9FB3C8">矿石量(t)</text><text x="150" y="286" fill="#00D4FF">块段表.吨位 / 原值</text>
+    <text x="30" y="304" fill="#9FB3C8">品位(%)</text><text x="150" y="304" fill="#00D4FF">块段表.Cu% / ×1</text>
+    <text x="30" y="322" fill="#9FB3C8">金属量(t)</text><text x="150" y="322" fill="#00D4FF">块段表.金属量 / 原值</text>
+  </g>
+
+  <!-- 右：字段池 -->
+  <rect x="584" y="12" width="404" height="320" rx="4" fill="#0C1C30" stroke="#1E3A52"/>
+  <text x="598" y="34" fill="#E6EDF5" font-size="12" font-weight="600">字段池 · 块段表</text>
+  <text x="974" y="34" fill="#6B8299" font-size="9.5" text-anchor="end">拖动到左侧格子</text>
+
+  <g font-size="10">
+    <rect x="598" y="48" width="176" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="610" y="65" fill="#9FB3C8" font-family="Consolas,monospace">块段号</text>
+    <rect x="786" y="48" width="188" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="798" y="65" fill="#9FB3C8" font-family="Consolas,monospace">面积 m²</text>
+
+    <rect x="598" y="82" width="176" height="26" rx="3" fill="rgba(0,212,255,.12)" stroke="#00D4FF"/>
+    <text x="610" y="99" fill="#00D4FF" font-family="Consolas,monospace">吨位 t</text>
+    <text x="752" y="99" fill="#00D4FF" font-size="9" text-anchor="end">已用</text>
+    <rect x="786" y="82" width="188" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="798" y="99" fill="#9FB3C8" font-family="Consolas,monospace">厚度 m</text>
+
+    <rect x="598" y="116" width="176" height="26" rx="3" fill="rgba(0,212,255,.12)" stroke="#00D4FF"/>
+    <text x="610" y="133" fill="#00D4FF" font-family="Consolas,monospace">品位 Cu %</text>
+    <text x="752" y="133" fill="#00D4FF" font-size="9" text-anchor="end">已用</text>
+    <rect x="786" y="116" width="188" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="798" y="133" fill="#9FB3C8" font-family="Consolas,monospace">体积 m³</text>
+
+    <rect x="598" y="150" width="176" height="26" rx="3" fill="rgba(0,212,255,.12)" stroke="#00D4FF"/>
+    <text x="610" y="167" fill="#00D4FF" font-family="Consolas,monospace">金属量 t</text>
+    <text x="752" y="167" fill="#00D4FF" font-size="9" text-anchor="end">已用</text>
+    <rect x="786" y="150" width="188" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="798" y="167" fill="#9FB3C8" font-family="Consolas,monospace">储量类别</text>
+
+    <rect x="598" y="184" width="176" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="610" y="201" fill="#9FB3C8" font-family="Consolas,monospace">体重 t/m³</text>
+    <rect x="786" y="184" width="188" height="26" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="798" y="201" fill="#9FB3C8" font-family="Consolas,monospace">线号 / 中段</text>
+  </g>
+
+  <!-- 拖拽提示 -->
+  <path d="M686 110 C 600 146, 330 136, 206 80" stroke="#00D4FF" stroke-width="1.3" stroke-dasharray="5 4" fill="none"/>
+  <circle cx="206" cy="80" r="4.2" fill="#00D4FF" stroke="#0A1628" stroke-width="1.2"/>
+  <text x="688" y="166" fill="#00D4FF" font-size="9">拖拽中 ↓</text>
+
+  <rect x="598" y="232" width="376" height="1" fill="#1E3A52"/>
+  <text x="598" y="256" fill="#E6EDF5" font-size="11" font-weight="600">汇总维度</text>
+  <g font-size="10">
+    <rect x="598" y="266" width="112" height="24" rx="3" fill="rgba(0,212,255,.12)" stroke="#00D4FF"/>
+    <text x="654" y="282" fill="#00D4FF" text-anchor="middle">按中段</text>
+    <rect x="720" y="266" width="112" height="24" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="776" y="282" fill="#9FB3C8" text-anchor="middle">按线号</text>
+    <rect x="842" y="266" width="132" height="24" rx="3" fill="#14314C" stroke="#2B4D6B"/>
+    <text x="908" y="282" fill="#9FB3C8" text-anchor="middle">按储量类别</text>
+  </g>
+  <text x="598" y="314" fill="#6B8299" font-size="9.5">页脚口径开关：厚度口径 / 单位 / 换算系数 / 版本号</text>
+</svg>
+</div>
+<figcaption><b>图 4-6</b> 报表模板映射：客户给的 xlsx 千奇百怪，但它的结构本身就能画出来。把字段拖到格子上，比在下拉框里选「第 3 列 = 吨位」直观得多，也不容易错列。</figcaption>
+</figure>
+</div></section>
+<style>
+/* ===== 演示区专用 ===== */
+.bk-poly{fill:rgba(34,197,94,.16);stroke:#4E9A78;stroke-width:1;transition:fill .12s,stroke .12s,opacity .12s}
+.bk-poly.hov{fill:rgba(0,212,255,.10);stroke:#00D4FF;stroke-width:1}
+.bk-poly.sel{fill:rgba(0,212,255,.18);stroke:#00D4FF;stroke-width:2.2}
+.bk-poly.dim{fill:rgba(90,110,130,.05);stroke:#16304A;opacity:.28}
+.bk-poly.dim.sel{fill:rgba(0,212,255,.10);stroke:#0891B2;opacity:.7}
+.bk-label{font-family:var(--mono);font-size:9px;fill:#8FA9C0;pointer-events:none}
+.bk-poly.sel + .bk-label,.bk-label.sel{fill:#00D4FF}
+table.demo-tb{width:100%;border-collapse:collapse;font-size:11.5px}
+table.demo-tb th{text-align:left;font-size:10px;color:#00D4FF;background:#0E2740;padding:6px 7px;border-bottom:1px solid #2B4D6B;white-space:nowrap;position:sticky;top:0}
+table.demo-tb td{padding:5px 7px;border-bottom:1px solid #16304A;color:#9FB3C8;white-space:nowrap;cursor:pointer}
+table.demo-tb td.n{font-family:var(--mono);font-size:10.5px}
+table.demo-tb td.r{text-align:right;font-family:var(--mono);font-size:10.5px}
+table.demo-tb tr:hover td{background:#122C46;color:#E6EDF5}
+table.demo-tb tr.sel td{background:rgba(0,212,255,.12);color:#00D4FF}
+table.demo-tb tr.sel td:first-child{box-shadow:inset 2px 0 0 #00D4FF}
+table.demo-tb tr.dim{opacity:.55}
+table.demo-tb tr.dim td{color:#6B8299}
+.tblwrap{max-height:300px;overflow:auto;border:1px solid #1E3A52;border-radius:3px;background:#0B1C2E}
+.demo-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0E2740;border-bottom:1px solid #1E3A52;font-size:11.5px;color:#9FB3C8;flex-wrap:wrap}
+.demo-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.demo-bar input{accent-color:#00D4FF;cursor:pointer}
+.demo-bar .ro{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:#00D4FF}
+</style>
+
+<section id="s5"><div class="wrap">
+<h2><span class="no">05</span>改造前后对比<span class="tag">怎么证明更直观</span></h2>
+
+<p class="lead">
+  「更直观」不能靠形容词。用三个可数的指标衡量：<b>完成一件事要几步</b>、<b>错误在什么时候被发现</b>、<b>要在脑子里同时装几件事</b>。
+</p>
+
+<table class="tb">
+  <thead><tr>
+    <th style="width:170px">典型操作</th>
+    <th style="width:210px">改造前</th>
+    <th style="width:180px">改造后</th>
+    <th style="width:90px" class="c">步数</th>
+    <th>错误发现时机 / 认知负担</th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td><b>录入一条巷道断面</b></td>
+      <td>敲 5 列数字 → 靠脑子想象形状 → 全部敲完 → 生成断面 → 逐条核对尺寸</td>
+      <td>敲一行 → 右侧当场长出一段断面 → 异常即标红</td>
+      <td class="c"><span class="pill p-gry">5 → 2</span></td>
+      <td>从「出图时」提前到「录入时」；不再需要在脑内做几何变换</td>
+    </tr>
+    <tr>
+      <td><b>划分一个矿段的块段</b></td>
+      <td>打印断面 → CAD 里画切分线 → 量面积 → 回系统手填 → 算体积 → 核对面积和</td>
+      <td>画布上画线 → 块段表自动增行并重算</td>
+      <td class="c"><span class="pill p-gry">7 → 2</span></td>
+      <td>面积和校验实时显示；跨软件来回的 4 次复制粘贴全部消失</td>
+    </tr>
+    <tr>
+      <td><b>找数据质量问题</b></td>
+      <td>跑检查 → 读 10 项清单 → 逐项点开找哪个孔 → 再到钻孔表定位</td>
+      <td>看孔位热力图 → 点红点直达问题</td>
+      <td class="c"><span class="pill p-gry">3 → 1</span></td>
+      <td>从「读报表」变成「看分布」，问题集中区一眼可见</td>
+    </tr>
+    <tr>
+      <td><b>判断两法是否吻合</b></td>
+      <td>两列数字逐行比对，心算差异率，找出超 5% 的块段</td>
+      <td>看哑铃图色带，红的直接进待填清单</td>
+      <td class="c"><span class="pill p-gry">N 行 → 1 眼</span></td>
+      <td>强制填说明的规则才真正生效，因为超限的块段被"点名"了</td>
+    </tr>
+    <tr>
+      <td><b>设置分层报量</b></td>
+      <td>手写 <code>1500,1560,5</code>，看不懂就查文档，改完不知道影响哪几段</td>
+      <td>在剖面上拖分带线，表格实时增减行（表达式入口保留）</td>
+      <td class="c"><span class="pill p-gry">查文档 → 直接拖</span></td>
+      <td>DSL 学习成本归零；老用户仍可敲表达式，两种入口结果一致</td>
+    </tr>
+    <tr>
+      <td><b>查一片区域的矿量</b></td>
+      <td>拼中段 + 线号 + 类别三个筛选条件，容易漏</td>
+      <td>图上框选一片，表格自动收窄</td>
+      <td class="c"><span class="pill p-gry">3 条件 → 1 框</span></td>
+      <td>空间问题用空间方式回答，符合工程师的直觉</td>
+    </tr>
+    <tr>
+      <td><b>配置报表映射</b></td>
+      <td>在下拉框里选「第 3 列 = 吨位」，靠数列号</td>
+      <td>把字段拖到模板格子上，格子旁浮出示例值</td>
+      <td class="c"><span class="pill p-gry">数序号 → 拖一下</span></td>
+      <td>不会数错列；示例值让用户当场确认对不对</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>直观性提升的三个层次</h3>
+<div class="lgrid">
+  <div class="lcard">
+    <div class="lh"><span class="lid">①</span><span class="lt">看得见</span></div>
+    <div class="ld">把「文字描述的空间关系」换成图形。残差箭头、孔位气泡、断面轮廓、挖填色块——用户不用先翻译成心里的一张图。</div>
+    <div class="lm">对应律 1 · 解决 H1 / H7</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">②</span><span class="lt">对得上</span></div>
+    <div class="ld">图与表共享同一份选中态，任一侧的动作另一侧立刻响应。用户不再需要「在表里找到那一行，再去图上找那个形状」。</div>
+    <div class="lm">对应律 2 · 解决 H2 / H5</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">③</span><span class="lt">错了立刻知道</span></div>
+    <div class="ld">任何修改 200 ms 内双视图可见并高亮变更处。错误从事后核对前移到操作当下，且不需要用户主动去对比。</div>
+    <div class="lm">对应律 3 · 解决 H3 / H4 / H6</div>
+  </div>
+  <div class="lcard">
+    <div class="lh"><span class="lid">④</span><span class="lt">不肯学也能用</span></div>
+    <div class="ld">图形是加速器不是门槛。键盘录入、表达式、批量导入全部保留，只是敲完立刻在图上看到结果。</div>
+    <div class="lm">对应律 4 · 解决推广阻力</div>
+  </div>
+</div>
+</div></section>
+
+<section id="s6"><div class="wrap">
+<h2><span class="no">06</span>可操作演示<span class="tag">点一下就知道</span></h2>
+
+<p>下面是一个真实可操作的联动片段，用的是 L1 / L2 / L3 三条规则。<b>把鼠标移到表格行上</b>看图形侧的反应，<b>点一下</b>看选中态如何双向同步，<b>勾选「只看控制类」</b>看置灰而非隐藏。</p>
+
+<div class="demo">
+  <div class="demo-hd">
+    PG-44 块段计算 · 图数联动示范
+    <span class="hint">悬停 = L2 探针 · 单击 = L1 选中 · 勾选 = L3 过滤</span>
+  </div>
+  <div class="demo-bar">
+    <label><input type="checkbox" id="onlyCtl"> 只看控制类（推断类置灰保留）</label>
+    <span class="ro" id="stat">未选中</span>
+  </div>
+  <div class="demo-bd">
+    <div>
+      <svg id="demoSvg" viewBox="0 0 520 300" width="100%" style="background:#081726;border:1px solid #1E3A52;border-radius:3px">
+        <g id="grid"></g>
+        <g id="blocks"></g>
+        <g id="axis"></g>
+      </svg>
+      <div style="font-size:10.5px;color:#6B8299;margin-top:6px;line-height:1.7">
+        平面示意 · 4 条勘探线 × 3 个中段 = 12 个块段。实线框为已选，悬停仅提亮不改变选中。
+      </div>
+    </div>
+    <div>
+      <div class="tblwrap">
+        <table class="demo-tb" id="demoTb">
+          <thead><tr><th>块段号</th><th>线</th><th>中段</th><th style="text-align:right">面积</th><th style="text-align:right">吨位 t</th><th style="text-align:right">Cu%</th><th>类别</th></tr></thead>
+          <tbody id="demoTbody"></tbody>
+        </table>
+      </div>
+      <div style="font-size:10.5px;color:#6B8299;margin-top:6px;line-height:1.7">
+        吨位 = 面积 × 厚度 × 2.72；金属量 = 吨位 × 品位 ÷ 100。数值由页面现算，不是写死的。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="box info" style="margin-top:16px">
+  <div class="bt">这个演示想说明什么</div>
+  <div class="bd">
+    v1 的块段表只有右侧这一半。用户在 12 列数字里找「BK-2-1350-01」，要在脑子里把它还原成矿体上的一块形状——而这块形状本来就是确定的、可算的。
+    加上左边这张图、再把选中态做成双向，<b>找块段这件事从「检索 + 想象」变成「看一眼」</b>。
+  </div>
+</div>
+</div></section>
+
+<section id="s7"><div class="wrap">
+<h2><span class="no">07</span>实施建议<span class="tag">分期落地</span></h2>
+
+<p>不建议一次性铺开 19 个页面。图形化的收益不均等，先做三个「投入产出比最高」的，其余按迭代推进。</p>
+
+<table class="tb">
+  <thead><tr>
+    <th style="width:70px" class="c">优先级</th><th style="width:230px">范围</th><th style="width:80px" class="c">工作量</th><th>理由 / 依赖</th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td class="c"><span class="pill p-red">P0</span></td>
+      <td><b>联动框架</b>（Store + L1/L2 抽象 + 状态色规范）</td>
+      <td class="c">4 人天</td>
+      <td>其余所有页面的前置。框架没搭好就先做页面，等于把坑挖 19 遍。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-red">P0</span></td>
+      <td><b>PG-60 步距图形录入</b></td>
+      <td class="c">4 人天</td>
+      <td>月度高频操作，收益最直接；几何简单（支距 → 断面），不需要三维。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-red">P0</span></td>
+      <td><b>PG-43 块段划分画布</b></td>
+      <td class="c">5 人天</td>
+      <td>直接干掉「导出到 CAD 画线再手工回填」这条最脏的链路。依赖 L4。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-amb">P1</span></td>
+      <td>PG-20 钻孔三视图 · PG-44 定位图 · PG-49 哑铃图</td>
+      <td class="c">6 人天</td>
+      <td>都是二维 SVG + L1/L2，框架就绪后是纯应用层工作。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-amb">P1</span></td>
+      <td>PG-52/53 DTM 三视图 + 剖面分带线</td>
+      <td class="c">7 人天</td>
+      <td>需要 WebGL 与剖面求交算法，工作量最大；建议先用二维剖面做，三维放 P2。</td>
+    </tr>
+    <tr>
+      <td class="c"><span class="pill p-gry">P2</span></td>
+      <td>PG-70 模板拖拽 · PG-65 出图预览 · PG-24 热力图 · PG-64 腰线剖面</td>
+      <td class="c">8 人天</td>
+      <td>增益明确但非阻塞，可随版本迭代补。</td>
+    </tr>
+    <tr style="background:#0E2740">
+      <td class="c"><b>合计</b></td>
+      <td><b>19 个页面 + 1 套框架</b></td>
+      <td class="c"><b>34 人天</b></td>
+      <td>按 2 人并行约 4 周；不含视觉精修与真机联调。</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>四个风险，提前说</h3>
+<div class="box warn">
+  <div class="bd">
+    <div class="rule"><div class="rn">R1</div><div class="rb"><b>三维性能。</b>DTM 大范围（&gt;5 万三角面）在浏览器里拖动会掉帧。对策：分批加载 + LOD，且<b>默认先给二维剖面视图</b>，三维作为增强。</div></div>
+    <div class="rule"><div class="rn">R2</div><div class="rb"><b>图上精度错觉。</b>用户会以为在图上一像素就是实地一像素。对策：画布常驻比例尺与「当前 1 px ≈ 0.8 m」提示；所有图上量算结果标注精度等级。</div></div>
+    <div class="rule"><div class="rn">R3</div><div class="rb"><b>老用户不适应。</b>对策：律 4，全部图形操作都有键盘/表格等价入口；首月保留「经典模式」开关，两套入口读同一数据。</div></div>
+    <div class="rule"><div class="rn">R4</div><div class="rb"><b>联动状态的测试成本。</b>双向联动天然容易漏测。对策：把 3.3 的三条验收口径写进提测单，并做一组「操作序列回放」用例（点表→点图→筛选→撤销，断言两侧一致）。</div></div>
+  </div>
+</div>
+
+<h3>一句话收尾</h3>
+<p class="lead" style="border-left:3px solid var(--cyan);padding-left:16px;margin-top:8px">
+  v1 解决的是「功能有没有」，v2 要解决的是「这件事能不能在图上一次性做完」。
+  前者让客户相信我们懂业务，后者决定工程师每天愿不愿意打开它。
+</p>
+</div></section>
+
+<script>
+(function(){
+  var LINES=['0','2','4','6'], MIDS=['1400','1350','1300'];
+  // 面积, 厚度, 品位, 类别
+  var RAW=[
+    [1106.3,12.4,1.41,'控制'],[1312.8,12.4,1.36,'控制'],[1548.2,12.4,1.44,'控制'],[1216.5,12.4,1.29,'控制'],
+    [986.4,11.2,1.35,'控制'],[1244.6,11.2,1.48,'推断'],[1398.1,11.2,1.31,'控制'],[1062.9,11.2,1.26,'推断'],
+    [872.5,10.4,1.22,'推断'],[1108.3,10.4,1.34,'推断'],[1216.7,10.4,1.19,'推断'],[934.6,10.4,1.28,'推断']
+  ];
+  var DENS=2.72;
+  var BLOCKS=[], byId={};
+  for(var r=0;r<MIDS.length;r++){
+    for(var c=0;c<LINES.length;c++){
+      var k=r*4+c, d=RAW[k];
+      var b={
+        id:'BK-'+LINES[c]+'-'+MIDS[r]+'-01',
+        line:LINES[c], mid:MIDS[r],
+        area:d[0], th:d[1], grade:d[2], cat:d[3],
+        row:r, col:c
+      };
+      b.ton=b.area*b.th*DENS;
+      b.metal=b.ton*b.grade/100;
+      BLOCKS.push(b); byId[b.id]=b;
+    }
+  }
+  function fmt(n){
+    var s=n.toFixed(2).split('.');
+    s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    return s.join('.');
+  }
+  var S={sel:null, hov:null, onlyCtl:false};
+
+  // ---- 画网格与坐标轴 ----
+  var X0=48, Y0=44, CW=114, CH=78;
+  var g='';
+  for(var i=0;i<=4;i++){
+    g+='<line x1="'+(X0+i*CW)+'" y1="'+(Y0-12)+'" x2="'+(X0+i*CW)+'" y2="'+(Y0+3*CH+6)+'" stroke="#12293E" stroke-width=".7"/>';
+  }
+  for(var j=0;j<=3;j++){
+    g+='<line x1="'+(X0-14)+'" y1="'+(Y0+j*CH)+'" x2="'+(X0+4*CW+6)+'" y2="'+(Y0+j*CH)+'" stroke="#12293E" stroke-width=".7"/>';
+  }
+  document.getElementById('grid').innerHTML=g;
+
+  // ---- 块段多边形 ----
+  var p='';
+  BLOCKS.forEach(function(b){
+    var x=X0+b.col*CW, y=Y0+b.row*CH;
+    var pts=(x+3)+','+(y+3)+' '+(x+CW-9)+','+(y+7)+' '+(x+CW-5)+','+(y+CH-6)+' '+(x+7)+','+(y+CH-3);
+    p+='<polygon class="bk-poly" data-id="'+b.id+'" points="'+pts+'"/>';
+    p+='<text class="bk-label" x="'+(x+22)+'" y="'+(y+42)+'" data-lab="'+b.id+'">'+b.id.replace('BK-','')+'</text>';
+  });
+  document.getElementById('blocks').innerHTML=p;
+
+  // ---- 坐标轴文字 ----
+  var ax='';
+  LINES.forEach(function(l,i){
+    ax+='<text x="'+(X0+i*CW+CW/2-8)+'" y="'+(Y0-20)+'" fill="#6B8299" font-size="9" font-family="Consolas,monospace">'+l+' 线</text>';
+  });
+  MIDS.forEach(function(m,i){
+    ax+='<text x="'+(X0-40)+'" y="'+(Y0+i*CH+CH/2)+'" fill="#6B8299" font-size="9" font-family="Consolas,monospace">'+m+'</text>';
+  });
+  document.getElementById('axis').innerHTML=ax;
+
+  // ---- 表格 ----
+  var t='';
+  BLOCKS.forEach(function(b){
+    t+='<tr data-id="'+b.id+'"><td class="n">'+b.id+'</td><td class="n">'+b.line+'</td><td class="n">'+b.mid+'</td>'+
+       '<td class="r">'+fmt(b.area)+'</td><td class="r">'+fmt(b.ton)+'</td><td class="r">'+b.grade.toFixed(2)+'</td>'+
+       '<td>'+b.cat+'</td></tr>';
+  });
+  document.getElementById('demoTbody').innerHTML=t;
+
+  // ---- 同步渲染 ----
+  function paint(){
+    var polys=document.querySelectorAll('.bk-poly');
+    for(var i=0;i<polys.length;i++){
+      var el=polys[i], id=el.getAttribute('data-id');
+      el.classList.toggle('sel', id===S.sel);
+      el.classList.toggle('hov', id===S.hov && id!==S.sel);
+      el.classList.toggle('dim', S.onlyCtl && byId[id].cat!=='控制');
+      var lab=document.querySelector('[data-lab="'+id+'"]');
+      if(lab) lab.classList.toggle('sel', id===S.sel);
+    }
+    var trs=document.querySelectorAll('#demoTbody tr');
+    for(var j=0;j<trs.length;j++){
+      var tr=trs[j], tid=tr.getAttribute('data-id');
+      tr.classList.toggle('sel', tid===S.sel);
+      tr.classList.toggle('dim', S.onlyCtl && byId[tid].cat!=='控制');
+    }
+    var st=document.getElementById('stat');
+    var tail=S.onlyCtl?' · 筛后 6 / 12':'';
+    if(S.sel){
+      var b=byId[S.sel];
+      st.textContent=S.sel+' · 吨位 '+fmt(b.ton)+' t · 金属量 '+fmt(b.metal)+' t'+tail;
+    }else{ st.textContent='未选中'+tail; }
+  }
+
+  function pick(id, scroll){
+    if(!byId[id]) return;
+    S.sel=id;
+    paint();
+    if(scroll){
+      var tr=document.querySelector('#demoTbody tr[data-id="'+id+'"]');
+      if(tr) tr.scrollIntoView({block:'nearest'});
+    }
+  }
+
+  // ---- 图形侧事件 ----
+  var svg=document.getElementById('demoSvg');
+  svg.addEventListener('mouseover',function(e){
+    var t=e.target; if(t.tagName!=='polygon') return;
+    S.hov=t.getAttribute('data-id'); paint();
+  });
+  svg.addEventListener('mouseout',function(e){
+    if(e.target.tagName!=='polygon') return;
+    S.hov=null; paint();
+  });
+  svg.addEventListener('click',function(e){
+    var t=e.target; if(t.tagName!=='polygon') return;
+    pick(t.getAttribute('data-id'), true);
+  });
+
+  // ---- 表格侧事件 ----
+  var tb=document.getElementById('demoTbody');
+  tb.addEventListener('mouseover',function(e){
+    var tr=e.target.closest?e.target.closest('tr'):null;
+    if(!tr) return;
+    S.hov=tr.getAttribute('data-id'); paint();
+  });
+  tb.addEventListener('mouseout',function(e){
+    var tr=e.target.closest?e.target.closest('tr'):null;
+    if(!tr) return;
+    S.hov=null; paint();
+  });
+  tb.addEventListener('click',function(e){
+    var tr=e.target.closest?e.target.closest('tr'):null;
+    if(!tr) return;
+    pick(tr.getAttribute('data-id'), false);
+  });
+
+  // ---- 过滤 ----
+  document.getElementById('onlyCtl').addEventListener('change',function(e){
+    S.onlyCtl=e.target.checked; paint();
+  });
+
+  pick('BK-2-1400-01', false);
+})();
+</script>
+
+</main>
+</div>
+</body>
+</html>

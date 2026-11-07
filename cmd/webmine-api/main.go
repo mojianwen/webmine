@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/daoyuntech/webmine/internal/platform"
 	"github.com/daoyuntech/webmine/internal/platform/httpx"
 )
 
@@ -29,8 +30,29 @@ func main() {
 	if jwtSecret == "" {
 		jwtSecret = "webmine-dev-secret" // TODO: 生产强制环境变量
 	}
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		dsn = "postgres://postgres:123456@localhost:5432/webmine?sslmode=disable"
+	}
 
-	r := httpx.Router(jwtSecret)
+	// 数据库连接 + 迁移 + 种子
+	db, err := platform.OpenDB(platform.DBConfig{DSN: dsn})
+	if err != nil {
+		log.Fatalf("[webmine] 数据库连接失败: %v", err)
+	}
+	migDir := os.Getenv("MIGRATIONS_DIR")
+	if migDir == "" {
+		migDir = "./migrations"
+	}
+	if err := platform.Migrate(db, migDir); err != nil {
+		log.Fatalf("[webmine] 迁移执行失败: %v", err)
+	}
+	if err := platform.Seed(db); err != nil {
+		log.Fatalf("[webmine] 种子数据写入失败: %v", err)
+	}
+	log.Printf("[webmine] 数据库就绪，迁移与种子完成")
+
+	r := httpx.Router(jwtSecret, db)
 
 	// 前端静态资源托管（web/dist；开发期可先用 Vite dev server 代理）
 	dist := os.Getenv("WEB_DIST")

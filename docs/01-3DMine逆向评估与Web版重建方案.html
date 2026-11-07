@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3DMine 逆向评估与 Web 版矿业工程软件重建方案</title>
+<style>
+:root{
+  --navy:#0f2a44; --navy2:#1b4064; --teal:#0e7c86; --teal-l:#e8f4f5;
+  --ink:#1a2028; --ink2:#3a4753; --muted:#6b7a89; --line:#dde4eb;
+  --bg:#fff; --panel:#f6f8fa; --panel2:#eef3f7;
+  --p0:#b3261e; --p0bg:#fdeceb; --p1:#a8620a; --p1bg:#fdf3e3;
+  --p2:#1f5f9e; --p2bg:#eaf2fb; --p3:#5f6b76; --p3bg:#f1f3f5;
+  --ok:#1a7f4b; --okbg:#e8f6ee;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",system-ui,sans-serif;
+  font-size:14.5px;line-height:1.8;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1120px;margin:0 auto;padding:0 44px 90px;}
+
+/* 封面 */
+.cover{background:linear-gradient(155deg,#0f2a44 0%,#173e5e 52%,#0d5b63 100%);
+  color:#fff;padding:70px 56px 54px;position:relative;overflow:hidden;}
+.cover:after{content:"";position:absolute;right:-100px;top:-100px;width:380px;height:380px;
+  border:1px solid rgba(255,255,255,.15);border-radius:50%;}
+.cover:before{content:"";position:absolute;right:30px;bottom:-150px;width:280px;height:280px;
+  border:1px solid rgba(255,255,255,.09);border-radius:50%;}
+.kicker{font-size:12.5px;letter-spacing:.22em;color:#8ecdd4;margin-bottom:20px;font-weight:600;}
+.cover h1{font-size:33px;line-height:1.32;margin:0 0 14px;font-weight:700;letter-spacing:-.01em;}
+.cover h2{font-size:16px;font-weight:400;color:#b9d6de;margin:0 0 34px;line-height:1.7;}
+.meta{display:flex;flex-wrap:wrap;gap:34px;font-size:12.5px;color:#a8c6d0;
+  border-top:1px solid rgba(255,255,255,.18);padding-top:22px;}
+.meta b{color:#fff;font-weight:600;display:block;font-size:13.5px;margin-top:3px;}
+
+/* 标题 */
+h2.ch{font-size:23px;margin:66px 0 8px;padding-bottom:14px;border-bottom:2px solid var(--navy);
+  color:var(--navy);letter-spacing:-.01em;}
+h2.ch .num{color:var(--teal);margin-right:12px;font-weight:800;}
+h3{font-size:17px;margin:38px 0 12px;color:var(--navy2);padding-left:12px;
+  border-left:4px solid var(--teal);line-height:1.5;}
+h4{font-size:14.5px;margin:24px 0 8px;color:var(--ink);font-weight:700;}
+p{margin:11px 0;color:var(--ink2);}
+ul,ol{margin:10px 0 14px;padding-left:24px;color:var(--ink2);}
+li{margin:6px 0;}
+strong{color:var(--ink);font-weight:700;}
+code{background:var(--panel2);padding:1px 6px;border-radius:3px;font-size:12.5px;
+  font-family:Consolas,"Courier New",monospace;color:#0b5560;}
+
+/* 表格 */
+table{width:100%;border-collapse:collapse;margin:16px 0 22px;font-size:13px;
+  background:#fff;box-shadow:0 1px 3px rgba(15,42,68,.06);}
+th{background:var(--navy);color:#fff;text-align:left;padding:10px 12px;font-weight:600;
+  font-size:12.5px;letter-spacing:.02em;border-right:1px solid rgba(255,255,255,.12);}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink2);}
+tbody tr:nth-child(even){background:#fafbfc;}
+tbody tr:hover{background:var(--teal-l);}
+td.c,th.c{text-align:center;}
+td.num{font-family:Consolas,monospace;text-align:right;white-space:nowrap;}
+caption{caption-side:top;text-align:left;font-size:12.5px;color:var(--muted);
+  padding-bottom:8px;font-weight:600;}
+.tblnote{font-size:12px;color:var(--muted);margin:-14px 0 24px;line-height:1.65;}
+
+/* 标签 */
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;
+  font-weight:700;white-space:nowrap;line-height:1.6;}
+.t-p0{background:var(--p0bg);color:var(--p0);}
+.t-p1{background:var(--p1bg);color:var(--p1);}
+.t-p2{background:var(--p2bg);color:var(--p2);}
+.t-p3{background:var(--p3bg);color:var(--p3);}
+.t-keep{background:var(--okbg);color:var(--ok);}
+.t-refac{background:var(--p1bg);color:var(--p1);}
+.t-drop{background:var(--p0bg);color:var(--p0);}
+.t-obs{background:#e9eef3;color:#3d4a57;}
+.t-inf{background:#fdf3e3;color:#8a5208;}
+.t-unk{background:#f1f3f5;color:#6b7a89;}
+
+/* 卡片 */
+.callout{background:var(--teal-l);border-left:4px solid var(--teal);padding:16px 20px;
+  margin:20px 0;border-radius:0 5px 5px 0;}
+.callout p{margin:5px 0;color:#134e54;}
+.callout .lbl{font-weight:800;color:var(--teal);font-size:12.5px;letter-spacing:.08em;
+  display:block;margin-bottom:6px;}
+.warn{background:var(--p0bg);border-left-color:var(--p0);}
+.warn p{color:#7d1c17;} .warn .lbl{color:var(--p0);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px;}
+.card h5{margin:0 0 8px;font-size:14px;color:var(--navy);font-weight:700;}
+.card p{font-size:13px;margin:6px 0;}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0;}
+.kpi div{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:14px 16px;text-align:center;}
+.kpi b{display:block;font-size:26px;color:var(--navy);font-weight:800;line-height:1.2;}
+.kpi span{font-size:12px;color:var(--muted);}
+
+/* TOC */
+.toc{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:20px 26px;margin:36px 0 10px;}
+.toc h4{margin:0 0 12px;font-size:13px;letter-spacing:.14em;color:var(--muted);}
+.toc ol{columns:2;column-gap:36px;margin:0;padding-left:20px;font-size:13px;}
+.toc a{color:var(--navy2);text-decoration:none;border-bottom:1px dotted #c3ced8;}
+.toc a:hover{color:var(--teal);border-bottom-color:var(--teal);}
+
+/* 图 */
+.fig{margin:24px 0;background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;}
+.fig svg{display:block;width:100%;height:auto;}
+.figcap{font-size:12px;color:var(--muted);text-align:center;margin-top:10px;}
+
+.src{font-size:11.5px;color:var(--muted);}
+.ev{font-family:Consolas,monospace;font-size:11.5px;color:#0b5560;background:var(--teal-l);
+  padding:0 5px;border-radius:3px;}
+hr.sep{border:0;border-top:1px solid var(--line);margin:44px 0;}
+.foot{margin-top:60px;padding-top:22px;border-top:1px solid var(--line);
+  font-size:12px;color:var(--muted);line-height:1.8;}
+@media print{
+  body{font-size:11pt;} .cover{padding:40px;} .wrap{max-width:none;padding:0 20px;}
+  h2.ch{page-break-before:always;} table{page-break-inside:avoid;}
+}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="kicker">REVERSE ENGINEERING · PRODUCT STRATEGY</div>
+  <h1>3DMine 逆向评估<br>与 Web 版矿业工程软件重建方案</h1>
+  <h2>面向金属非金属矿山：从 20 年桌面软件遗产中提取可继承的行业规则，<br>设计一条 5 人团队走得通的产品路线</h2>
+  <div class="meta">
+    <div>分析对象<b>3DMine（E:\3DMine_Mining）</b></div>
+    <div>取证方式<b>静态逆向 · 配置/数据/格式/帮助四层</b></div>
+    <div>功能条目<b>694 条命令 / 33 个模块</b></div>
+    <div>报告日期<b>2026-11-02</b></div>
+    <div>版本<b>v1.1 补证版（2026-11-03 解包 CHM 后修订）</b></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<div class="toc">
+  <h4>目 录</h4>
+  <ol>
+    <li><a href="#s0">执行摘要：三个判断</a></li>
+    <li><a href="#s1">3DMine 逆向评估分析报告</a></li>
+    <li><a href="#s2">重新定位、目标用户与差异化</a></li>
+    <li><a href="#s3">业务架构规划</a></li>
+    <li><a href="#s4">功能架构规划（分级与优先级）</a></li>
+    <li><a href="#s5">技术选型与关键实现方案</a></li>
+    <li><a href="#s6">分阶段实施路线图与风险</a></li>
+    <li><a href="#s7">继承 / 重构 / 舍弃决策总表</a></li>
+    <li><a href="#s8">算法细节补证：CHM 实证</a></li>
+    <li><a href="#s9">附录：证据台账与分析局限</a></li>
+  </ol>
+</div>
+
+<!-- ================= 执行摘要 ================= -->
+<h2 class="ch" id="s0"><span class="num">00</span>执行摘要：三个判断</h2>
+
+<p>先说结论。这份报告拆完了 3DMine 的 694 条命令、33 个模块、8 个配置文件族和 9 类文件格式，答案不是「我们做一个 Web 版 3DMine」，而是三条更硬的判断。</p>
+
+<div class="kpi">
+  <div><b>694</b><span>可枚举功能命令</span></div>
+  <div><b>33</b><span>业务模块 DLL</span></div>
+  <div><b>496</b><span>外置算法参数</span></div>
+  <div><b>9</b><span>类核心文件格式</span></div>
+</div>
+
+<h3>判断一：3DMine 真正值钱的不是代码，是「参数」和「规则」</h3>
+<p>它的技术底座是买来的：ODA Teigha 4.01 做图形内核、HOOPS 18.13 做三维渲染、PCL 做点云、GDAL 做栅格。<span class="src">（<span class="ev">E14</span>）</span>这两笔商业授权按年计费，是它成本结构里最重的部分，也正好是它没法转 Web 的根本原因。</p>
+<p>但它自己攒下的东西极其值钱，而且都藏在文本里，抄起来没有法律障碍也没有技术门槛：</p>
+<ul>
+  <li><strong>六种资源量估值法的完整参数面</strong>——搜索椭球用「方位角 + 两个倾角 + 三轴比」定义、八分圆搜索、每孔限量、子块 3×3×3 细分、变差函数四级嵌套、体积比字段、估值质量诊断字段。<span class="src">（<span class="ev">E10</span>）</span></li>
+  <li><strong>传统储量的两套法定算法口径</strong>——地质块段法（矢量法/几何法投影厚度、三角网块段）与平行断面法（尖灭、外推、连接）。<span class="src">（<span class="ev">E01</span>）</span></li>
+  <li><strong>LG 境界优化的经济模型</strong>——三种计价法、现金流判矿 vs 边界品位判矿、贫化率/回收率换算、按方位角分区设边坡角、深度附加运费、4° 角度容差。<span class="src">（<span class="ev">E12</span>）</span></li>
+  <li><strong>钻孔库与测量库的字段规范</strong>——含内检/外检样品的绝对误差与相对误差、测站顶底板高、支距法左右宽与高度。<span class="src">（<span class="ev">E08/E09</span>）</span></li>
+</ul>
+<p>这些是二十年现场磨出来的行业共识，不是哪家公司的专利。新产品的第一年，主要工作量应该是「把这些规则数字化」，而不是「写一个三维引擎」。</p>
+
+<h3>判断二：它的架构必须换掉，而且不是「优化」，是「换地基」</h3>
+<p>3DMine 的核心设计是<strong>「文件即数据库」</strong>：业务对象直接序列化进 <code>.3dm</code>（本质是 DWG 对象流），关系数据放 Jet MDB（<code>.mdb</code>）。<span class="src">（<span class="ev">E16/E17</span>）</span>在 2005 年的单机环境下这是正确选择，代价是今天无法逾越的四堵墙：无并发、无事务、无版本、无权限。这不是加个 Web 壳能解决的问题。</p>
+<p>所以新版的定位必须是<strong>「服务端数据中枢 + 浏览器客户端」</strong>，而不是「把桌面软件搬进浏览器」。两者的工程量差一个数量级，但后者做出来一定会死——因为你会花两年时间追平一个二十年前的产品，然后发现客户问的第一个问题是「能不能多人同时编」。</p>
+
+<h3>判断三：我司的胜负手不在「建模」，在「成图」和「算量」</h3>
+<p>拆完 694 条命令，按能力属性归类后看得非常清楚：</p>
+<table>
+  <caption>表 0-1　3DMine 功能按能力属性分布（标准界面 694 条）</caption>
+  <thead><tr><th>能力属性</th><th class="c">条目数</th><th class="c">占比</th><th>典型命令</th><th>我司应对</th></tr></thead>
+  <tbody>
+    <tr><td>通用 CAD 绘图与编辑</td><td class="num">148</td><td class="num">21.3%</td><td>线段/多段线/圆弧/镜像/修剪/圆角</td><td><span class="tag t-drop">舍弃</span> 不做 CAD，接开源</td></tr>
+    <tr><td>专业建模（实体/块体/DTM）</td><td class="num">176</td><td class="num">25.4%</td><td>连接三角网/布尔/块体赋值/网格估值</td><td><span class="tag t-refac">部分重构</span> 只做用模型，不修模型</td></tr>
+    <tr><td>地质数据与储量计算</td><td class="num">92</td><td class="num">13.3%</td><td>钻孔数据库/矿段圈定/块段储量/断面储量</td><td><span class="tag t-keep">继承</span> 核心资产</td></tr>
+    <tr><td>采矿设计与计划</td><td class="num">131</td><td class="num">18.9%</td><td>台阶计划/中深孔爆破/巷道模型/境界优化</td><td><span class="tag t-p2">选择性</span> 爆破全弃，巷道全收</td></tr>
+    <tr><td>测量与自动成图</td><td class="num">56</td><td class="num">8.1%</td><td>导线点步距法/三心拱/剖面图/标注</td><td><span class="tag t-keep">主战场</span> 我司最强项</td></tr>
+    <tr><td>平台与系统</td><td class="num">91</td><td class="num">13.1%</td><td>导入导出/打印/视图/帮助</td><td><span class="tag t-refac">重构</span> 换 Web 实现</td></tr>
+  </tbody>
+</table>
+<p class="tblnote">注：归类按功能主属性人工判定，跨界功能计入主属性一类；条目数合计 694。逐条明细见配套《3DMine功能清单与分级矩阵.xlsx》第 1 个工作表。</p>
+
+<div class="callout">
+  <span class="lbl">一句话定位</span>
+  <p><strong>不做「Web 版 3DMine」，做「矿山地质测量数据中枢 + 自动成图 + 自动算量」。</strong></p>
+  <p>切入点是地下矿山的<strong>巷道/剖面自动成图</strong>与<strong>传统两法储量计算</strong>——这两件事 3DMine 做得笨（要人工画线、手工连三角网），而我司已有 <code>tunnel_mapping</code> 的算法底子。用「别人做得很痛、我们天生擅长」的交叉点开局，比正面拼功能全面性聪明得多。</p>
+</div>
+
+<h3>给老莫的三句话</h3>
+<div class="grid2">
+  <div class="card">
+    <h5>① 别想着替代，想着「接管数据」</h5>
+    <p>客户不会为了一个新软件扔掉用了十年的 3DMine。但他们愿意把数据放到一个能多人看、能出报表、能和管控平台连的地方。先把数据中枢做出来，工具自然会迁过来。</p>
+  </div>
+  <div class="card">
+    <h5>② 第一版只做「一条线」，不做一个面</h5>
+    <p>钻孔数据进来 → 圈矿 → 两法储量 → 出图出表。这一条线跑通，就是一个能签合同的完整产品。铺开做 163 项 P0 是必死路线。</p>
+  </div>
+  <div class="card">
+    <h5>③ 5 个人打赢的仗，靠的是「不做」清单</h5>
+    <p>本报告第 4 章列了 100 条明确舍弃的功能（含爆破、通风解算、实体布尔、MapGIS），第 7 章给了 25 条继承/重构/舍弃判定。少做一半，才做得完。</p>
+  </div>
+</div>
+
+<div class="callout">
+  <span class="lbl">v1.1 补证说明（2026-11-03）</span>
+  <p>初版发布次日，我把厂商的 4 个 CHM 帮助包全部解开（2,936 个文件 / 413 页正文 / 24.3 万字），补证结果单独成章，即<strong>第 8 章「算法细节补证」</strong>。三条最硬的收获：</p>
+  <p><strong>① 储量口径终于确定</strong>——垂直纵投影算出的是<strong>水平厚度</strong>，水平投影算出的才是垂直厚度；<strong>② 变异函数与四种理论模型的公式拿到了实式</strong>（球状／指数／高斯），不再是「推测」；<strong>③ 找到厂商自己的一处口径矛盾</strong>（金属量换算系数 10<sup>6</sup> 与 10<sup>7</sup> 打架），提醒我们产品里绝不能硬编码换算。</p>
+  <p>同时诚实交代：<strong>投影厚度的解析几何式，帮助文档里根本没给</strong>，这条仍是开口项。</p>
+</div>
+
+<!-- ================= 第一章 ================= -->
+<h2 class="ch" id="s1"><span class="num">01</span>3DMine 逆向评估分析报告</h2>
+
+<h3>1.1 取证方法、范围与证据等级</h3>
+<p>本次分析走的是<strong>静态逆向</strong>路线：不运行程序、不进内存、不破解授权，只读安装目录里的可执行文件元数据、配置文本、数据样本和格式头部。原因是本机没有可用的反汇编引擎（Ghidra 未配置），而且——更重要的——<strong>回答「有什么功能、按什么规则算」这个问题，配置文件比汇编代码更直接、更完整</strong>。</p>
+<table>
+  <caption>表 1-1　取证层次与产出</caption>
+  <thead><tr><th>层次</th><th>取证对象</th><th>得到什么</th><th>证据等级</th></tr></thead>
+  <tbody>
+    <tr><td>L1 二进制层</td><td><code>bin/nt_x64</code> 下 243 个文件、4 个 EXE 的版本资源</td><td>技术栈构成、第三方依赖、编译年代、产品线</td><td><span class="tag t-obs">观察</span></td></tr>
+    <tr><td>L2 配置层</td><td><code>common/cui</code>（67MB）、<code>config</code>、<code>var_template</code>、<code>vent</code></td><td>功能全清单、交互模型、算法参数、业务规则</td><td><span class="tag t-obs">观察</span></td></tr>
+    <tr><td>L3 数据模型层</td><td><code>common/database</code> 的 <code>.3db/.sdb</code>、<code>local_drillhole_config.mdb</code></td><td>表结构、字段语义、多源适配机制</td><td><span class="tag t-obs">观察</span></td></tr>
+    <tr><td>L4 文件格式层</td><td><code>demo</code> 下 196 个 <code>.3ds</code>、131 个 <code>.3dm</code>、10 个 <code>.blk</code> 等</td><td>魔数、编码、字节结构、坐标系约定</td><td><span class="tag t-obs">观察</span>＋<span class="tag t-inf">推断</span></td></tr>
+    <tr><td>L5 知识文档层</td><td><code>help_chn/pit_optmize/*.txt</code>（18 个经济参数说明）</td><td>算法背后的业务判断逻辑</td><td><span class="tag t-obs">观察</span></td></tr>
+    <tr><td>已补证</td><td><code>3dmine_help.chm</code> 等 4 个 CHM（85MB）</td><td>7-Zip 解包 → 2,936 文件 / 413 页正文 / 24.3 万字</td><td><span class="tag t-obs">观察</span></td></tr>
+    <tr><td>未覆盖</td><td><code>3DVent tutorial.doc</code>（12MB）</td><td>与 CHM 内容重叠，未单独展开</td><td><span class="tag t-unk">未知</span></td></tr>
+  </tbody>
+</table>
+<p class="tblnote">全文凡引用证据处标注 <span class="ev">E01~E20</span>，对应附录 8.1 证据台账。<strong>「观察」= 直接从文件内容读出；「推断」= 由字节模式与业务常识推定，已注明；「未知」= 本次未取证成功，不作为任何结论依据。</strong></p>
+
+<h3>1.2 产品解剖：一个买了内核、自研了业务、配置化了界面的软件</h3>
+<p>把 243 个依赖文件和 33 个自研模块分开看，架构非常清晰——这是典型的 <strong>「商业内核 + 自研业务层 + 配置化外壳」</strong>三段式。这个结构本身值得学，因为它解释了 3DMine 为什么能用小团队做出大而全的产品。</p>
+
+<div class="fig">
+<svg viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#8fa3b5"/>
+    </marker>
+  </defs>
+  <!-- 层 1 应用 -->
+  <rect x="20" y="16" width="960" height="62" rx="5" fill="#0f2a44"/>
+  <text x="40" y="42" fill="#8ecdd4" font-size="11" letter-spacing="2" font-weight="700">L1 应用外壳</text>
+  <text x="40" y="62" fill="#ffffff" font-size="13">VisualMine.exe（主程序） · MineViewer.exe（看图） · VisualStat.exe（统计） · LicenseManage.exe（授权）</text>
+  <text x="700" y="42" fill="#7fb3bd" font-size="11">MFC 10 + BCGControlBar 16</text>
+
+  <!-- 层 2 业务 -->
+  <rect x="20" y="90" width="960" height="132" rx="5" fill="#eaf2fb" stroke="#c3d4e6"/>
+  <text x="40" y="112" fill="#1f5f9e" font-size="11" letter-spacing="2" font-weight="700">L2 自研业务层（33 个 Module DLL，命令命名空间 AppServerM0~M38）</text>
+  <g font-size="11.5" fill="#22303d">
+    <rect x="40" y="124" width="140" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="52" y="144">M1/M2 CAD 绘图</text>
+    <rect x="190" y="124" width="150" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="202" y="144">M3 表面模型 DTM</text>
+    <rect x="350" y="124" width="130" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="362" y="144">M4 实体建模</text>
+    <rect x="490" y="124" width="170" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="502" y="144">M5 钻孔数据库(核心+扩展)</text>
+    <rect x="670" y="124" width="120" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="682" y="144">M6 块体模型</text>
+    <rect x="800" y="124" width="160" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="812" y="144">M8/M24 露天采矿设计</text>
+
+    <rect x="40" y="160" width="130" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="52" y="180">M7/M23 地下采矿</text>
+    <rect x="180" y="160" width="120" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="192" y="180">M10/M18/M22 爆破</text>
+    <rect x="310" y="160" width="130" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="322" y="180">M16 采掘计划</text>
+    <rect x="450" y="160" width="130" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="462" y="180">M14/M26 优化</text>
+    <rect x="590" y="160" width="120" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="602" y="180">M27 测量</text>
+    <rect x="720" y="160" width="120" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="732" y="180">M17 剖切出图</text>
+    <rect x="850" y="160" width="110" height="30" rx="3" fill="#fff" stroke="#c3d4e6"/><text x="862" y="180">M9 通风</text>
+
+    <rect x="40" y="196" width="266" height="26" rx="3" fill="#fdeceb" stroke="#e9b3ae"/><text x="50" y="214" fill="#8a221c" font-size="11">M32_Lu / M33_Hu / M34_Xie / M35_yue</text>
+    <rect x="316" y="196" width="214" height="26" rx="3" fill="#fdeceb" stroke="#e9b3ae"/><text x="326" y="214" fill="#8a221c" font-size="11">Hualian / MapGIS（客户定制）</text>
+    <text x="548" y="214" fill="#6b7a89" font-size="11">← 客户定制沉淀：平台+定制的商业模式</text>
+  </g>
+
+  <!-- 层 3 中间件 -->
+  <rect x="20" y="230" width="960" height="66" rx="5" fill="#f6f8fa" stroke="#dde4eb"/>
+  <text x="40" y="252" fill="#6b7a89" font-size="11" letter-spacing="2" font-weight="700">L3 自研中间层（把商业内核包成业务友好的门面）</text>
+  <g font-size="11.5" fill="#22303d">
+    <rect x="40" y="260" width="125" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="50" y="279">MineDB 5.1MB</text>
+    <rect x="173" y="260" width="145" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="183" y="279">MineDrillHole 1.4MB</text>
+    <rect x="326" y="260" width="125" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="336" y="279">MineBlock 1.4MB</text>
+    <rect x="459" y="260" width="115" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="469" y="279">MineGe 2.0MB</text>
+    <rect x="582" y="260" width="130" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="592" y="279">MineHoops 1.4MB</text>
+    <rect x="720" y="260" width="125" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="730" y="279">MineLayout 642KB</text>
+    <rect x="853" y="260" width="107" height="28" rx="3" fill="#fff" stroke="#dde4eb"/><text x="863" y="279">MineSQL 428KB</text>
+  </g>
+
+  <!-- 层 4 内核 -->
+  <rect x="20" y="304" width="960" height="76" rx="5" fill="#fdf3e3" stroke="#e6c98f"/>
+  <text x="40" y="326" fill="#a8620a" font-size="11" letter-spacing="2" font-weight="700">L4 商业内核（按年付费，不可自行维护）</text>
+  <g font-size="11.5" fill="#5c4316">
+    <rect x="40" y="334" width="215" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="50" y="355">ODA Teigha 4.01_10（DWG 2013）</text>
+    <rect x="263" y="334" width="200" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="273" y="355">HOOPS 18.13（mvo/stream）</text>
+    <rect x="471" y="334" width="150" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="481" y="355">PCL（点云，14 模块）</text>
+    <rect x="629" y="334" width="120" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="639" y="355">GDAL 2.0</text>
+    <rect x="757" y="334" width="100" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="767" y="355">GTS 三角网</text>
+    <rect x="865" y="334" width="95" height="34" rx="3" fill="#fff" stroke="#e6c98f"/><text x="875" y="355">COLLADA</text>
+  </g>
+
+  <!-- 层 5 存储 -->
+  <rect x="20" y="388" width="960" height="62" rx="5" fill="#e8f4f5" stroke="#a7cfd4"/>
+  <text x="40" y="410" fill="#0e7c86" font-size="11" letter-spacing="2" font-weight="700">L5 存储层（"文件即数据库"——必须换掉的地基）</text>
+  <g font-size="11.5" fill="#134e54">
+    <text x="40" y="436">.3dm/.3ds 业务对象与图元（DWG 对象流）　·　.blk 块体网格　·　.dtm/.grd 表面　·　.mdb Jet 关系库　·　.3db/.sdb 字段映射 XML</text>
+  </g>
+</svg>
+<div class="figcap">图 1-1　3DMine 五层架构（据 <span class="ev">E04/E14/E16</span> 重建）</div>
+</div>
+
+<p>这张图里最值得注意的不是技术栈新旧，而是<strong>分层的「责任切法」</strong>：</p>
+<ul>
+  <li><strong>L4 商业内核只干「图形」和「渲染」</strong>，不掺业务。所以它后来能一路换内核（从早期 AutoCAD 到 Teigha），业务代码基本不动。这个隔离做得对。</li>
+  <li><strong>L3 中间层是真正的护城河</strong>。MineDB（5.1MB）、MineDrillHole（1.4MB）、MineBlock（1.4MB）、MineGe（2.0MB）这四个库加起来 10MB，是 20 年业务逻辑的沉淀。新版要重写的正是这一层。</li>
+  <li><strong>L2 按业务域切模块</strong>，33 个 DLL 一一对应业务能力，可独立授权、独立定制。这是它能做「平台+定制」生意的根本原因。</li>
+</ul>
+
+<h3>1.3 模块清单与业务域映射</h3>
+<p>把 <code>app_module.txt</code> 的加载清单（<span class="ev">E04</span>）和菜单命令的命名空间分布（<span class="ev">E01</span>）对上，得到 33 个模块的真实职责和权重：</p>
+<table>
+  <caption>表 1-2　33 个模块的职责、命令数与实现体量</caption>
+  <thead><tr><th>模块</th><th>业务域</th><th class="c">命令数</th><th class="c">DLL 体量</th><th>核心内容</th><th>新版处置</th></tr></thead>
+  <tbody>
+    <tr><td>M0_Core</td><td>核心框架</td><td class="num">108</td><td class="num">1.4 MB</td><td>文件、打印、选择、图层、视图基础</td><td><span class="tag t-refac">重构</span></td></tr>
+    <tr><td>M1_CAD</td><td>CAD 绘图</td><td class="num">94</td><td class="num">1.6 MB</td><td>线/弧/圆/文字/标注创建</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M2_CAD_Ext</td><td>CAD 扩展</td><td class="num">34</td><td class="num">1.5 MB</td><td>块、图案填充、样条、引线</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M3_DTM</td><td>表面模型</td><td class="num">28</td><td class="num">1.4 MB</td><td>DTM 生成、网格估值、等值线、体积</td><td><span class="tag t-keep">继承</span></td></tr>
+    <tr><td>M4_Solid</td><td>实体建模</td><td class="num">55</td><td class="num">0.8 MB</td><td>三角网连接、布尔、剖切、体积</td><td><span class="tag t-refac">部分继承</span></td></tr>
+    <tr><td>M5_DB_Core/Ext</td><td>钻孔数据库</td><td class="num">64</td><td class="num">3.8 MB</td><td>建库、映射、圈矿、组合样、储量</td><td><span class="tag t-keep">核心继承</span></td></tr>
+    <tr><td>M6_BlockModel</td><td>块体与估值</td><td class="num">61</td><td class="num">1.3 MB</td><td>块体建立、六种估值、报告</td><td><span class="tag t-keep">核心继承</span></td></tr>
+    <tr><td>M7_UG</td><td>地下采矿</td><td class="num">18</td><td class="num">0.8 MB</td><td>巷道、开拓、井巷工程</td><td><span class="tag t-refac">重构</span></td></tr>
+    <tr><td>M8_OpenPit</td><td>露天采矿</td><td class="num">23</td><td class="num">1.5 MB</td><td>台阶、坡道、工作帮推进</td><td><span class="tag t-p2">选择性</span></td></tr>
+    <tr><td>M9_Vent</td><td>通风网络</td><td class="num">1</td><td class="num">0.9 MB</td><td>风机选型、风量调节、迭代解算</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M10_RingDesign</td><td>环形中深孔</td><td class="num">27</td><td class="num">1.2 MB</td><td>扇形孔布置、装药、爆破量</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M11_Plugin</td><td>文件与插件</td><td class="num">23</td><td class="num">0.9 MB</td><td>各类格式导入导出、项目文件</td><td><span class="tag t-keep">继承</span></td></tr>
+    <tr><td>M14_Opt / M26_Linear</td><td>境界优化</td><td class="num">5+</td><td class="num">0.6+1.0 MB</td><td>LG 法境界、线性规划</td><td><span class="tag t-p2">三期</span></td></tr>
+    <tr><td>M15_Fun</td><td>通用工具</td><td class="num">12</td><td class="num">1.2 MB</td><td>线点操作、坐标转换、查错</td><td><span class="tag t-refac">重构</span></td></tr>
+    <tr><td>M16_Ug_Schedular</td><td>采掘计划</td><td class="num">6</td><td class="num">0.4 MB</td><td>地下采掘排产</td><td><span class="tag t-p2">三期</span></td></tr>
+    <tr><td>M17_Cutting_Plane</td><td>剖切与出图</td><td class="num">15</td><td class="num">0.7 MB</td><td>剖切面、剖面出图、追加 DWG</td><td><span class="tag t-keep">核心继承</span></td></tr>
+    <tr><td>M18/M22 爆破</td><td>露天爆破</td><td class="num">18+</td><td class="num">0.8+0.5 MB</td><td>布孔、装药、起爆网络、岩粉库</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M23_Ug_Dev</td><td>井巷工程</td><td class="num">17</td><td class="num">0.5 MB</td><td>巷道断面、支护、坡度</td><td><span class="tag t-refac">重构</span></td></tr>
+    <tr><td>M24_Pit_Design</td><td>露天设计</td><td class="num">12</td><td class="num">0.7 MB</td><td>台阶设计、坡道</td><td><span class="tag t-p2">选择性</span></td></tr>
+    <tr><td>M25_Mesh_Tool</td><td>网格工具</td><td class="num">7</td><td class="num">1.9 MB</td><td>四面体剖分、实体重构、FLAC3D</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M27_Survey</td><td>测量</td><td class="num">11</td><td class="num">1.1 MB</td><td>测量数据库、井下测量、导线</td><td><span class="tag t-keep">核心继承</span></td></tr>
+    <tr><td>M30_Sun / M38_Texture</td><td>光照纹理</td><td class="num">10+6</td><td class="num">0.7+0.7 MB</td><td>日照分析、3ds 导入、纹理</td><td><span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td>M31_EditMenu</td><td>编辑菜单</td><td class="num">1</td><td class="num">0.2 MB</td><td>右键菜单装配</td><td><span class="tag t-refac">重构</span></td></tr>
+    <tr><td>M32~M35 / Hualian / Mapgis</td><td>客户定制</td><td class="num">25</td><td class="num">2.9 MB</td><td>点云、测量增强、特定客户功能、GIS</td><td><span class="tag t-refac">机制继承</span></td></tr>
+  </tbody>
+</table>
+<p class="tblnote">命令数按菜单命名空间统计（同一模块的命令数）；体量取 <code>bin/nt_x64</code> 中对应 DLL 文件大小。M32_Lu、M33_Hu、M34_Xie、M35_yue 的命名方式（拼音缩写）提示这些是为具体客户或具体工程师做的定制模块。</p>
+
+<div class="callout">
+  <span class="lbl">架构层面的关键观察</span>
+  <p>3DMine 的模块切分有一个很少见的优点：<strong>业务域边界和目录、DLL、命令命名空间、授权粒度是四重对齐的</strong>。M5 就是钻孔，M6 就是块体，一个模块一个 DLL，一套命令前缀，一个可单独售卖的授权单元。</p>
+  <p>这一点直接决定了它二十年里能不断加客户定制模块（M32~M35）而不把主程序搞乱。新版必须继承这个「四重对齐」，它是小团队在长周期里保持可维护的唯一办法。</p>
+</div>
+
+<h3>1.4 数据模型：一套「逻辑字段 → 物理表名」的映射机制</h3>
+<p>这是本次逆向里最有价值的发现之一。<code>common/database</code> 下的 <code>.3db</code>（钻孔库）和 <code>.sdb</code>（测量库）不是数据库本身，而是<strong>一层纯文本的字段映射配置</strong>——把中文业务字段名贴到任意底层物理表上。<span class="src">（<span class="ev">E08/E09</span>）</span></p>
+
+<h4>1.4.1 钻孔数据库：8 张表覆盖规范要求的全部环节</h4>
+<table>
+  <caption>表 1-3　钻孔数据库逻辑表与字段（据 drillhole_chn.3db 还原）</caption>
+  <thead><tr><th>逻辑表</th><th>物理表名（中文版）</th><th>关键字段</th><th>业务含义</th></tr></thead>
+  <tbody>
+    <tr><td>collar 定位表</td><td>定位表</td><td>工程号、开孔坐标 E/N/R、轨迹类型、最大孔深</td><td>钻孔孔口信息；<strong>E/N/R 而非 X/Y/Z</strong> 是测量行业惯例</td></tr>
+    <tr><td>survey 测斜表</td><td>测斜表</td><td>深度、方位角、倾角</td><td>按深度记录轨迹，用于计算三维孔迹</td></tr>
+    <tr><td>sample 样品表</td><td>（样品/化验表）</td><td>样品编号、从、至、品级</td><td>按深度区间记录化验结果</td></tr>
+    <tr><td>weiHum 体重湿度表</td><td>体重湿度表</td><td>矿体编号、样品编号、采样地点、矿石类型、品级、<strong>小体重</strong>、<strong>湿度</strong></td><td>吨位换算的关键参数，国内规范必填项</td></tr>
+    <tr><td>内检样品表</td><td>内检样品表</td><td>分析编号、样品编号、原分析结果、<strong>绝对误差</strong>、<strong>相对误差</strong>、备注</td><td>化验质量内检（同实验室重复分析）</td></tr>
+    <tr><td>外检样品表</td><td>外检样品表</td><td>分析编号、样品编号、原分析结果、外检分析结果、绝对/相对误差</td><td>化验质量外检（送第三方实验室）</td></tr>
+    <tr><td>descrete 散点样</td><td>散点样号</td><td>散点样号</td><td>非连续采样点</td></tr>
+    <tr><td>数据库连接信息</td><td>database_information_1.0</td><td>database_source=LOCAL_MDB、server_name、database_name、user_id、password</td><td><strong>同一套业务逻辑可跑本地 Access 或远程 SQL Server</strong></td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">这个设计值得抄，但要升级</span>
+  <p>「逻辑字段 → 物理表名」的映射层，本质是<strong>数据源适配器</strong>。它让 3DMine 能对接不同客户的存量库（客户表名五花八门），而不用改一行业务代码。</p>
+  <p>但它只做到了「表名/列名映射」，没做「类型映射、单位换算、值域校验、必填约束」。新版应该升级成完整的 <strong>「数据源适配器 + 字段映射 + 校验规则 + 数据质量报告」</strong>——这一层做扎实了，就是投标时的差异化点：「你现有的 Excel/MapGIS/老库，我们一周就能接进来，还给你出一份数据质量体检报告」。</p>
+</div>
+
+<h4>1.4.2 测量数据库：地下矿山真正的工作方式</h4>
+<p><code>surveydb_chn.sdb</code> 只有三张表，但把井下测量的活干法说透了：</p>
+<table>
+  <caption>表 1-4　测量数据库三表结构</caption>
+  <thead><tr><th>表</th><th>字段</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>测站表（BasePoint）</td><td>名称、水平、X、Y、Z、<strong>顶板高</strong>、<strong>底板高</strong></td><td>导线点。顶底板高分开存——这是井下巷道独有的，地表测量不需要</td></tr>
+    <tr><td>导线表（Traverse）</td><td>巷道名称、<strong>前点</strong>、<strong>后点</strong>、<strong>图形 ID</strong></td><td>导线拓扑。图形 ID 把测量成果与图元关联，实现"数据驱动图形"</td></tr>
+    <tr><td>支距法表（Offset）</td><td>巷道名称、前点、后点、<strong>步距</strong>、左宽、右宽、高度</td><td><strong>支距法</strong>：不测断面轮廓，只测"沿导线每 N 米处的左右帮宽度和高度"，再由软件反推断面</td></tr>
+  </tbody>
+</table>
+<p>支距法这一条特别重要。它说明<strong>国内井下测量根本不做逐点断面测绘</strong>，而是测「步距 + 左右宽 + 高」，然后靠软件生成断面。这也正是 3DMine「地下测量」菜单里那些命令的业务前提：</p>
+<div class="grid2">
+  <div class="card">
+    <h5>导线点步距法</h5>
+    <p>按导线点坐标 + 步距导入巷道断面。<span class="src">（<span class="ev">E01</span>）</span></p>
+  </div>
+  <div class="card">
+    <h5>三点测高 / 七点测高</h5>
+    <p>三点定拱形断面，七点定更复杂断面轮廓——对应不同断面形状精度。</p>
+  </div>
+  <div class="card">
+    <h5>4 点 / 2 点内插三心拱</h5>
+    <p><strong>三心拱</strong>是国内矿山巷道断面的标准形式，两段小圆弧 + 一段大圆弧。这是行业专用算法，通用 CAD 里根本没有。</p>
+  </div>
+  <div class="card">
+    <h5>断面连接三角网 / 岔口连接三角网</h5>
+    <p>相邻断面之间连三角网生成巷道实体；岔口单独处理——<strong>岔口是巷道建模最容易出错的地方</strong>，它单独做了一条命令，说明这里踩过坑。</p>
+  </div>
+</div>
+<div class="callout warn">
+  <span class="lbl">对老莫的直接意义</span>
+  <p>这套「导线点 + 支距法 + 三心拱 + 岔口处理」的规则，正是 <code>tunnel_mapping</code> 应该继承的业务模型。你已有的坑道编录经验 + 这套断面生成规则 = 一个别人很难追的功能点。建议把它作为新版第一期的招牌功能，而不是等二期。</p>
+</div>
+
+<h3>1.5 文件格式：九个格式，一条「互操作即护城河」的暗线</h3>
+<p>逐个验了 <code>demo</code> 目录里九类文件的头部字节，格式谱系比预期干净——因为它<strong>大量直接采用行业既有格式</strong>，只在少数自研格式上留了私有魔数。</p>
+<table>
+  <caption>表 1-5　3DMine 文件格式规格（实测魔数与结构）</caption>
+  <thead><tr><th>扩展名</th><th>用途</th><th>魔数 / 头部特征</th><th>结构判断</th><th>设计评价</th></tr></thead>
+  <tbody>
+    <tr><td><code>.3dm</code>(二进制)</td><td>主图形/线体文件</td><td><code>\x0F "3DMine_2011_Bin"</code> 后接 <code>AcDbPicture</code> 等 ODA 类名</td><td>长度前缀 + 类名的对象流，本质是 DWG 对象序列化</td><td>闭源私有，只有自家能读 <span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td><code>.3dm</code>(明码)</td><td>明码交换</td><td>首行 = 原始路径 + "3DMine 体文件"，次行 <code>file_version=3DMine_2009</code>，其后为 <code>X, Y, Z,</code> 逐点</td><td><strong>只有裸点表，无拓扑、无属性</strong></td><td>名为明码实则不可复用 <span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td><code>.3ds</code></td><td>线文件（图元）</td><td>同上文本头；每条线有 <code>类型,层,?,x,y,z,宽,0,</code> 头记录，点以 <code>1,x,y,z,</code> 记，<code>0,0,0,0,</code> 结束</td><td>逐顶点标志位流；坐标多为<strong>局部坐标</strong></td><td>可解析，但内嵌硬编码绝对路径 <span class="tag t-inf">推断</span></td></tr>
+    <tr><td><code>.blk</code></td><td>块体模型</td><td><code>\x16 "3DMine_Block_Model_2.0"</code> + 2×int32(6,7) + 6×double(原点/尺寸/数量) + 属性名(如 <code>TFe</code>) + 定长记录</td><td>规则网格 + 定长记录；实测样本记录间距约 24 字节、值域为品位量级(19.2)</td><td>紧凑高效，是值得继承存储思想 <span class="tag t-inf">推断</span></td></tr>
+    <tr><td><code>.dtm</code></td><td>表面模型</td><td><code>ore1.str,8078843500;algorithm=standard;fields=x,y</code> + 文本三角网</td><td><strong>Surpac DTM 文本格式</strong>，直接兼容</td><td>互操作聪明 <span class="tag t-keep">继承</span></td></tr>
+    <tr><td><code>.grd</code></td><td>网格</td><td>二进制 <code>DSRB</code>；明码 <code>DSAA</code></td><td><strong>Surfer Grid 格式</strong>，两种变体都支持</td><td>互操作聪明 <span class="tag t-keep">继承</span></td></tr>
+    <tr><td><code>.dat</code> / <code>cptype.txt</code></td><td>测量点</td><td><code>SD1,,2421.181,1272.355,1572</code></td><td><strong>南方 CASS 点格式</strong>：点号,编码,Y,X,H；<code>cptype.txt</code> 定义 SD/DK 两类地物码</td><td>互操作聪明 <span class="tag t-keep">继承</span></td></tr>
+    <tr><td><code>.dm</code></td><td>点/线</td><td>512 字节定长记录，空格填充，首记录 "Created from Studio 3"</td><td><strong>Datamine 二进制格式</strong>，直接兼容</td><td>互操作聪明 <span class="tag t-keep">继承</span></td></tr>
+    <tr><td><code>.sat</code></td><td>实体交换</td><td><code>400 0 2 0</code> + <code>3DMine Software (www.3dmine.com.cn)</code> + <code>ACIS 4.0</code></td><td>ACIS 文本（标准三维交换）</td><td>标准做法 <span class="tag t-keep">继承</span></td></tr>
+    <tr><td><code>.3dp</code></td><td>项目文件</td><td>（菜单说明：将所有图层文件保存为一个 .3dp）</td><td>图层索引包，非事务型</td><td>弱：无版本、无锁 <span class="tag t-drop">舍弃</span></td></tr>
+    <tr><td><code>.opt</code></td><td>优化参数</td><td>315 字节：int32(4,1,0…) + double(100.0) + GBK 串("岩石类型"/"境界") + 绝对路径</td><td>扁平参数块，无版本号</td><td>脆弱 <span class="tag t-inf">推断</span></td></tr>
+    <tr><td><code>.mdb</code></td><td>关系数据</td><td><code>Standard Jet DB</code></td><td>MS Access 数据库</td><td>时代产物 <span class="tag t-drop">舍弃</span></td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">这条暗线，才是 3DMine 真正的商业护城河</span>
+  <p>它没有强迫客户换成自己的格式，而是<strong>把 Surpac、Datamine、Micromine、Surfer、南方 CASS、MapGIS、AutoCAD 全都读得进、写得出</strong>。<span class="src">（<span class="ev">E01</span>）</span>客户的存量数据在哪，它就能进哪。</p>
+  <p>这意味着：<strong>新版如果要抢客户，第一件事不是功能多，而是「你的数据我全能吃进来」。</strong>这条能力必须进一期 MVP，不能放到二期。</p>
+</div>
+
+<h3>1.6 算法与计算规则：三个「贵」的地方</h3>
+<p>参数文件是算法最好的说明书。3DMine 把算法参数全部外置成 ini，反而让我们能完整还原它的能力边界。</p>
+
+<h4>1.6.1 资源量估值：六种方法，一套参数面</h4>
+<p><code>common/var_template</code> 下六个 <code>block_*.ini</code> 是六种估值法的完整参数快照。<span class="src">（<span class="ev">E10</span>）</span>把它们叠起来看，能力面非常完整——这套参数设计是二十年调参经验的结晶。</p>
+<table>
+  <caption>表 1-6　六种估值法的参数面还原</caption>
+  <thead><tr><th>方法</th><th>核心参数</th><th>技术要点</th></tr></thead>
+  <tbody>
+    <tr><td>普通克里金 OK</td><td><code>m_okBlockName</code>=TFe、<code>m_nuggetValue</code>=10、变差函数 4 级（<code>varRange/Sill/TypeArray</code>）</td><td>块金值 + 多级嵌套变差函数；支持输出克里金方差</td></tr>
+    <tr><td>简单克里金 SK</td><td>OK 全部 + <code>m_meanValue</code>（全局均值）、<code>m_bUseNoneStationarySimpleKriging</code></td><td>支持非平稳简单克里金（均值随位置变化）</td></tr>
+    <tr><td>指示克里金 IK</td><td>OK 全部 + <code>m_cutoffList</code>=2.18, 4.34, 7.89, 14.73</td><td><strong>多阈值分级</strong>，输出指示块属性，用于品位风险/概率图</td></tr>
+    <tr><td>泛克里金 UK</td><td>OK 全部 + 漂移项开关 <code>m_bX / m_bX2 / m_bXY / m_bXZ / m_bY / m_bY2 / m_bYZ / m_bZ / m_bZ2</code></td><td><strong>二次多项式漂移</strong>逐项可选，处理明显趋势的矿体</td></tr>
+    <tr><td>距离幂次反比 IDW</td><td><code>m_powerValue</code>=2、<code>m_bXYDist</code>（仅平面距离）、<code>m_blockAttriArray</code>=Sn,Zn,Cu,Wo3,In,Cd,Ag</td><td><strong>一次可估 7 个元素</strong>，支持二维距离退化为平面插值</td></tr>
+    <tr><td>最近距离</td><td><code>m_powerValue</code>=1、<code>m_searchMaxSample</code>=1</td><td>作为快速预览/对照基准</td></tr>
+  </tbody>
+</table>
+<p>而所有方法共享同一套<strong>搜索控制参数</strong>，这部分最见功力：</p>
+<table>
+  <caption>表 1-7　搜索椭球与样品选择参数（六法共用）</caption>
+  <thead><tr><th>参数组</th><th>具体项</th><th>工程含义与评价</th></tr></thead>
+  <tbody>
+    <tr><td>椭球姿态</td><td><code>m_seachBearing</code> 方位角、<code>m_seachDip1</code>、<code>m_seachDip2</code> 双倾角、<code>m_seachRadius</code> 半径</td><td><strong>用两个倾角而非常规「倾角+倾伏角」</strong>来描述椭球姿态，是它的特殊之处；对陡倾斜矿体表达更自然</td></tr>
+    <tr><td>各向异性</td><td><code>m_seachRate1</code>、<code>m_seachRate2</code>（三轴比）</td><td>默认 2:3 或 1:1，决定椭球扁平程度</td></tr>
+    <tr><td>样品数量限制</td><td><code>m_searchMaxSample</code>(15) / <code>m_searchMinSample</code>(5)、<code>m_searchMaxOctandSampleCount</code>(5)、<code>m_searchMinOctandCount</code>(3)、<code>m_searchMinOctandSampleCount</code>(2)</td><td><strong>八分圆搜索</strong>：把椭球切成 8 个卦限，每个卦限限样，避免单孔数据垄断权重——这是品位估值的核心防偏手段</td></tr>
+    <tr><td>钻孔约束</td><td><code>m_searchHoleConstCount</code>(5)、<code>m_searchHoleFiledId</code>、<code>m_searchUseHoleConst</code></td><td>限制单孔贡献样品数，本质是「去丛聚效应（declustering）」</td></tr>
+    <tr><td>子块细分</td><td><code>m_searchSubX/Y/Z</code>=3</td><td><strong>3×3×3 子块</strong>：估算时按子块取样，提高边界块精度</td></tr>
+    <tr><td>约束边界</td><td><code>m_bSmplesOnlyInsideSolid</code>、<code>_sampleConstraintSolidFile</code>、<code>m_bSamplesUseBlockConstraint</code></td><td>样品与块体都必须落在矿体实体/约束实体内部</td></tr>
+    <tr><td>估值诊断</td><td><code>m_blockSampleCountAttri</code>=SampleCount、<code>m_blockSampleEverageDistAttri</code>=AverageDis、<code>m_blockSampleNearDistAttri</code>=NearestDis</td><td><strong>把「参与样品数/平均距离/最近距离」写成块属性</strong>——这是估值质量可审计的关键，很多同类软件没有</td></tr>
+    <tr><td>体积校正</td><td><code>m_bVolumeRatio</code>、<code>m_volumeRatioField</code>、<code>m_reportSubBlock</code></td><td>边界块只被矿体切一部分，用<strong>体积比字段</strong>折算吨位，避免整块计入</td></tr>
+    <tr><td>负权处理</td><td><code>m_bOKResetNagitiveWight</code></td><td>克里金方程解出负权时的处理开关（负权会导致估值失真）</td></tr>
+    <tr><td>计算字段</td><td><code>m_mathExpression</code>、<code>m_mathAttri</code>、<code>m_linkChar</code></td><td>块体属性支持<strong>数学表达式派生</strong>（如 净价值 = 品位×单价−成本）</td></tr>
+    <tr><td>体重取值</td><td><code>m_sgType</code> / <code>m_sgValue</code> / <code>m_sgAttri</code></td><td>体重三种来源：常量 / 属性字段 / 按岩性查表</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <span class="lbl">一个必须避开的坑</span>
+  <p>六种方法各有<strong>两套</strong>参数：一套存在 <code>var_template/*.ini</code>（模板），一套存在 <code>var_template/default.ini</code> 的 <code>AppServerM6::</code> 命名空间里（203 个键）。<span class="src">（<span class="ev">E11</span>）</span>两套的键名还不一致（<code>m_NearDistGrade1</code> vs <code>m_sampleGrade1</code>），一致性靠人工维护。</p>
+  <p>新版只允许<strong>一份参数定义 + 一个 schema 校验器</strong>。这类「双份配置」是长期维护中最贵的技术债，因为它的 bug 表现为「结果对不上」，排查成本极高。</p>
+</div>
+
+<h4>1.6.2 LG 境界优化：经济规则比算法更值钱</h4>
+<p><code>help_chn/pit_optmize</code> 下 18 个纯文本文件，是厂商自己写的参数说明。<span class="src">（<span class="ev">E12</span>）</span>这类文档比代码珍贵，因为它写清了「为什么这么算」：</p>
+<table>
+  <caption>表 1-8　境界优化的经济模型（还原）</caption>
+  <thead><tr><th>环节</th><th>规则</th><th>原文要点</th></tr></thead>
+  <tbody>
+    <tr><td>矿石/岩石判定</td><td>两种方式并存</td><td><strong>边界品位法</strong>：品位 ≥ 边界品位即按矿石处理；<strong>现金流法</strong>：即便有品位，若「矿石价值−采矿成本 &lt; 0」且按岩石开采更省，则按岩石处理。原文明确承认「为配矿或金属量要求，有时仍采用边界品位法」</td></tr>
+    <tr><td>计价方式一</td><td>按品位区间计价</td><td>分档给单价（如 Au 1~3 每克 90 元、3~10 每克 100 元），<strong>区间不可重叠，重叠时按最前满足的区间计</strong>；超出区间不计价值</td></tr>
+    <tr><td>计价方式二</td><td>按矿石类型单一价</td><td>高/中/低品位矿与岩石各给一个吨价</td></tr>
+    <tr><td>计价方式三</td><td>直接用净价值属性</td><td>要求块体中已写入岩石模型且岩石净值 &lt; 0</td></tr>
+    <tr><td>贫化与回收</td><td>两式换算</td><td><code>实际回采品位 = 原品位 / (100 + 贫化率)</code>；<code>实际回采重量 = 原重量 × 回收率 / 100</code></td></tr>
+    <tr><td>块价值</td><td>体积×体重×单位净值</td><td><code>块价值 = 长×宽×高×比重×单位块净值</code></td></tr>
+    <tr><td>边坡角</td><td>按方位角分区</td><td>0~360° 分段设不同边坡角，<strong>缺省角必须覆盖全域</strong></td></tr>
+    <tr><td>深度成本</td><td>每下降 1 米附加吨成本</td><td>相对总出入沟标高以下，矿岩分别附加；设为 0 则失效</td></tr>
+    <tr><td>输出</td><td>嵌套坑 + 敏感度</td><td>输出嵌套 DTM 面，用于<strong>价格敏感度分析</strong>与首采区选择</td></tr>
+    <tr><td>求解参数</td><td>角度容差</td><td>「容差越小越慢，通常 4 度」</td></tr>
+  </tbody>
+</table>
+<p>这套规则的口径与中国露天矿设计惯例一致，而且它的「三种计价法 + 现金流判矿」把国内矿山的实际计价方式覆盖得很全。<strong>算法（Lerchs-Grossmann 最大闭包）是公开的，难的是这套经济模型怎么落地成参数</strong>——这正是要继承的部分。</p>
+
+<h4>1.6.3 传统两法储量：国内法定口径，不能自创</h4>
+<p>菜单里 <code>钻孔 &gt; 块段储量</code> 11 条、<code>钻孔 &gt; 断面储量</code> 7 条，把国内固体矿产储量估算的两套法定方法完整实现：<span class="src">（<span class="ev">E01</span>）</span></p>
+<div class="grid2">
+  <div class="card">
+    <h5>地质块段法（11 条命令）</h5>
+    <p>矢量法投影厚度 / 几何法投影厚度 → 创建投影工程点 → 提取无矿工程点 → 创建三角网块段 / 手工创建块段 → 厚度计算方式 → 合并 / 分解块段 → 标注块段 → 块段报告。</p>
+    <p class="src">关键在「投影厚度」：把倾斜矿体的真厚度换算成水平或垂直投影厚度，两种算法（矢量法/几何法）结果不同，报告里必须说明用的哪种。</p>
+  </div>
+  <div class="card">
+    <h5>平行断面法（7 条命令）</h5>
+    <p>创建断面（多边形品位断面）→ 尖灭到点/线 → 合并断面 → 外推剖面 → 报告断面信息 → 连接断面（断面系列）→ 储量计算（品位计算）。</p>
+    <p class="src">关键在「尖灭」与「外推」：矿体在剖面上消失时如何处理（尖灭到点/线），以及边缘断面如何外推（通常按勘查网度 1/4 或 1/2 尖推）。</p>
+  </div>
+</div>
+<p>这两套方法的<strong>计算口径是行业约定，不是实现自由</strong>。新版的算法必须逐项对齐，并且要能出具「计算过程可追溯」的报表——审核专家会问「你这个块段面积怎么来的」。</p>
+
+<h4>1.6.4 通风与算量：能力确认，不必自研</h4>
+<table>
+  <caption>表 1-9　通风与体积计算能力概览</caption>
+  <thead><tr><th>方向</th><th>能力</th><th>评价</th></tr></thead>
+  <tbody>
+    <tr><td>通风网络</td><td>16 条命令：初始化参数、巷道创建/编辑、网络校验、<strong>风机选型</strong>、迭代计算、风量调节、污风路径、动画、报告；<code>fan_database.csv</code> 内置风机库（型号 + 上限点/最佳工况点/下限点 的风压-风量-效率 + 功率）</td><td>已成熟到可以<strong>独立成产品（3DVent，有独立 CHM 帮助与教程）</strong>。风机库的「三工况点」表达法是行业标准做法，值得抄进我司选型模块</td></tr>
+    <tr><td>体积计算</td><td>三角网法 / 网格法 / 断面法 / <strong>散点估值法</strong> 四种；区域土方平衡；库容分析</td><td>四法并存说明不同场景精度要求不同（网格法有「最小厚度」忽略阈值；散点估值法需给插值方式与 XY 间距）。<strong>两期面算量是矿山验收结算刚需</strong>，计算口径必须对齐</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">本节给的是「参数面」，不是「公式」（v1.1 修订）</span>
+  <p>1.6 的依据是配置文件与厂商说明文档，能确定<strong>有哪些参数、参数叫什么</strong>；参数之间的数学关系，原为推断。解包 CHM 之后：一部分推断被证实（椭球三轴语义、八分圆搜索、每孔限量），一部分被补上（半变异函数与四种模型解析式），也有一部分<strong>确认拿不到</strong>（投影厚度的几何式）。详见<strong>第 8 章「算法细节补证」</strong>。</p>
+</div>
+
+<h3>1.7 平台化机制：一套值得学的「可配置化」设计</h3>
+<p>3DMine 的界面不是硬编码的，而是六张 XML 表驱动的：</p>
+<table>
+  <caption>表 1-10　CUI 六表分离结构</caption>
+  <thead><tr><th>文件</th><th>作用</th><th>规模</th><th>设计评价</th></tr></thead>
+  <tbody>
+    <tr><td><code>menu_default.xml</code></td><td>菜单树：名称、可见性、命令名、图标、提示</td><td>305 KB / 694 项</td><td>命令名形如 <code>AppServerM6::xxx</code>，<strong>UI 与实现彻底解耦</strong></td></tr>
+    <tr><td><code>ribbon_default.xml</code></td><td>功能区（Ribbon）布局</td><td>72 KB</td><td>同一批命令的另一套呈现</td></tr>
+    <tr><td><code>toobar_default.xml</code></td><td>工具栏布局</td><td>77 KB</td><td>同上</td></tr>
+    <tr><td><code>alias_default.xml</code></td><td>命令别名（<code>l</code>/<code>pl</code>/<code>pol</code>）</td><td>5 KB</td><td><strong>单字符别名 = 老用户效率神器</strong>，值得保留为命令面板</td></tr>
+    <tr><td><code>accelerator_default.xml</code></td><td>快捷键（F1、Ctrl+N…）</td><td>2.5 KB</td><td>标准做法</td></tr>
+    <tr><td><code>popupMenu_default.xml</code></td><td>右键菜单</td><td>31 KB</td><td>上下文菜单</td></tr>
+  </tbody>
+</table>
+<p>再叠加四套行业界面（标准 694 / 煤炭 669 / 地勘 541 / 通风 298 条），就构成了「一套内核、多种售卖形态」的能力。<span class="src">（<span class="ev">E18</span>）</span>实测发现：<strong>煤炭与地勘界面是标准界面的子集</strong>（各只有 1 条独有命令 <code>AppServerM5Core::CombineOreZone</code>），而通风界面有 35 条独有命令——它不是「一个界面配置」，而是<strong>另一个产品</strong>。</p>
+<div class="callout">
+  <span class="lbl">可以直接搬的结论</span>
+  <p>「按行业裁剪菜单」这个做法验证了一件事：<strong>客户买的是「我这一行的软件」，不是「一个全能软件」。</strong>新版应该把它升级为「按矿种 + 按角色 + 按合同范围」的三维功能开关，并且开关状态要能被 License 服务下发——这样「同一个产品卖三档」就成立了。</p>
+</div>
+
+<h3>1.8 技术债清单：八处必须避开的坑</h3>
+<p>逆向的另一半价值是看清哪些地方不能学。以下八条都有直接证据：</p>
+<table>
+  <caption>表 1-11　技术债与设计缺陷（含证据）</caption>
+  <thead><tr><th class="c">#</th><th>问题</th><th>证据</th><th>后果</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td><strong>绝对路径硬编码进数据文件</strong></td><td><code>.3ds/.3dm</code> 内嵌 <code>c:\3dmine矿业工程软件2010.7\...</code>、<code>d:\3d_mine\demo\...</code>、<code>C:\3DMine矿业工程软件2015.3\...</code>；<code>appsetting.txt</code> 中 <code>m_mapGisFloder=D:\3d_mine_2\common\Slib\default</code> <span class="src">（<span class="ev">E05/E20</span>）</span></td><td>换机器、换盘符、换版本即崩；多代产品路径混杂说明历史包袱从未清理</td></tr>
+    <tr><td class="c">2</td><td><strong>「文件即数据库」</strong></td><td>业务对象序列化进 <code>.3dm</code>；关系数据用 <code>.mdb</code> <span class="src">（<span class="ev">E16</span>）</span></td><td>无并发、无事务、无版本、无权限；多人协作只能靠"发文件"</td></tr>
+    <tr><td class="c">3</td><td><strong>私有 DWG 扩展对象</strong></td><td><code>default.ini</code> 中出现 <code>AcDbRingBlastOld::</code> 命名空间 74 个参数 <span class="src">（<span class="ev">E11</span>）</span></td><td>数据只能自家软件读，第三方工具全废，形成数据孤岛（对企业是护城河，对客户是锁定）</td></tr>
+    <tr><td class="c">4</td><td><strong>双份参数配置</strong></td><td><code>var_template/*.ini</code>（6 个方法模板）与 <code>default.ini</code> 的 <code>AppServerM6::</code>（203 键）并存，键名不一致 <span class="src">（<span class="ev">E10/E11</span>）</span></td><td>「结果对不上」类 bug 的温床，排查成本极高</td></tr>
+    <tr><td class="c">5</td><td><strong>明码格式丢拓扑</strong></td><td>明码 <code>.3dm</code> 仅 <code>X,Y,Z</code> 逐点 <span class="src">（<span class="ev">E16</span>）</span></td><td>交换即降级，导入后需重新连线，实际不可用</td></tr>
+    <tr><td class="c">6</td><td><strong>配置文件格式不严谨</strong></td><td>菜单根标签 <code>&lt;3dmine_menu&gt;</code> 以数字开头（非法 XML）；ini 为逗号分隔的扁平键值，无类型、无 schema、键名拼写错误固化（<code>m_NearDistGrade</code>/<code>m_sampleGrade</code> 双轨）</td><td>无法自动校验，异常只能靠人肉眼查</td></tr>
+    <tr><td class="c">7</td><td><strong>明文 HTTP 远程服务</strong></td><td><code>m_languageTypeRemote=http://210.14.145.216:10001</code> <span class="src">（<span class="ev">E05</span>）</span></td><td>安全隐患；也说明授权/多语言有在线依赖，但用的是明文协议</td></tr>
+    <tr><td class="c">8</td><td><strong>工程化遗留未清理</strong></td><td><code>MineViewer.exe / VisualStat.exe / LicenseManage.exe</code> 的版本资源仍是 <code>TODO: &lt;产品名&gt;</code> 占位符；主程序 Ver=2.0 / FileVer=1.0.0.1 <span class="src">（<span class="ev">E15</span>）</span></td><td>发布管理粗放；也说明这三个是边缘产品，非主战场</td></tr>
+  </tbody>
+</table>
+
+<h3>1.9 能力成熟度评估</h3>
+<p>按九个维度给 3DMine 打分（10 分制），目的是判断「哪些维度它已经封顶、不值得追」：</p>
+<table>
+  <caption>表 1-12　九维能力成熟度评估</caption>
+  <thead><tr><th>维度</th><th class="c">评分</th><th>判断依据</th><th>我司是否要追</th></tr></thead>
+  <tbody>
+    <tr><td>行业规则完整度</td><td class="c"><strong>9.0</strong></td><td>两法储量、六种估值、LG 经济模型、圈矿/组合样/内检外检、支护定额，覆盖国内规范主要环节</td><td><span class="tag t-keep">必追</span> 但只追用得到的</td></tr>
+    <tr><td>格式互操作性</td><td class="c"><strong>8.5</strong></td><td>Surpac / Datamine / Micromine / Surfer / CASS / MapGIS / DWG / SAT 全通</td><td><span class="tag t-keep">必追</span> 一期就要</td></tr>
+    <tr><td>算法深度</td><td class="c"><strong>8.0</strong></td><td>六种克立金变体 + 八分圆搜索 + 子块细分 + 体积比校正，参数面完整</td><td><span class="tag t-refac">追一半</span> OK/IDW/最近距离先上</td></tr>
+    <tr><td>三维可视化</td><td class="c">6.5</td><td>HOOPS 18.13（2016 年版本），效果中规中矩；依赖 DirectX9</td><td><span class="tag t-drop">不追</span> WebGL 天然更优</td></tr>
+    <tr><td>协同与并发</td><td class="c"><strong>2.0</strong></td><td>无服务端、无并发控制、无版本管理</td><td><span class="tag t-keep">反超点</span></td></tr>
+    <tr><td>数据治理</td><td class="c"><strong>3.0</strong></td><td>有字段映射但无类型/单位/值域校验，无数据质量报告</td><td><span class="tag t-keep">反超点</span></td></tr>
+    <tr><td>移动与远程</td><td class="c"><strong>1.5</strong></td><td>纯桌面，无 Web、无移动端</td><td><span class="tag t-keep">反超点</span></td></tr>
+    <tr><td>可扩展性</td><td class="c">6.0</td><td>模块化很好（33 DLL 可授权/可定制），但有插件接口（M11）而生态未起</td><td><span class="tag t-refac">学机制</span></td></tr>
+    <tr><td>工程规范</td><td class="c"><strong>4.0</strong></td><td>硬编码路径、双份配置、非法 XML、TODO 版本资源</td><td><span class="tag t-drop">不学</span></td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <span class="lbl">这张表最重要的一行</span>
+  <p><strong>协同 2.0、移动 1.5、治理 3.0。</strong>三个低分项加起来，就是新版全部的生存空间。不要去它的高分项（行业规则 9.0、格式 8.5）正面硬拼——那是二十年的积累；要去它的低分项，那是它架构上注定补不上的。</p>
+</div>
+
+<!-- ================= 第二章 ================= -->
+<h2 class="ch" id="s2"><span class="num">02</span>重新定位、目标用户与差异化</h2>
+
+<h3>2.1 先否掉三个「看起来对」的答案</h3>
+<p>做 Web 版矿业软件这件事，最容易掉进三个坑。先说清为什么不走，后面的定位才立得住。</p>
+<table>
+  <caption>表 2-1　三个错误定位及其致命缺陷</caption>
+  <thead><tr><th>错误定位</th><th>听起来很合理</th><th>为什么必死</th></tr></thead>
+  <tbody>
+    <tr><td><strong>A. Web 版 3DMine（全功能替代）</strong></td><td>「把 694 个功能搬进浏览器，客户就不用装软件了」</td><td>① 694 项功能里 148 项通用 CAD + 176 项专业建模，追平需 5 年以上；② 2 人研发团队年产能约 40~60 个功能点，追平要 12 年；③ 追平那天客户会问「能不能离线」「能不能出 DWG 图纸」，你还是输。更关键：<strong>客户没有更换动机</strong>——他现有的 3DMine 能用</td></tr>
+    <tr><td><strong>B. 轻量看图 + 汇报工具</strong></td><td>「先把模型传到网页上看，做领导汇报用」</td><td>天花板极低（可替代品多，Cesium/Three.js 三天能搭个 Demo），客单价上不去，且<strong>不进入生产流程就没有粘性</strong>，第二年必被砍</td></tr>
+    <tr><td><strong>C. 通用矿山管控平台加个三维模块</strong></td><td>「我们已有管控平台，加个三维视图就齐了」</td><td>方向对但深度不够：管控平台解决「管什么」，矿业软件解决「算什么」。<strong>储量算不出来、图纸出不来，地质和测量的人就不会用</strong>，最后三维模块沦为汇报装饰</td></tr>
+  </tbody>
+</table>
+
+<h3>2.2 定位主张：做「矿山技术数据的中枢 + 自动成图 + 自动算量」</h3>
+<div class="callout">
+  <span class="lbl">定位陈述</span>
+  <p>面向金属非金属矿山，提供<strong>以数据为核心的矿业技术工作平台</strong>：把地质、测量、采矿三类数据统一进一个可协同、可追溯、可审计的数据中枢；用<strong>规则引擎自动完成成图与算量</strong>，把技术人员从「画线、连三角网、抄表格」中解放出来。</p>
+  <p>一句话：<strong>别人卖「能画图的软件」，我们卖「能出结果的服务」。</strong></p>
+</div>
+
+<p>这个定位有三个具体的取舍：</p>
+<table>
+  <caption>表 2-2　定位的三个取舍</caption>
+  <thead><tr><th>取舍</th><th>不做</th><th>做</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>建模 vs 用模</td><td>不做交互式精细建模（三角网手工编辑、实体布尔、网格修复）</td><td>做「用模型」：模型进来 → 自动剖切、算量、成图、出表</td><td>建模是手艺活，靠的是人；成图算量是规则活，靠的是系统。<strong>我司优势在后者</strong></td></tr>
+    <tr><td>设计 vs 计算</td><td>不做采矿设计（爆破设计、开拓设计、台阶设计）</td><td>做「计算与校验」：储量、三级矿量、损失贫化、通风需风量、验收工程量</td><td>设计要担安全责任且强依赖工程师经验；计算有明确规范口径，<strong>可以做到比人快十倍且不出错</strong></td></tr>
+    <tr><td>通用 vs 专用</td><td>不做通用 CAD 平台</td><td>做矿山专用制图：剖面图、柱状图、中段平面图、储量图、验收单</td><td>通用 CAD 是红海（AutoCAD/中望/浩辰）；<strong>矿山专用图是窄门，进去就没人跟你抢</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>2.3 目标用户：三层九类，先打最痛的一层</h3>
+<table>
+  <caption>表 2-3　目标用户分层与切入优先级</caption>
+  <thead><tr><th>层级</th><th>用户</th><th>核心痛点</th><th>付费意愿</th><th>优先级</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="3"><strong>P1<br>直接用户</strong><br><span class="src">中小型金属非金属矿山</span></td><td>地质技术组（2~4 人）</td><td>钻孔数据散在 Excel，圈矿靠手算，储量报告一年出两次，每次熬两周</td><td><strong>高</strong><br>（直接减少加班与返工）</td><td><span class="tag t-p0">首发</span></td></tr>
+    <tr><td>测量组（1~3 人）</td><td>井下导线+支距法数据要手工成图，中段平面图更新滞后，验收工程量算不清</td><td><strong>极高</strong><br>（每月都要出图出量）</td><td><span class="tag t-p0">首发</span></td></tr>
+    <tr><td>采矿技术组（2~3 人）</td><td>要地质的模型、测量的图，格式各不一样，反复要数据</td><td>中</td><td><span class="tag t-p1">二期</span></td></tr>
+    <tr><td rowspan="2"><strong>P2<br>决策与合规</strong></td><td>矿长 / 总工</td><td>看不到实时储量与三级矿量，月度汇报靠下面报数</td><td><strong>高</strong><br>（是签单决策人）</td><td><span class="tag t-p0">首发</span></td></tr>
+    <tr><td>集团 / 监管报送</td><td>多矿数据口径不一，储量年报汇总靠 Excel 拼</td><td>中高</td><td><span class="tag t-p1">二期</span></td></tr>
+    <tr><td rowspan="3"><strong>P3<br>生态用户</strong></td><td>矿山设计院 / 技术服务商</td><td>同时服务多个矿，数据来回导，交付物靠人工排版</td><td>中</td><td><span class="tag t-p2">三期</span></td></tr>
+    <tr><td>我司交付团队（内部）</td><td>每个项目都要重新做数据迁移和定制报表</td><td>—<br>（内部效率）</td><td><span class="tag t-p0">首发</span><br>内部先用起来</td></tr>
+    <tr><td>高校 / 培训机构</td><td>教学用不起商业软件</td><td>低</td><td><span class="tag t-p3">不做</span></td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <span class="lbl">一个反直觉但重要的判断</span>
+  <p>首发不要打「地质组」，要打<strong>「测量组 + 矿长」</strong>的组合。</p>
+  <p>理由：测量组的活是<strong>月频、刚性、重复</strong>的（每月出图出量），痛感最高、见效最快；矿长是<strong>掏钱的人</strong>，他要的是「随时能看到储量和进尺」。地质组的储量计算是<strong>年频</strong>的，痛但不急，适合作为二期深化。</p>
+  <p>先用「月度成图 + 算量」把系统装进客户的日常流程，等它变成离不开的东西，再往上做储量。这是最稳的推进顺序。</p>
+</div>
+
+<h3>2.4 差异化：三类对手，三种打法</h3>
+
+<h4>2.4.1 对 3DMine 及同类桌面软件</h4>
+<table>
+  <caption>表 2-4　vs 桌面矿业软件（3DMine / Surpac / Micromine / Dimine）</caption>
+  <thead><tr><th>维度</th><th>桌面软件</th><th>我司新版</th><th>胜负</th></tr></thead>
+  <tbody>
+    <tr><td>功能广度</td><td>600~1000 项，20 年积累</td><td>首期约 110 项，聚焦成图算量</td><td><span class="tag t-drop">必输，不参加这场比</span></td></tr>
+    <tr><td>协同</td><td>发文件、单机锁</td><td>多人同时、版本可追溯</td><td><span class="tag t-keep">赢</span></td></tr>
+    <tr><td>部署与升级</td><td>装客户端、加密狗、版本升级靠人上门</td><td>浏览器打开即用，服务端统一升级</td><td><span class="tag t-keep">赢</span></td></tr>
+    <tr><td>数据治理</td><td>文件散落，谁改的不知道</td><td>统一入库、变更留痕、数据质量报告</td><td><span class="tag t-keep">赢</span></td></tr>
+    <tr><td>与管控平台打通</td><td>靠导文件</td><td>同一套数据底座，储量/进尺直供生产与安全</td><td><span class="tag t-keep">赢（我司独有）</span></td></tr>
+    <tr><td>精细建模</td><td>强</td><td>弱（明确不做）</td><td>让给对方，做接口</td></tr>
+    <tr><td>离线可用</td><td>天然离线</td><td>需网络（可做离线包）</td><td>接受劣势，用「井下弱网缓存」缓解</td></tr>
+  </tbody>
+</table>
+
+<h4>2.4.2 对国内「矿山三维平台」类产品</h4>
+<p>这类产品（含我司现有三维数字化平台）的普遍问题是<strong>「好看不好算」</strong>：模型做得漂亮，但储量算不准、图纸出不来、和规范对不上。差异化就打在这一点上：</p>
+<div class="grid2">
+  <div class="card">
+    <h5>他们做「可视化」</h5>
+    <p>卖点是三维大屏、数字孪生、领导视察。采购理由往往是「上级要求」。</p>
+  </div>
+  <div class="card">
+    <h5>我们做「可交付的技术成果」</h5>
+    <p>卖点是「这个月的验收工程量 3 分钟算完，出图和签字一致」。采购理由是「人不加班了、数据对得上了」。</p>
+  </div>
+</div>
+<p>这个差别决定了客户会不会续费。<strong>可视化项目通常是「一次性的」，技术工具是「年年续的」。</strong></p>
+
+<h4>2.4.3 对开源与自研方案</h4>
+<p>客户完全可以用 QGIS + Python 脚本自己搭一套。要挡住这条路，靠的不是功能，是三样东西：<strong>规范口径（算得对）、数据资产（历史可追溯）、交付物（能签字盖章的图表）</strong>。</p>
+
+<h3>2.5 商业模式：继承「平台+定制」，升级为可复制的四层结构</h3>
+<p>3DMine 的商业模式已经被验证过——33 个模块里有 6 个是客户定制模块（M32_Lu / M33_Hu / M34_Xie / M35_yue / Hualian / Mapgis）。<span class="src">（<span class="ev">E04</span>）</span>这说明「标准产品 + 每个客户加点私货」是这行的真实需求。我司阿米巴模式恰好适合这个打法，但必须把它<strong>产品化</strong>，否则永远是人天堆出来的项目公司。</p>
+<table>
+  <caption>表 2-5　四层收入结构</caption>
+  <thead><tr><th>层</th><th>内容</th><th>计价方式</th><th>毛利特征</th><th>目标占比</th></tr></thead>
+  <tbody>
+    <tr><td>L1 平台订阅</td><td>数据中枢 + 基础成图算量（按矿点/年）</td><td>每矿每年固定费 + 席位费</td><td>高（&gt;80%），可复制</td><td>40%</td></tr>
+    <tr><td>L2 模块订阅</td><td>储量计算、块体估值、通风、计划等按模块开关</td><td>模块 × 矿点</td><td>高</td><td>25%</td></tr>
+    <tr><td>L3 数据服务</td><td>存量数据迁移、格式转换、数据体检、建模服务</td><td>按项目/按数据量</td><td>中（40~50%），但<strong>是获客入口</strong></td><td>20%</td></tr>
+    <tr><td>L4 定制开发</td><td>客户特殊报表、特殊规范、系统对接</td><td>人天</td><td>低（25~35%），但能撬动大单</td><td>15%</td></tr>
+  </tbody>
+</table>
+<p class="tblnote">关键纪律：L4 定制开发必须<strong>回流成 L2 模块</strong>。做法是每个定制需求先判断「是否有第二家客户会用」，若有则进产品路线图，费用由两家分摊。否则会退化成纯外包公司——这正是很多矿业软件公司的现状。</p>
+
+<h3>2.6 壁垒怎么建：三层递增</h3>
+<table>
+  <caption>表 2-6　壁垒构建路径</caption>
+  <thead><tr><th>阶段</th><th>壁垒类型</th><th>具体做法</th><th>可复制性</th></tr></thead>
+  <tbody>
+    <tr><td>0~6 月</td><td><strong>规范口径壁垒</strong></td><td>把两法储量的每一个计算步骤做成可追溯的计算链（面积→厚度→体积→吨位→金属量），每步留痕、可导出计算书</td><td>低（要懂规范，且要肯做细节）</td></tr>
+    <tr><td>6~18 月</td><td><strong>数据资产壁垒</strong></td><td>客户的历年钻孔、测量、储量版本全在系统里，形成「历史不可迁移」——一旦用两年，换系统的成本极高</td><td>极低（时间不可压缩）</td></tr>
+    <tr><td>18 月+</td><td><strong>生态壁垒</strong></td><td>开放 API + 报表模板市场 + 与管控平台/监管报送的对接标准</td><td>低（网络效应）</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 第三章 ================= -->
+<h2 class="ch" id="s3"><span class="num">03</span>业务架构规划</h2>
+
+<h3>3.1 价值链：从原始数据到可交付成果</h3>
+<p>矿业技术工作的本质是一条<strong>「数据 → 模型 → 计算 → 成果」</strong>的流水线。业务架构必须照这条线切，而不是照软件功能切。</p>
+
+<div class="fig">
+<svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, sans-serif">
+  <defs>
+    <marker id="a2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="#0e7c86"/>
+    </marker>
+  </defs>
+  <!-- 五个阶段 -->
+  <g>
+    <rect x="12" y="60" width="178" height="118" rx="5" fill="#e8f4f5" stroke="#a7cfd4"/>
+    <text x="26" y="84" font-size="13" font-weight="700" fill="#0e7c86">① 数据接入</text>
+    <text x="26" y="106" font-size="11.5" fill="#134e54">钻孔 · 测量 · 采样化验</text>
+    <text x="26" y="124" font-size="11.5" fill="#134e54">既有 CAD / 表格 / 老库</text>
+    <text x="26" y="142" font-size="11.5" fill="#134e54">行业格式（Surpac 等）</text>
+    <text x="26" y="164" font-size="11" fill="#6b7a89">输出：规范化数据集</text>
+
+    <rect x="206" y="60" width="178" height="118" rx="5" fill="#e8f4f5" stroke="#a7cfd4"/>
+    <text x="220" y="84" font-size="13" font-weight="700" fill="#0e7c86">② 治理与建模</text>
+    <text x="220" y="106" font-size="11.5" fill="#134e54">坐标基准统一</text>
+    <text x="220" y="124" font-size="11.5" fill="#134e54">矿段圈定 / 组合样</text>
+    <text x="220" y="142" font-size="11.5" fill="#134e54">DTM · 矿体实体 · 块体</text>
+    <text x="220" y="164" font-size="11" fill="#6b7a89">输出：三维模型</text>
+
+    <rect x="400" y="60" width="178" height="118" rx="5" fill="#fdf3e3" stroke="#e6c98f"/>
+    <text x="414" y="84" font-size="13" font-weight="700" fill="#a8620a">③ 计算</text>
+    <text x="414" y="106" font-size="11.5" fill="#5c4316">两法储量 / 块体估值</text>
+    <text x="414" y="124" font-size="11.5" fill="#5c4316">三级矿量 / 损失贫化</text>
+    <text x="414" y="142" font-size="11.5" fill="#5c4316">工程量 / 通风需风量</text>
+    <text x="414" y="164" font-size="11" fill="#6b7a89">输出：数值结果 + 计算链</text>
+
+    <rect x="594" y="60" width="178" height="118" rx="5" fill="#eaf2fb" stroke="#c3d4e6"/>
+    <text x="608" y="84" font-size="13" font-weight="700" fill="#1f5f9e">④ 成图出表</text>
+    <text x="608" y="106" font-size="11.5" fill="#22303d">中段平面图 / 剖面图</text>
+    <text x="608" y="124" font-size="11.5" fill="#22303d">柱状图 / 储量图</text>
+    <text x="608" y="142" font-size="11.5" fill="#22303d">报表 / 验收单 / 年报</text>
+    <text x="608" y="164" font-size="11" fill="#6b7a89">输出：可签字交付物</text>
+
+    <rect x="788" y="60" width="200" height="118" rx="5" fill="#0f2a44"/>
+    <text x="802" y="84" font-size="13" font-weight="700" fill="#8ecdd4">⑤ 应用与监管</text>
+    <text x="802" y="106" font-size="11.5" fill="#d6e6ec">生产计划 / 安全管理</text>
+    <text x="802" y="124" font-size="11.5" fill="#d6e6ec">储量年报 / 监管报送</text>
+    <text x="802" y="142" font-size="11.5" fill="#d6e6ec">集团汇总 / 决策看板</text>
+    <text x="802" y="164" font-size="11" fill="#8ecdd4">输出：业务价值</text>
+  </g>
+  <!-- 箭头 -->
+  <g stroke="#0e7c86" stroke-width="1.6">
+    <line x1="192" y1="119" x2="202" y2="119" marker-end="url(#a2)"/>
+    <line x1="386" y1="119" x2="396" y2="119" marker-end="url(#a2)"/>
+    <line x1="580" y1="119" x2="590" y2="119" marker-end="url(#a2)"/>
+    <line x1="774" y1="119" x2="784" y2="119" marker-end="url(#a2)"/>
+  </g>
+  <!-- 底座 -->
+  <rect x="12" y="196" width="976" height="46" rx="4" fill="#f6f8fa" stroke="#dde4eb"/>
+  <text x="28" y="216" font-size="12" font-weight="700" fill="#0f2a44">统一底座：矿山主数据（矿权/中段/工程号/岩性字典/品位单位）· 坐标与高程基准 · 版本与变更留痕 · 权限与审计</text>
+  <text x="28" y="234" font-size="11.5" fill="#6b7a89">↑ 这一层是"数据中枢"的实体，也是与 3DMine 最本质的差别：它没有这一层，只有一堆文件</text>
+
+  <!-- 反馈 -->
+  <path d="M888 182 L888 190 L300 190 L300 182" fill="none" stroke="#8fa3b5" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#a2)"/>
+  <text x="560" y="204" font-size="10.5" fill="#8fa3b5" text-anchor="middle"> </text>
+  <text x="360" y="52" font-size="11.5" fill="#6b7a89">端到端可追溯：每一个数字都能反查到原始样品 →</text>
+</svg>
+<div class="figcap">图 3-1　矿业技术工作价值链与统一底座</div>
+</div>
+
+<p>这条链上有一个<strong>极强的设计约束</strong>：<strong>任何交付物上的数字，都必须能一路反查到原始样品</strong>。审核专家问「这个块段的平均品位怎么来的」，系统要能点三下给出：哪几个钻孔、哪几个样品、怎么组合的、怎么加权的。</p>
+<p>这个能力 3DMine 做不到（它的数据散在文件和 MDB 里，没有血缘）。这是新版最容易建立、也最难被抄的优势。</p>
+
+<h3>3.2 领域划分（限界上下文）</h3>
+<p>按业务边界而不是按功能菜单划分，得到九个领域。每个领域有独立的数据主权和演进节奏：</p>
+<table>
+  <caption>表 3-1　九个限界上下文</caption>
+  <thead><tr><th class="c">#</th><th>领域</th><th>核心实体</th><th>对外提供</th><th>依赖</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td><strong>矿山主数据</strong></td><td>矿山、矿权、中段、工程号规则、岩性字典、单位制、坐标系定义</td><td>全系统的主数据与编码规则</td><td>无（最底层）</td></tr>
+    <tr><td class="c">2</td><td><strong>地质勘查</strong></td><td>钻孔（孔口/测斜/样品/体重湿度/内检外检）、探槽、坑道编录</td><td>规范化样品数据集</td><td>①</td></tr>
+    <tr><td class="c">3</td><td><strong>测量</strong></td><td>控制点、导线、支距法记录、断面、验收工程量</td><td>坐标成果、巷道断面、工程量</td><td>①</td></tr>
+    <tr><td class="c">4</td><td><strong>模型</strong></td><td>DTM 表面、矿体实体、块体模型、断层</td><td>可计算的三维模型</td><td>②③</td></tr>
+    <tr><td class="c">5</td><td><strong>储量</strong></td><td>矿段、块段、断面系列、储量版本、储量类别</td><td>储量结果 + 完整计算链</td><td>②④</td></tr>
+    <tr><td class="c">6</td><td><strong>采矿技术</strong></td><td>中段、采场、三级矿量、损失贫化、采掘计划</td><td>采掘计划与生产指标</td><td>④⑤</td></tr>
+    <tr><td class="c">7</td><td><strong>制图出版</strong></td><td>图框模板、图层规则、注记规则、报表模板</td><td>图纸（DXF/PDF/SVG）与报表</td><td>②③④⑤</td></tr>
+    <tr><td class="c">8</td><td><strong>通风安全</strong></td><td>通风网络、风机、需风量、隐患点</td><td>通风计算结果、安全数据</td><td>④</td></tr>
+    <tr><td class="c">9</td><td><strong>平台</strong></td><td>用户、角色、租户、审计日志、任务作业、通知</td><td>横切能力</td><td>无（横切）</td></tr>
+  </tbody>
+</table>
+
+<h3>3.3 业务能力地图</h3>
+<table>
+  <caption>表 3-2　L0–L2 业务能力地图</caption>
+  <thead><tr><th>L0 能力域</th><th>L1 能力组</th><th>L2 能力项（举例）</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="3"><strong>数据资产化</strong></td><td>多源接入</td><td>钻孔表导入、CAD 导入、Surpac/Datamine/Micromine/Surfer 解析、CASS 点位、Excel 模板识别</td></tr>
+    <tr><td>数据治理</td><td>坐标基准转换、单位统一、字段映射、值域校验、重复检测、数据质量评分</td></tr>
+    <tr><td>版本与血缘</td><td>数据集版本、变更留痕、数据血缘图、回滚</td></tr>
+    <tr><td rowspan="3"><strong>模型构建</strong></td><td>表面模型</td><td>散点生成 DTM、网格估值、等值线、两期面差</td></tr>
+    <tr><td>矿体模型</td><td>剖面线连面、实体闭合校验、实体剖切、体积</td></tr>
+    <tr><td>块体模型</td><td>块体建立、属性赋值、约束过滤、子块与体积比</td></tr>
+    <tr><td rowspan="3"><strong>计算与评价</strong></td><td>传统储量</td><td>块段法（投影厚度/三角网块段）、断面法（尖灭/外推）、储量类别划分</td></tr>
+    <tr><td>地质统计</td><td>样品组合、变异函数拟合、克里金/IDW/最近距离估值、交叉验证</td></tr>
+    <tr><td>生产指标</td><td>三级矿量、损失率、贫化率、回采率、验收工程量</td></tr>
+    <tr><td rowspan="3"><strong>成果交付</strong></td><td>自动成图</td><td>中段平面图、剖面图、钻孔柱状图、储量图、图签与图例</td></tr>
+    <tr><td>报表</td><td>储量表、样品表、块段表、工程量表、验收单、年报底稿</td></tr>
+    <tr><td>交换输出</td><td>DXF/DWG、PDF、Excel、GeoJSON、块体格式导出</td></tr>
+    <tr><td rowspan="2"><strong>协同与管控</strong></td><td>协同</td><td>多人编辑、任务分派、审核流、评论与批注</td></tr>
+    <tr><td>对外集成</td><td>与综合管控平台、安全监测、集团看板、监管报送的数据接口</td></tr>
+  </tbody>
+</table>
+
+<h3>3.4 一个必须单独说的专题：坐标基准治理</h3>
+<p>这是矿业软件最容易出、也最难查的错。3DMine 把坐标带号、中央子午线这些藏在一个个对话框里，靠用户自己记住；新版必须把它做成<strong>一等公民</strong>。</p>
+<table>
+  <caption>表 3-3　坐标与高程治理要点</caption>
+  <thead><tr><th>要素</th><th>常见坑</th><th>新版设计</th></tr></thead>
+  <tbody>
+    <tr><td>平面坐标系</td><td>3 度带/6 度带混用；带号省略（Y 值前两位）；北京 54 / 西安 80 / CGCS2000 混用</td><td>矿山级坐标系定义（含 EPSG + 中央子午线 + 带号 + 假东），入库时强制声明，跨系自动转换</td></tr>
+    <tr><td>高程基准</td><td>1956 黄海 / 1985 国家高程 / 地方独立基准混用，差值可达十几厘米到几米</td><td>基准单独存，与平面解耦；每个数据集必带基准标识</td></tr>
+    <tr><td>井下独立坐标</td><td>部分矿井用独立假定坐标或分区坐标</td><td>支持「分区坐标系 + 七参数/四参数」转换，转换关系可查</td></tr>
+    <tr><td>大坐标数值精度</td><td>Y 值 6 位数（含带号），float32 直接丢精度</td><td><strong>Web 端强制局部坐标原点偏移</strong>（见 5.3.1），后端一律 float64</td></tr>
+  </tbody>
+</table>
+
+<h3>3.5 多矿山与多租户</h3>
+<p>我司做的是「矿点」生意，架构必须从一开始就分得清三层：</p>
+<table>
+  <caption>表 3-4　租户模型</caption>
+  <thead><tr><th>层级</th><th>含义</th><th>数据隔离</th><th>典型场景</th></tr></thead>
+  <tbody>
+    <tr><td>租户（Tenant）</td><td>一个合同主体（矿业公司/集团）</td><td>物理/逻辑隔离</td><td>某矿业集团</td></tr>
+    <tr><td>矿山（Mine）</td><td>一个采矿权/矿区</td><td>租户内按 mine_id 隔离</td><td>集团下属 3 个矿</td></tr>
+    <tr><td>项目/版本（Project）</td><td>一次建模或一次储量计算</td><td>矿山内按版本隔离</td><td>2026 年储量年报</td></tr>
+  </tbody>
+</table>
+<p>这三层决定了权限、计费和部署形态。用 PostgreSQL 的行级安全（RLS）实现前两层隔离，成本最低、审计最清楚。</p>
+
+<!-- ================= 第四章 ================= -->
+<h2 class="ch" id="s4"><span class="num">04</span>功能架构规划（分级与优先级）</h2>
+
+<h3>4.1 分级定义：四个级别 + 一个期次</h3>
+<p>分级不是为了给功能贴标签，是为了<strong>在资源不够时知道先砍哪个</strong>。所以分级标准必须和「合同能不能签」「验收能不能过」直接挂钩：</p>
+<table>
+  <caption>表 4-1　功能分级标准</caption>
+  <thead><tr><th class="c">级别</th><th>定义</th><th>判定检验</th><th>缺失后果</th></tr></thead>
+  <tbody>
+    <tr><td class="c"><span class="tag t-p0">P0</span></td><td><strong>产品成立的必要条件</strong></td><td>「如果这个功能没有，客户会不会拒绝验收？」答案「会」</td><td>产品不成立，无法交付</td></tr>
+    <tr><td class="c"><span class="tag t-p1">P1</span></td><td><strong>竞争力要件</strong></td><td>「有这个功能会不会让客户选我们而不是对手？」答案「会」</td><td>能交付，但打不过对手</td></tr>
+    <tr><td class="c"><span class="tag t-p2">P2</span></td><td><strong>体验与场景增强</strong></td><td>「有没有它，客户的工作流程不变？」答案「不变」</td><td>客户会抱怨，但不影响合同</td></tr>
+    <tr><td class="c"><span class="tag t-p3">P3</span></td><td><strong>明确不做 / 外购 / 集成</strong></td><td>「投入产出比是否成立？」答案「不成立」</td><td>无影响，且省下大量成本</td></tr>
+  </tbody>
+</table>
+<p>「期次」是另一个独立维度，解决「P0 太多做不完」的问题：<strong>一期 = 能签第一份合同的闭环，二期 = 能打赢竞标的深度，三期 = 能卖高价的增强。</strong></p>
+
+<h3>4.2 功能地图：九个域的 694 条功能分级结果</h3>
+<table>
+  <caption>表 4-2　业务域 × 级别分布（共 694 条）</caption>
+  <thead><tr><th>业务域</th><th class="c">P0</th><th class="c">P1</th><th class="c">P2</th><th class="c">P3/舍弃</th><th class="c">合计</th><th>处置倾向</th></tr></thead>
+  <tbody>
+    <tr><td>01 平台基座（文件/导入导出/打印/测量库）</td><td class="num">11</td><td class="num">37</td><td class="num">4</td><td class="num">12</td><td class="num">64</td><td>重构为服务端文档与数据源服务</td></tr>
+    <tr><td>02 制图基座（创建/编辑）</td><td class="num">0</td><td class="num">96</td><td class="num">21</td><td class="num">6</td><td class="num">123</td><td><strong>大幅裁剪</strong>，只做自动成图必需图元</td></tr>
+    <tr><td>03 可视化与查询</td><td class="num">0</td><td class="num">25</td><td class="num">25</td><td class="num">2</td><td class="num">52</td><td>重构为 Web 即时计算</td></tr>
+    <tr><td>04 数据工具（线/点操作、赋高程）</td><td class="num">7</td><td class="num">54</td><td class="num">1</td><td class="num">0</td><td class="num">62</td><td>赋高程是刚需，其余裁剪</td></tr>
+    <tr><td>05 表面模型 DTM</td><td class="num">23</td><td class="num">6</td><td class="num">0</td><td class="num">0</td><td class="num">29</td><td><strong>几乎全继承</strong></td></tr>
+    <tr><td>06 实体建模</td><td class="num">0</td><td class="num">31</td><td class="num">36</td><td class="num">0</td><td class="num">67</td><td>只留「连接三角网 + 派生」，布尔/编辑全弃</td></tr>
+    <tr><td>07 块体与资源量</td><td class="num">44</td><td class="num">21</td><td class="num">0</td><td class="num">0</td><td class="num">65</td><td><strong>核心资产，全继承</strong></td></tr>
+    <tr><td>08 地质数据库与储量</td><td class="num">60</td><td class="num">14</td><td class="num">0</td><td class="num">0</td><td class="num">74</td><td><strong>核心资产，全继承</strong></td></tr>
+    <tr><td>09 露天采矿</td><td class="num">0</td><td class="num">10</td><td class="num">40</td><td class="num">14</td><td class="num">64</td><td>爆破全弃，境界优化三期</td></tr>
+    <tr><td>10 地下采矿</td><td class="num">18</td><td class="num">50</td><td class="num">1</td><td class="num">7</td><td class="num">76</td><td><strong>地下测量全继承</strong>，爆破弃</td></tr>
+    <tr><td>99 系统（窗口/帮助）</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">18</td><td class="num">18</td><td>全弃</td></tr>
+    <tr style="background:#eef3f7;font-weight:700"><td>合计</td><td class="num">163</td><td class="num">344</td><td class="num">128</td><td class="num">59</td><td class="num">694</td><td>继承 202 / 重构 392 / 舍弃 100</td></tr>
+  </tbody>
+</table>
+<p class="tblnote">逐条明细（含每条功能的命令 ID、所属模块、判定理由）见《3DMine功能清单与分级矩阵.xlsx》工作表「功能清单与分级」，可筛选、可排序、可直接当排期基线。</p>
+
+<div class="callout warn">
+  <span class="lbl">163 项 P0 仍是陷阱</span>
+  <p>按「缺了就不成立」这个标准严格筛，163 项 P0 里真正属于「第一份合同必须有」的只有 <strong>62 项</strong>。剩下 101 项是「完整产品形态需要，但第一个项目可以先用替代方案糊过去」。</p>
+  <p>2 人研发团队年产能约 40~60 个功能点（含算法与联调）。<strong>一期硬塞超过 70 项，必然延期且质量崩</strong>。下面的 4.3 就是收口后的 62 项。</p>
+</div>
+
+<h3>4.3 一期 MVP：62 项，一条闭环</h3>
+<p>收口原则：小团队的第一版必须能画出<strong>一个完整的圈</strong>——「数据进得来 → 储量算得出 → 图出得来 → 矿长看得懂」。任何不能落在这个圈上的功能，全部推到二期，哪怕它 P0。</p>
+
+<table>
+  <caption>表 4-3　一期 MVP 功能清单（62 项，6 个能力包）</caption>
+  <thead><tr><th class="c" style="width:5%">包</th><th style="width:15%">能力包</th><th class="c" style="width:6%">项数</th><th style="width:74%">核心功能项</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="c"><strong>A</strong></td><td><strong>项目与坐标系</strong></td><td class="c">8</td>
+      <td>矿山/项目创建、坐标系定义（EPSG+中央子午线+带号+假东）、高程基准、图层与工程号规则、单位制、用户与角色、审计日志、任务中心</td>
+    </tr>
+    <tr>
+      <td class="c"><strong>B</strong></td><td><strong>地质数据接入与治理</strong></td><td class="c">18</td>
+      <td>钻孔库建库与字段映射（定位/测斜/样品/体重湿度/内检外检）、Excel 批量导入与模板下载、单孔录入与编辑、检查错误、特高品位处理、基本统计与分区统计、组合样品（按圈矿指标）、数据质量报告、CAD 导入、测量点导入（CASS 格式）</td>
+    </tr>
+    <tr>
+      <td class="c"><strong>C</strong></td><td><strong>圈矿与传统储量两法</strong></td><td class="c">17</td>
+      <td>矿段圈定初始化参数、品位约束圈定、岩性范围圈定、手工圈定、合并/分离矿段、输出表格、条件输出表格、<strong>块段法</strong>（矢量法/几何法投影厚度、三角网块段、手工块段、厚度计算方式、合并/分解、块段报告）、<strong>断面法</strong>（创建断面、尖灭到点/线、合并断面、外推剖面、连接断面、储量计算）</td>
+    </tr>
+    <tr>
+      <td class="c"><strong>D</strong></td><td><strong>表面模型与算量</strong></td><td class="c">10</td>
+      <td>散点生成 DTM、闭合线内生成 DTM、闭合线裁剪 DTM、DTM 边界线、点线落在 DTM 面上、线扩展至 DTM 面、两 DTM 交线、<strong>三角网法体积</strong>、<strong>网格法体积</strong>、两期面差（土方平衡）</td>
+    </tr>
+    <tr>
+      <td class="c"><strong>E</strong></td><td><strong>地下测量与巷道成图</strong></td><td class="c">7</td>
+      <td>导线点步距法导入、批量步距法导入、批量三点测高、七点测高、2/4 点内插三心拱、断面连接三角网、提取巷道腰线</td>
+    </tr>
+    <tr>
+      <td class="c"><strong>F</strong></td><td><strong>成图与出表</strong></td><td class="c">2</td>
+      <td>中段平面图自动成图（DXF 输出 + 图签/图例/坐标网）、储量表与块段表导出（Excel 模板回填）</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">为什么把 E 包（地下测量）放进一期</span>
+  <p>按纯逻辑，储量算完就该结束。但从<strong>商业</strong>角度，E 包才是最快见效、最难被替代的东西：</p>
+  <p>① 它是<strong>月频</strong>需求，装进去就离不开；② 它复用我司 <code>tunnel_mapping</code> 的现成能力，边际成本极低；③ 3DMine 在这块是「手工画断面 + 连三角网」，体验很痛；④ 它产出的中段平面图是矿长每月要看的东西，<strong>决策人直接感知价值</strong>。</p>
+  <p>换句话说：C 包（储量）决定客户「专业上信不信你」，E 包（巷道成图）决定客户「明天还用不用你」。</p>
+</div>
+
+<h3>4.4 二期与三期</h3>
+<table>
+  <caption>表 4-4　二期 / 三期能力规划</caption>
+  <thead><tr><th>期次</th><th>主题</th><th>能力</th><th class="c">预估项数</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="3"><strong>二期</strong><br><span class="src">7~12 月</span></td><td>块体与地质统计</td><td>块体建立（含旋转块体、次级块）、约束转换、赋值（最近距离/IDW/普通克里金）、搜索椭球可视化、估值诊断字段（样品数/平均距离）、块体报告、台阶报表、多元素批量估值、数学表达式派生属性</td><td class="c">约 30</td></tr>
+    <tr><td>成图深化</td><td>剖面图自动成图（平行/任意方位）、钻孔柱状图、储量图、图框模板自定义、批量出图、PDF 输出</td><td class="c">约 20</td></tr>
+    <tr><td>地下采矿深化</td><td>巷道三维实体（含岔口处理）、井巷工程与支护工程量、开拓设计（坡度/断面参数化）、三级矿量与损失贫化</td><td class="c">约 25</td></tr>
+    <tr><td rowspan="3"><strong>三期</strong><br><span class="src">13~18 月</span></td><td>高级估值</td><td>简单克里金、指示克里金（多阈值）、泛克里金（漂移项）、变异函数拟合工具、交叉验证、条件模拟（可选）</td><td class="c">约 15</td></tr>
+    <tr><td>露天与优化</td><td>LG 境界优化（三种计价法 + 现金流判矿 + 方位分坡角 + 深度成本 + 嵌套坑）、台阶计划、配矿</td><td class="c">约 20</td></tr>
+    <tr><td>协同与生态</td><td>多人在线编辑、审核流、集团看板、监管报送接口、开放 API、通风数据对接</td><td class="c">约 20</td></tr>
+  </tbody>
+</table>
+
+<p class="tblnote">口径说明：配套矩阵里给 694 条功能都标了「建议期次」（一期 83 / 二期 503 / 三期 8 / 不做 100），那是<strong>候选池的粗分</strong>（列名标了「池」），用于筛选与排序；一期 83 项 = 数据域 P0 全集，报告 4.3 的 62 项是在此基础上再裁掉显示/辅助命令、并入项目基座与出图 10 项后的<strong>可交付范围</strong>；本表给的是<strong>实际排期能承载的建设范围</strong>（二期约 75 项、三期约 55 项）。差额沉在池里不排期，等有客户需求再捞——这是小团队控制范围的唯一办法，不要让「矩阵里有 471 项二期」变成「二期要做 471 项」。</p>
+
+<h3>4.5 明确不做的清单（100 项）</h3>
+<p>这份清单和要做的清单同等重要。每条都有明确理由，写在矩阵的「判定理由」列里：</p>
+<table>
+  <caption>表 4-5　舍弃清单（按舍弃原因归类）</caption>
+  <thead><tr><th>舍弃类别</th><th class="c">项数</th><th>代表功能</th><th>舍弃理由</th><th>替代方案</th></tr></thead>
+  <tbody>
+    <tr><td>通用 CAD 绘图</td><td class="num">约 40</td><td>圆弧、椭圆、阵列、云线、样条、图案填充、圆角/倒角/修剪/延伸</td><td>红海竞争，开源与商业 CAD 都能做且更好</td><td>DXF 导入导出 + 前端轻编辑</td></tr>
+    <tr><td>实体精细建模</td><td class="num">约 20</td><td>实体布尔、编辑三角网、实体验证、网格修复、四面体剖分、FLAC3D 输出</td><td>专业建模师手艺活，投入大、频次低</td><td>接 Surpac/3DMine 成果文件</td></tr>
+    <tr><td>爆破设计</td><td class="num">约 25</td><td>布孔、装药、起爆网络、等时线、抛掷方向、中深孔扇形孔</td><td>安全责任重、专业壁垒高、与管控平台无协同</td><td>明确不做，必要时集成专业软件</td></tr>
+    <tr><td>通风解算</td><td class="num">1（16 命令）</td><td>网络校验、风机选型、迭代计算、风量调节</td><td>3DVent 已成熟并独立售卖</td><td>数据对接 + 需风量估算</td></tr>
+    <tr><td>GIS / 渲染 / 系统</td><td class="num">约 14</td><td>MapGIS 全套、纹理、光照、VRML、虚拟现实、窗口布局、帮助系统</td><td>生态已固化或非业务功能</td><td>标准格式（SHP/GeoJSON）交换</td></tr>
+  </tbody>
+</table>
+
+<h3>4.6 与 3DMine 的功能覆盖度对标</h3>
+<p>给管理层一个可量化的口径：新版在三期完成后，对 3DMine 各业务域的覆盖比例。</p>
+<table>
+  <caption>表 4-6　分域覆盖度目标（一期数字与 4.3 的 62 项严格对应）</caption>
+  <thead><tr><th>业务域</th><th class="c">3DMine 条目</th><th class="c">新版一期</th><th class="c">三期完成</th><th class="c">覆盖率</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>地质数据库与储量</td><td class="num">74</td><td class="num">35</td><td class="num">~55</td><td class="num"><strong>74%</strong></td><td>核心业务，重点覆盖；差额多为打印/显示类</td></tr>
+    <tr><td>块体与资源量</td><td class="num">65</td><td class="num">0</td><td class="num">~45</td><td class="num"><strong>69%</strong></td><td><strong>一期不做</strong>，二期整体上（见 4.4）</td></tr>
+    <tr><td>表面模型 DTM</td><td class="num">29</td><td class="num">10</td><td class="num">~24</td><td class="num"><strong>83%</strong></td><td>算量口径一期就对齐</td></tr>
+    <tr><td>地下采矿</td><td class="num">76</td><td class="num">7</td><td class="num">~40</td><td class="num"><strong>53%</strong></td><td>一期只做地下测量成图，其余二期</td></tr>
+    <tr><td>露天采矿</td><td class="num">64</td><td class="num">0</td><td class="num">~25</td><td class="num"><strong>39%</strong></td><td>只做境界优化与台阶计划，爆破全弃</td></tr>
+    <tr><td>制图与编辑</td><td class="num">123</td><td class="num">2</td><td class="num">~25</td><td class="num"><strong>20%</strong></td><td><strong>刻意低</strong>：一期只做中段平面图与报表两项</td></tr>
+    <tr><td>可视化与查询</td><td class="num">52</td><td class="num">0</td><td class="num">~18</td><td class="num"><strong>35%</strong></td><td>重体验不重功能数，随成图能力自然长出来</td></tr>
+    <tr><td>数据工具</td><td class="num">62</td><td class="num">0</td><td class="num">~25</td><td class="num"><strong>40%</strong></td><td>赋高程二期全收（可由「线扩展至 DTM 面」部分替代）</td></tr>
+    <tr><td>平台基座</td><td class="num">64</td><td class="num">8</td><td class="num">~30</td><td class="num"><strong>47%</strong></td><td><strong>格式互操作优先级最高</strong>，二期补全</td></tr>
+    <tr><td>实体建模</td><td class="num">67</td><td class="num">0</td><td class="num">~15</td><td class="num"><strong>22%</strong></td><td>只做连接三角网与派生</td></tr>
+    <tr style="background:#eef3f7;font-weight:700"><td>合计</td><td class="num">676</td><td class="num">62</td><td class="num">~302</td><td class="num">45%</td><td><strong>覆盖率 45%，但核心域覆盖 70%+</strong></td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <span class="lbl">这张表怎么用</span>
+  <p>不要拿 45% 去跟老板汇报，也不要试图把它做高。<strong>正确的话术是：</strong>「我们在客户日常真正用的四个域（钻孔、储量、块体、DTM）覆盖 70% 以上，在客户基本不用的 CAD 制图域只覆盖 20% 但用更好的方式替代。所以客户感知的完整度接近 90%，而工程量只有全面替代的三分之一。」</p>
+</div>
+
+<!-- ================= 第五章 ================= -->
+<h2 class="ch" id="s5"><span class="num">05</span>技术选型与关键实现方案</h2>
+
+<h3>5.1 选型总表</h3>
+<table>
+  <caption>表 5-1　技术选型与理由</caption>
+  <thead><tr><th>层</th><th>选型</th><th>备选</th><th>为什么选它</th><th class="c">风险</th></tr></thead>
+  <tbody>
+    <tr><td>前端框架</td><td><strong>Vue 3 + TypeScript + Vite</strong></td><td>React</td><td>团队既有 Vue 2.7 积累可直接迁移；生态与招聘在长沙更友好</td><td class="c">低</td></tr>
+    <tr><td>UI 组件</td><td>Element Plus + 自研专业组件</td><td>Ant Design Vue</td><td>表格/表单够用；专业组件（图层面板、属性表、剖面工具条）自研</td><td class="c">低</td></tr>
+    <tr><td>三维渲染</td><td><strong>Three.js</strong>（主）+ Cesium（矿区总图可选）</td><td>Babylon.js / 自研 WebGL</td><td>Three.js 生态最全、体积可控、地下场景（剖切/透明/线框）表达自由；Cesium 只用于大范围地表与坐标网格</td><td class="c">中</td></tr>
+    <tr><td>二维制图/预览</td><td>Canvas 2D（自研图层）+ SVG 出图</td><td>Fabric.js / Konva</td><td>矿山平面图元素类型固定（线/弧/文字/符号/填充），自研更可控，且要支持 10 万级实体</td><td class="c">中</td></tr>
+    <tr><td>后端</td><td><strong>Go</strong>（主服务）+ Python（计算服务）</td><td>全 Python（FastAPI）</td><td>Go 已有 <code>127.0.0.1:9876</code> 桥接与单文件分发经验，适合做 API/文档/权限；<strong>算法用 Python 生态（numpy/scipy）效率高 5 倍以上</strong></td><td class="c">中</td></tr>
+    <tr><td>计算服务通信</td><td>HTTP + 任务队列（Redis / 或 Go 内置 worker）</td><td>gRPC</td><td>储量/估值是长任务，必须异步 + 进度回传；HTTP 足够且调试简单</td><td class="c">低</td></tr>
+    <tr><td>主数据库</td><td><strong>PostgreSQL 16 + PostGIS</strong></td><td>MySQL</td><td>需要空间索引、地理函数、行级安全（RLS 做多租户）、JSONB 存弹性属性</td><td class="c">低</td></tr>
+    <tr><td>块体模型存储</td><td><strong>Parquet/Zarr 分块 + PG 元数据</strong></td><td>纯 PG 表 / 纯文件</td><td>块体动辄千万级单元，关系库存不动；列存 + 按视锥切片加载是正解</td><td class="c">中</td></tr>
+    <tr><td>对象存储</td><td>MinIO（私有化）/ 云 OSS</td><td>本地磁盘</td><td>图纸、原始文件、导出包；支持内容哈希做版本</td><td class="c">低</td></tr>
+    <tr><td>几何/网格算法</td><td>Python: shapely / trimesh / numpy-stl；WASM: manifold-3d</td><td>CGAL / OpenCASCADE</td><td>三角网布尔与剖切用 <strong>manifold-3d（MIT，WASM）</strong>，无需商业内核；DTM 与体积用 numpy 向量化</td><td class="c">中</td></tr>
+    <tr><td>地质统计</td><td>Python: <strong>GSTools</strong>（LGPL）+ 自研 OK 求解器</td><td>GSLIB 移植 / R gstat</td><td>GSTools 有变差函数模型与克里金，但<strong>八分圆搜索、每孔限量、子块细分需自研</strong></td><td class="c"><strong>高</strong></td></tr>
+    <tr><td>图纸输出</td><td><strong>ezdxf</strong>（DXF）+ ReportLab/WeasyPrint（PDF）</td><td>DWG 直出</td><td>ezdxf 成熟（我司 <code>tunnel_mapping</code> 已在用）；DWG 直出需商业库，用 DXF 换 DWG 客户可接受</td><td class="c">低</td></tr>
+    <tr><td>表格输出</td><td>openpyxl（模板回填）</td><td>xlsxwriter</td><td>客户要的是「我们的表样」，模板回填比程序画表更稳</td><td class="c">低</td></tr>
+    <tr><td>任务调度/长计算</td><td>Celery（Python）/ Go worker</td><td>—</td><td>估值、出图、批量算量必须可排队、可取消、可重试</td><td class="c">中</td></tr>
+    <tr><td>部署</td><td>Docker Compose（单矿私有化）+ K8s（集团版）</td><td>纯裸机</td><td>矿山客户内网部署是硬需求，单机 Compose 一套搞定；集团再上 K8s</td><td class="c">低</td></tr>
+    <tr><td>鉴权</td><td>JWT + RBAC + 行级安全</td><td>OAuth2 对接客户 SSO</td><td>矿山内网常有 AD/LDAP，留对接位</td><td class="c">低</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <span class="lbl">一条硬纪律：不买图形内核</span>
+  <p>3DMine 用 ODA Teigha + HOOPS 两笔商业授权，这是它成本结构最重的部分（<span class="ev">E14</span>），也是它永远转不了 Web 的根本原因。<strong>新版一旦引入商业几何内核，五年后就会被同一根绳子勒住。</strong></p>
+  <p>代价是要接受「不做精细建模」——这恰好与我们的定位一致。用开源几何做「用模型、算量、出图」，完全够。</p>
+</div>
+
+<h3>5.2 系统架构</h3>
+<div class="fig">
+<svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, sans-serif">
+  <defs>
+    <marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#8fa3b5"/>
+    </marker>
+  </defs>
+  <!-- 客户端 -->
+  <rect x="16" y="14" width="968" height="88" rx="6" fill="#0f2a44"/>
+  <text x="34" y="38" fill="#8ecdd4" font-size="11.5" letter-spacing="2" font-weight="700">浏览器客户端（Vue 3 + TS）</text>
+  <g font-size="11.5" fill="#e8f1f5">
+    <rect x="34" y="50" width="170" height="38" rx="4" fill="#1b4064"/><text x="44" y="74">三维视图（Three.js）</text>
+    <rect x="212" y="50" width="170" height="38" rx="4" fill="#1b4064"/><text x="222" y="74">二维制图（Canvas）</text>
+    <rect x="390" y="50" width="150" height="38" rx="4" fill="#1b4064"/><text x="400" y="74">属性表 / 图层面板</text>
+    <rect x="548" y="50" width="150" height="38" rx="4" fill="#1b4064"/><text x="558" y="74">命令面板 + 快捷指令</text>
+    <rect x="706" y="50" width="130" height="38" rx="4" fill="#1b4064"/><text x="716" y="74">报表预览</text>
+    <rect x="844" y="50" width="122" height="38" rx="4" fill="#1b4064"/><text x="854" y="74">权限与工作台</text>
+  </g>
+
+  <!-- API 网关 -->
+  <rect x="16" y="114" width="968" height="46" rx="5" fill="#eaf2fb" stroke="#c3d4e6"/>
+  <text x="34" y="143" fill="#1f5f9e" font-size="12" font-weight="700">API 网关（Go）：鉴权 · 限流 · 路由 · 审计日志 · 文件直传签名</text>
+
+  <!-- 服务层 -->
+  <rect x="16" y="172" width="968" height="122" rx="5" fill="#f6f8fa" stroke="#dde4eb"/>
+  <text x="34" y="194" fill="#0f2a44" font-size="11.5" letter-spacing="2" font-weight="700">业务服务（Go 主 / Python 计算）</text>
+  <g font-size="11" fill="#22303d">
+    <rect x="34" y="204" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="44" y="226">地质数据服务</text>
+    <rect x="190" y="204" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="200" y="226">测量数据服务</text>
+    <rect x="346" y="204" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="356" y="226">模型服务（DTM/实体）</text>
+    <rect x="502" y="204" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="512" y="226">储量计算服务</text>
+    <rect x="658" y="204" width="140" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="668" y="226">块体估值引擎</text>
+    <rect x="806" y="204" width="160" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="816" y="226">成图与报表服务</text>
+
+    <rect x="34" y="246" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="44" y="268">格式适配器</text>
+    <rect x="190" y="246" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="200" y="268">坐标转换服务</text>
+    <rect x="346" y="246" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="356" y="268">任务队列 / 作业中心</text>
+    <rect x="502" y="246" width="148" height="34" rx="3" fill="#fff" stroke="#dde4eb"/><text x="512" y="268">权限与租户服务</text>
+    <rect x="658" y="246" width="140" height="34" rx="3" fill="#fdf3e3" stroke="#e6c98f"/><text x="668" y="268" fill="#5c4316">外部集成（管控平台）</text>
+    <rect x="806" y="246" width="160" height="34" rx="3" fill="#fdf3e3" stroke="#e6c98f"/><text x="816" y="268" fill="#5c4316">License / 模块开关</text>
+  </g>
+
+  <!-- 计算内核 -->
+  <rect x="16" y="306" width="470" height="56" rx="5" fill="#e8f4f5" stroke="#a7cfd4"/>
+  <text x="34" y="328" fill="#0e7c86" font-size="11" font-weight="700">几何与统计内核</text>
+  <text x="34" y="348" fill="#134e54" font-size="11">numpy · shapely · trimesh · manifold-3d(WASM) · GSTools · 自研 OK/八分圆搜索</text>
+
+  <!-- 存储 -->
+  <rect x="498" y="306" width="486" height="56" rx="5" fill="#eaf2fb" stroke="#c3d4e6"/>
+  <text x="516" y="328" fill="#1f5f9e" font-size="11" font-weight="700">存储</text>
+  <text x="516" y="348" fill="#22303d" font-size="11">PostgreSQL+PostGIS · Parquet/Zarr（块体/网格）· 对象存储（图纸/原件）· Redis</text>
+
+  <!-- 部署 -->
+  <rect x="16" y="374" width="968" height="46" rx="5" fill="#f1f3f5" stroke="#dde4eb"/>
+  <text x="34" y="395" fill="#5f6b76" font-size="11.5" font-weight="700">部署形态</text>
+  <text x="34" y="413" fill="#6b7a89" font-size="11">单矿私有化（Docker Compose 一套）· 集团版（K8s）· 开发/演示（云）　｜　离线包：井下弱网缓存 + 现场导出</text>
+</svg>
+<div class="figcap">图 5-1　新版系统架构</div>
+</div>
+
+<h3>5.3 六个关键实现方案</h3>
+
+<h4>5.3.1 大坐标下的三维精度：局部原点偏移</h4>
+<p>矿山坐标 Y 值常在 4×10⁶ 量级（含带号），float32 在这个量级的精度约 0.25 米——直接进 GPU 会看到模型抖动、Z-fighting。这是所有 Web 三维做矿山的第一个坑。</p>
+<table>
+  <caption>表 5-2　坐标精度处理方案</caption>
+  <thead><tr><th>环节</th><th>做法</th></tr></thead>
+  <tbody>
+    <tr><td>存储</td><td>数据库一律 float64（<code>double precision</code>），EPSG 明确</td></tr>
+    <tr><td>传输</td><td>接口返回<strong>相对偏移量</strong>（减去项目原点），同时返回原点供还原</td></tr>
+    <tr><td>渲染</td><td>Three.js 场景原点 = 项目基准点；所有几何 float32 相对坐标</td></tr>
+    <tr><td>显示/导出</td><td>加回原点输出真实坐标，导出 DXF 时用真实坐标</td></tr>
+    <tr><td>换矿/换图</td><td>项目切换时整体重建场景（避免跨项目坐标污染）</td></tr>
+  </tbody>
+</table>
+
+<h4>5.3.2 块体模型：继承 .blk 的存储思想，但换载体</h4>
+<p>3DMine 的 <code>.blk</code> 是「规则网格 + 定长记录」，这个设计本身很对（<span class="ev">E17</span>）：块体是规则网格，用索引算坐标，不存坐标，空间省一个数量级。新版继承这个思想，但换三处：</p>
+<table>
+  <caption>表 5-3　块体存储方案对比</caption>
+  <thead><tr><th>维度</th><th>3DMine .blk</th><th>新版</th><th>改进点</th></tr></thead>
+  <tbody>
+    <tr><td>坐标</td><td>不存，按索引推算</td><td>同（继承）</td><td>—</td></tr>
+    <tr><td>记录</td><td>定长二进制，属性数写死</td><td>列存 Parquet（每属性一列）</td><td>属性可增删；压缩率高 3~5 倍；可直接被 Python/pandas 读</td></tr>
+    <tr><td>稀疏处理</td><td>全模型（含空块）</td><td>稀疏索引 + 掩码列（空块不占空间）</td><td>矿体只占包围盒少数，能省 80%+</td></tr>
+    <tr><td>切片加载</td><td>整文件读</td><td>按 X/Y/Z 分块（chunk），按视锥请求</td><td>千万级块体可在浏览器流畅浏览</td></tr>
+    <tr><td>版本</td><td>文件覆盖</td><td>内容哈希 + 版本链</td><td>可回溯、可比对</td></tr>
+  </tbody>
+</table>
+
+<h4>5.3.3 估值引擎：八分圆搜索是重点，不是克里金方程</h4>
+<p>克里金方程组本身是标准数学，网上有大量实现。真正难的是<strong>样品搜索与选择策略</strong>，这部分 3DMine 的参数面已经给了完整规格（<span class="ev">E10</span>）：</p>
+<div class="card">
+  <h5>实现要点</h5>
+  <p><strong>① 搜索椭球：</strong>由方位角 bearing + 双倾角（dip1, dip2）+ 三轴半径比（rate1, rate2）确定局部坐标系；把样品变换到该坐标系后判断归一化距离 ≤ 1。</p>
+  <p><strong>② 八分圆搜索：</strong>在椭球局部坐标系里按 (x 符号, y 符号, z 符号) 分 8 个卦限；每卦限最多取 <code>maxOctandSampleCount</code> 个最近样品；要求至少 <code>minOctandCount</code> 个卦限有样品、每卦限至少 <code>minOctandSampleCount</code> 个。</p>
+  <p><strong>③ 钻孔限量：</strong>同一钻孔最多贡献 <code>searchHoleConstCount</code> 个样品——这是防「单孔垄断」的关键，等价于去丛聚。</p>
+  <p><strong>④ 子块取样：</strong>块体内按 <code>subX×subY×subZ</code> 取子块中心点做搜索，结果加权回块。</p>
+  <p><strong>⑤ 输出诊断：</strong>必须写回 SampleCount / AverageDis / NearestDis 三个属性，否则估值结果不可审计。</p>
+  <p><strong>⑥ 负权处理：</strong>OK 方程组解出负权时置零并重新归一化（对应 <code>m_bOKResetNagitiveWight</code>）。</p>
+</div>
+<p><strong>性能预算：</strong>1000 万块体 × 平均 15 个样品 × 每块解 20×20 方程 ≈ 单核数小时级。必须做：KD-Tree 空间索引 + numpy 向量化 + 多进程分块并行。这是二期最大的技术风险，见 6.4 风险矩阵。</p>
+
+<h4>5.3.4 自动成图：规则引擎 + 模板，而不是画图工具</h4>
+<p>这是新版最关键的产品化设计。<strong>不做「让人画图」，做「配置一次，以后自动出图」</strong>：</p>
+<table>
+  <caption>表 5-4　自动成图的三层结构</caption>
+  <thead><tr><th>层</th><th>内容</th><th>由谁配置</th><th>变更频率</th></tr></thead>
+  <tbody>
+    <tr><td>① 图元生成</td><td>从数据算出该画什么：中段平面的巷道轮廓、剖面图的矿体界线、柱状图的岩性分层</td><td>研发（代码）</td><td>低</td></tr>
+    <tr><td>② 图面规则</td><td>图层/颜色/线型/字高/符号/标注位置/避让规则</td><td><strong>实施人员（配置）</strong></td><td>中</td></tr>
+    <tr><td>③ 图框模板</td><td>图签、会签栏、比例尺、坐标网、图例、指北针、公司 LOGO</td><td><strong>客户（上传模板）</strong></td><td>低</td></tr>
+  </tbody>
+</table>
+<p>输出链路：<strong>统一场景模型（JSON）→ 三个渲染器</strong>：Canvas 2D（屏幕预览）、DXF（ezdxf，交付给 CAD）、SVG/PDF（打印）。三处共用同一份场景模型，保证「屏幕看到的就是打出来的」。</p>
+<div class="callout">
+  <span class="lbl">这个设计直接复用 <code>tunnel_mapping</code></span>
+  <p>你已有的 <code>schema / loader / drawer / cli</code> 四模块结构（JSON 模板描述 points/lines/polylines/annotations，ezdxf 输出 DXF）<strong>已经是这个架构的雏形</strong>。升级路径很清楚：</p>
+  <p><code>schema</code> → 扩展为「矿山图元 schema」（加巷道断面、矿体界线、钻孔柱状、表格块）；<code>loader</code> → 换成「从数据库/API 装载」；<code>drawer</code> → 拆出 Canvas 与 SVG 两个后端；<code>cli</code> → 变成服务端的作业入口。</p>
+</div>
+
+<h4>5.3.5 协同与版本：用「数据集 + 变更集」，不用「文件锁」</h4>
+<p>多人同时改同一份数据，最忌讳文件级锁。做法是把协同粒度降到<strong>数据集</strong>：</p>
+<ul>
+  <li><strong>数据集（Dataset）</strong>：钻孔集、测量集、模型集、储量成果集，各自独立版本链。</li>
+  <li><strong>变更集（Changeset）</strong>：任何修改先生成变更集（谁、改了什么、为什么），审核后合并。</li>
+  <li><strong>冲突策略</strong>：按「字段级最后写入 + 冲突提示」，矿山数据很少真正并发修改同一条记录，先做提示不做自动合并。</li>
+  <li><strong>发布（Release）</strong>：储量成果必须「发布」才对外可见，发布后不可改，只能出新版本——<strong>这一条直接满足储量年报的审计要求</strong>。</li>
+</ul>
+
+<h4>5.3.6 与现有资产的关系</h4>
+<table>
+  <caption>表 5-5　我司既有资产复用清单</caption>
+  <thead><tr><th>既有资产</th><th>复用方式</th><th>改造量</th></tr></thead>
+  <tbody>
+    <tr><td><code>tunnel_mapping</code>（ezdxf + JSON 模板 + schema/loader/drawer/cli）</td><td>升级为新版的成图内核</td><td>中（拆渲染器、换数据源）</td></tr>
+    <tr><td>地测采管理系统 Go 桥接（<code>127.0.0.1:9876</code> 五 API）</td><td>作为「本地桌面端 ↔ Web 服务」的桥，让 3Dmine/AutoCAD 继续参与流程</td><td>小（加鉴权与文件分片）</td></tr>
+    <tr><td>矿山综合管控平台</td><td>储量/进尺/三级矿量直供生产与安全模块，成为差异化的独家能力</td><td>中（定接口）</td></tr>
+    <tr><td>安全监测 / 隐患识别方向</td><td>通风需风量、隐患点空间定位可共享同一套坐标与三维底座</td><td>中（后期）</td></tr>
+    <tr><td>Vue 2.7 + TS 前端经验</td><td>直接迁 Vue 3，团队零学习成本</td><td>小</td></tr>
+  </tbody>
+</table>
+
+<h3>5.4 核心数据模型（22 张主干表）</h3>
+<table>
+  <caption>表 5-6　核心表设计（节选关键字段）</caption>
+  <thead><tr><th>表</th><th>关键字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>mine</code> 矿山</td><td>id, tenant_id, name, epsg, central_meridian, zone, false_easting, height_datum, extent</td><td><strong>坐标基准是一等字段</strong>，不是配置项</td></tr>
+    <tr><td><code>project</code> 项目/版本</td><td>id, mine_id, type(建模/储量/计划), status(draft/released), parent_id</td><td>发布后不可改，只能派生</td></tr>
+    <tr><td><code>collar</code> 孔口</td><td>id, project_id, hole_id, x, y, z, hole_path, max_depth, geom</td><td>geom 为 PostGIS PointZ</td></tr>
+    <tr><td><code>survey</code> 测斜</td><td>id, collar_id, depth, azimuth, dip</td><td>孔迹由孔口+测斜积分得出</td></tr>
+    <tr><td><code>sample</code> 样品</td><td>id, collar_id, from_d, to_d, sample_no, grade_jsonb</td><td>多元素用 JSONB，避免加列</td></tr>
+    <tr><td><code>sg_humidity</code> 体重湿度</td><td>id, collar_id, sample_no, ore_type, grade_class, sg, humidity</td><td>吨位换算必需</td></tr>
+    <tr><td><code>qaqc_sample</code> 质检样</td><td>id, type(internal/external), sample_no, orig_result, check_result, abs_err, rel_err</td><td>内检/外检合一表，type 区分</td></tr>
+    <tr><td><code>ore_zone</code> 矿段</td><td>id, project_id, hole_id, from_d, to_d, grade_avg, lith, rule_id</td><td>记录圈定规则 id，可追溯</td></tr>
+    <tr><td><code>composite</code> 组合样</td><td>id, project_id, hole_id, from_d, to_d, length, grade_jsonb</td><td>组合长度是参数</td></tr>
+    <tr><td><code>block_segment</code> 块段</td><td>id, project_id, code, area, thickness_true, thickness_proj, proj_method, volume, sg, tonnage, grade, metal, category</td><td><strong>逐项过程量都落库</strong>，支撑计算链</td></tr>
+    <tr><td><code>section</code> 断面</td><td>id, project_id, plane(geom), polygon(geom), area</td><td>断面法基础</td></tr>
+    <tr><td><code>section_reserve</code> 断面储量</td><td>id, from_section, to_section, method(prism/truncated), volume, tonnage, grade, metal</td><td>记录用的公式类型</td></tr>
+    <tr><td><code>dtm</code> 表面</td><td>id, project_id, name, type(original/design/current), tri_count, bbox, storage_uri</td><td>三角网存对象存储</td></tr>
+    <tr><td><code>block_model</code> 块体</td><td>id, project_id, origin, cell, dim, rotation, attrs_jsonb, storage_uri</td><td>数据在 Parquet，元数据在 PG</td></tr>
+    <tr><td><code>estimation_run</code> 估值作业</td><td>id, model_id, method, params_jsonb, status, started_at, finished_at, log_uri</td><td><strong>参数快照</strong>是复现的前提</td></tr>
+    <tr><td><code>traverse</code> 导线</td><td>id, project_id, level, from_pt, to_pt, graphic_id</td><td>继承 sdb 的图形 ID 关联</td></tr>
+    <tr><td><code>offset_record</code> 支距</td><td>id, traverse_id, step, left_w, right_w, height</td><td>支距法原始记录</td></tr>
+    <tr><td><code>tunnel_section</code> 巷道断面</td><td>id, traverse_id, step, shape(arch/rect/trapezoid), params_jsonb, geom</td><td>三心拱参数化</td></tr>
+    <tr><td><code>drawing_template</code> 图框模板</td><td>id, tenant_id, name, size, blocks_jsonb, file_uri</td><td>客户可上传</td></tr>
+    <tr><td><code>drawing_job</code> 出图作业</td><td>id, template_id, target(dxf/pdf), scope_jsonb, status, output_uri</td><td>异步</td></tr>
+    <tr><td><code>report_template</code> 报表模板</td><td>id, tenant_id, code, xlsx_uri, mapping_jsonb</td><td>Excel 模板回填</td></tr>
+    <tr><td><code>audit_log</code> 审计</td><td>id, tenant_id, user_id, action, entity, before_jsonb, after_jsonb, at</td><td>“谁改的”能查</td></tr>
+  </tbody>
+</table>
+
+<h3>5.5 性能与验收口径</h3>
+<table>
+  <caption>表 5-7　性能指标与验收标准</caption>
+  <thead><tr><th>场景</th><th>指标</th><th>验收方式</th></tr></thead>
+  <tbody>
+    <tr><td>钻孔列表加载（5000 孔）</td><td>首屏 &lt; 1.5s</td><td>真实数据集计时</td></tr>
+    <tr><td>三维场景（1000 万三角面）</td><td>交互 ≥ 30 FPS</td><td>Chrome 性能面板</td></tr>
+    <tr><td>块体浏览（1000 万块）</td><td>切片加载 &lt; 2s，平移不卡顿</td><td>真实块体模型</td></tr>
+    <tr><td>块体估值（1000 万块 / 15 样）</td><td>≤ 2 小时（并行 8 核）</td><td>与 3DMine 同数据比对</td></tr>
+    <tr><td>中段平面图出图</td><td>≤ 30s / 张</td><td>含图框与标注</td></tr>
+    <tr><td><strong>储量结果一致性</strong></td><td>体积偏差 ≤ 2%，金属量偏差 ≤ 3%</td><td><strong>用 demo 双矿数据与 3DMine 结果回归</strong></td></tr>
+    <tr><td>支距法成图一致性</td><td>断面面积偏差 ≤ 1%</td><td>同一组导线+支距数据比对</td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <span class="lbl">「数值回归」是这套方案的定海神针</span>
+  <p>3DMine 的 <code>demo</code> 目录里有煤炭矿山和金属矿山两套完整示例数据（含钻孔库、块体模型、DTM、储量成果）。<strong>这是免费的黄金测试集</strong>：把同一批数据灌进新版，用同样的参数跑同样的方法，比对体积、吨位、品位、金属量。</p>
+  <p>偏差在 2%/3% 内才算「算对了」。这条纪律必须从第一天执行，否则做到后期会发现「结果对不上但不知道错在哪」，返工成本是灾难性的。</p>
+</div>
+
+<!-- ================= 第六章 ================= -->
+<h2 class="ch" id="s6"><span class="num">06</span>分阶段实施路线图与风险</h2>
+
+<h3>6.1 三阶段总览（18 个月，可压缩到 12 个月）</h3>
+<div class="fig">
+<svg viewBox="0 0 1000 340" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, sans-serif">
+  <!-- 坐标轴 -->
+  <line x1="120" y1="44" x2="968" y2="44" stroke="#c3ced8" stroke-width="1"/>
+  <g font-size="11" fill="#6b7a89">
+    <text x="120" y="32">M0</text><text x="250" y="32">M3</text><text x="390" y="32">M6</text>
+    <text x="530" y="32">M9</text><text x="670" y="32">M12</text><text x="810" y="32">M15</text><text x="940" y="32">M18</text>
+  </g>
+  <!-- 竖向网格 -->
+  <g stroke="#eef2f6">
+    <line x1="250" y1="44" x2="250" y2="252"/><line x1="530" y1="44" x2="530" y2="252"/>
+    <line x1="810" y1="44" x2="810" y2="252"/>
+  </g>
+  <!-- 里程碑竖线 -->
+  <g stroke="#b3261e" stroke-width="1.2" stroke-dasharray="4,3">
+    <line x1="390" y1="44" x2="390" y2="252"/>
+    <line x1="670" y1="44" x2="670" y2="252"/>
+    <line x1="940" y1="44" x2="940" y2="252"/>
+  </g>
+  <g fill="#b3261e">
+    <polygon points="390,44 396,38 402,44 396,50"/>
+    <polygon points="670,44 676,38 682,44 676,50"/>
+    <polygon points="940,44 946,38 952,44 946,50"/>
+  </g>
+
+  <!-- 阶段条 -->
+  <rect x="120" y="58" width="270" height="28" rx="3" fill="#0e7c86"/>
+  <text x="134" y="77" fill="#fff" font-size="11" font-weight="700">一期　数据接入→两法储量→成图（62 项）</text>
+
+  <rect x="390" y="94" width="280" height="28" rx="3" fill="#1f5f9e"/>
+  <text x="404" y="113" fill="#fff" font-size="11" font-weight="700">二期　块体估值 + 成图深化 + 巷道（约75项）</text>
+
+  <rect x="670" y="130" width="270" height="28" rx="3" fill="#5f6b76"/>
+  <text x="684" y="149" fill="#fff" font-size="11" font-weight="700">三期　高级估值 + 露天优化 + 协同</text>
+
+  <!-- 贯穿性工作 -->
+  <rect x="120" y="170" width="550" height="22" rx="3" fill="#e8f4f5" stroke="#a7cfd4"/>
+  <text x="130" y="186" fill="#0e7c86" font-size="11">数据迁移工具链 + 格式适配器（贯穿一、二期，每个项目都要用）</text>
+
+  <rect x="250" y="200" width="690" height="22" rx="3" fill="#fdf3e3" stroke="#e6c98f"/>
+  <text x="260" y="216" fill="#a8620a" font-size="11">数值回归测试集（demo 双矿）—— 自第 3 个月起常驻测试项</text>
+
+  <rect x="530" y="230" width="410" height="22" rx="3" fill="#eaf2fb" stroke="#c3d4e6"/>
+  <text x="540" y="246" fill="#1f5f9e" font-size="11">试点矿上线与迭代（第 9 个月起至少 1 个真实矿点常态运行）</text>
+
+  <!-- 里程碑标签（底部，不压条） -->
+  <g>
+    <rect x="308" y="268" width="112" height="22" rx="11" fill="#fdeceb" stroke="#e9b3ae"/>
+    <text x="316" y="283" fill="#b3261e" font-size="11" font-weight="700">M6 首份合同可交</text>
+    <rect x="588" y="268" width="122" height="22" rx="11" fill="#fdeceb" stroke="#e9b3ae"/>
+    <text x="596" y="283" fill="#b3261e" font-size="11" font-weight="700">M12 竞标能力完整</text>
+    <rect x="858" y="268" width="122" height="22" rx="11" fill="#fdeceb" stroke="#e9b3ae"/>
+    <text x="866" y="283" fill="#b3261e" font-size="11" font-weight="700">M18 可卖高价模块</text>
+    <g stroke="#e9b3ae" stroke-width="1" stroke-dasharray="3,3">
+      <line x1="390" y1="252" x2="390" y2="266"/>
+      <line x1="670" y1="252" x2="670" y2="266"/>
+      <line x1="940" y1="252" x2="940" y2="266"/>
+    </g>
+  </g>
+  <text x="120" y="312" font-size="10.5" fill="#9aa7b3">竖向红色虚线为交付里程碑；各期完整范围见表 6-1～表 6-3</text>
+</svg>
+<div class="figcap">图 6-1　18 个月实施路线（并行条为贯穿性工作）</div>
+</div>
+
+<h3>6.2 一期（M0–M6）：把闭环跑通</h3>
+<table>
+  <caption>表 6-1　一期目标、交付与验收</caption>
+  <thead><tr><th style="width:14%">要素</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><strong>阶段目标</strong></td><td>让一个真实矿点能「把数据放进来、把储量算出来、把图和表拿出来」，替代他们现在用 Excel + CAD 手工做的部分</td></tr>
+    <tr><td><strong>范围</strong></td><td>MVP 62 项（见 4.3）：A 项目与坐标 8 项、B 数据接入 18 项、C 两法储量 17 项、D 表面与算量 10 项、E 地下测量成图 7 项、F 成图出表 2 项</td></tr>
+    <tr><td><strong>技术交付</strong></td><td>后端服务骨架（Go + Python 计算服务）、PostgreSQL 22 张主干表、4 个格式适配器（Excel/CAD/CASS/3DMine dmp）、DXF 出图链路、Excel 模板回填、权限与审计</td></tr>
+    <tr><td><strong>业务流程交付</strong></td><td>3 条端到端流程：① 钻孔数据入库 → 圈矿 → 块段法储量 → 块段表；② 钻孔数据 → 断面法储量 → 断面图；③ 测量导线+支距 → 巷道断面 → 中段平面图 DXF</td></tr>
+    <tr><td><strong>里程碑</strong></td><td><strong>M6：首份合同可交付。</strong>判定标准：能在一个真实矿点上，用他们自己的数据，独立完成一次储量计算并出图出表，且结果能被矿上总工认可</td></tr>
+    <tr><td><strong>验收口径</strong></td><td>① demo 双矿数值回归：体积偏差 ≤2%、金属量 ≤3%；② 真实矿点试算：与人工计算结果偏差 ≤3%；③ 出图与现有 CAD 图纸比对，要素齐全</td></tr>
+    <tr><td><strong>人力</strong></td><td>研发 2 人（1 后端+算法、1 前端+成图）+ 产品 1 人（兼业务规则梳理）+ 你（业务决策与客户对接）+ 销售 1 人（找试点矿）</td></tr>
+    <tr><td><strong>最大风险</strong></td><td>业务规则理解偏差（尤其两法储量的细节口径）。<strong>对策：一期必须拉一个真实现场的地质工程师做兼职顾问，不能只靠文档反推</strong></td></tr>
+  </tbody>
+</table>
+
+<h4>一期的关键动作顺序（这个顺序不能错）</h4>
+<div class="card">
+  <p><strong>第 1 月：</strong>定数据模型与坐标方案 → 拿 demo 金属矿数据做「钻孔库 + 圈矿」原型。这一步不写界面，只验证数据结构够不够用。</p>
+  <p><strong>第 2 月：</strong>块段法储量跑通（先不接界面，用脚本跑）。<strong>用 demo 数据复现出与 3DMine 一致的储量数字</strong>——这是整个项目的第一个生死关。</p>
+  <p><strong>第 3 月起：</strong>在数字对得上的基础上做界面。此时如果数字对不上，还来得及换算法思路；等到界面做完再发现对不上，返工就是灾难。</p>
+  <p><strong>第 4–5 月：</strong>断面法 + 测量成图 + DXF 出图并行推进。</p>
+  <p><strong>第 6 月：</strong>真实矿点试点，边用边改。这个月不要排新功能。</p>
+</div>
+
+<h3>6.3 二期（M7–M12）：把深度做出来</h3>
+<table>
+  <caption>表 6-2　二期目标、交付与验收</caption>
+  <thead><tr><th style="width:14%">要素</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><strong>阶段目标</strong></td><td>从「能用」变成「比对手好用」：块体估值上线、成图深化到剖面与柱状图、巷道三维成型</td></tr>
+    <tr><td><strong>范围</strong></td><td>块体模型（建立/赋值/报告/台阶报表）、OK+IDW+最近距离三种估值、搜索椭球可视化、估值诊断字段、剖面图自动成图、钻孔柱状图、图框模板自定义、批量出图、巷道三维实体（含岔口）、井巷支护工程量、三级矿量与损失贫化</td></tr>
+    <tr><td><strong>里程碑</strong></td><td><strong>M12：竞标能力完整。</strong>判定标准：能对着 3DMine 的功能清单逐项应答，核心四域（钻孔/储量/块体/DTM）覆盖 70%+，且在成图与协同上有明显优势</td></tr>
+    <tr><td><strong>验收口径</strong></td><td>① 块体估值与 3DMine 同参数同数据偏差 ≤5%；② 1000 万块体估值 ≤2 小时；③ 剖面图自动化率 ≥90%（人工只需调整图面）</td></tr>
+    <tr><td><strong>人力</strong></td><td>研发加到 3 人（新增 1 人专做计算/算法）</td></tr>
+    <tr><td><strong>最大风险</strong></td><td>块体估值性能与正确性。<strong>对策：算法与性能分开验收，先保证对，再优化快；性能用「分块并行 + 增量」而非重构</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>6.4 三期（M13–M18）：把价格做上去</h3>
+<table>
+  <caption>表 6-3　三期目标、交付与验收</caption>
+  <thead><tr><th style="width:14%">要素</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><strong>阶段目标</strong></td><td>进入「高价值模块」区间：高级地质统计、露天境界优化、集团级协同与生态</td></tr>
+    <tr><td><strong>范围</strong></td><td>SK/IK/UK 克里金、变异函数拟合工具、交叉验证、LG 境界优化、台阶计划与配矿、多人在线协同与审核流、集团看板、监管报送接口、开放 API</td></tr>
+    <tr><td><strong>里程碑</strong></td><td><strong>M18：能按模块卖高价。</strong>判定标准：高级估值与境界优化可单独定价，且至少有 1 个客户为此单独付费</td></tr>
+    <tr><td><strong>验收口径</strong></td><td>① 变异函数拟合与交叉验证结果可导出报告；② 境界优化结果与 3DMine 嵌套坑对比，坑底标高偏差 ≤1 个台阶；③ 10 人同时在线编辑无数据损坏</td></tr>
+    <tr><td><strong>最大风险</strong></td><td>范围失控。<strong>对策：三期每一项都必须绑定一个已付费客户或明确商机，否则不做</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>6.5 团队分工（5 人阿米巴怎么排）</h3>
+<table>
+  <caption>表 6-4　角色与产出</caption>
+  <thead><tr><th>角色</th><th>谁</th><th>一期负责</th><th>关键产出</th></tr></thead>
+  <tbody>
+    <tr><td>产品/业务</td><td>产品经理 1 人</td><td>业务规则梳理（两法储量口径、圈矿规则）、原型、验收标准</td><td>规则说明书、原型、验收清单</td></tr>
+    <tr><td>后端 + 算法</td><td>研发 A</td><td>数据模型、储量计算、格式适配、出图服务</td><td>计算服务 + 数值回归通过</td></tr>
+    <tr><td>前端 + 三维</td><td>研发 B</td><td>三维视图、二维制图、属性表、命令面板</td><td>可操作的客户端</td></tr>
+    <tr><td>业务决策</td><td>你（部门经理）</td><td>规则最终裁定、试点矿对接、客户需求排序</td><td><strong>每个歧义规则的拍板</strong></td></tr>
+    <tr><td>商务</td><td>销售 1 人</td><td>找 1~2 个愿意做试点的矿（可用低价或免费换数据与反馈）</td><td>试点协议</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <span class="lbl">对老莫的一句实话</span>
+  <p>5 个人里真正写代码的只有 2 个，而这份路线图的工作量<strong>按 3 个研发算的</strong>。要么二期前补 1 人，要么把三期砍掉一半。<strong>最危险的不是做不完，是做完了但每个模块都只做了 60%——那种产品卖不出去也维护不了。</strong></p>
+  <p>如果只能保持 2 个研发，建议：<strong>只做一期 + 二期的一半（块体 + 剖面成图），三期整体放弃</strong>。这样反而能做出一个锋利的小产品。</p>
+</div>
+
+<h3>6.6 风险矩阵</h3>
+<table>
+  <caption>表 6-5　风险清单（按影响×概率排序）</caption>
+  <thead><tr><th class="c">#</th><th>风险</th><th class="c">概率</th><th class="c">影响</th><th>触发信号</th><th>应对</th></tr></thead>
+  <tbody>
+    <tr><td class="c">R1</td><td><strong>储量计算口径对不上，返工</strong></td><td class="c">高</td><td class="c">致命</td><td>demo 数据跑出的数字与 3DMine 差 &gt;5% 且找不到原因</td><td>第 2 月就做数值回归；请现场地质工程师做顾问；把每个中间量（面积/厚度/体积）都落库可比对</td></tr>
+    <tr><td class="c">R2</td><td><strong>范围失控，每个模块都做 60%</strong></td><td class="c">高</td><td class="c">致命</td><td>一期超过 6 个月还没出第一个完整闭环</td><td>严格执行 62 项收口；每月砍一次需求；「不做清单」由你亲自守</td></tr>
+    <tr><td class="c">R3</td><td>块体估值性能不达标</td><td class="c">中</td><td class="c">高</td><td>100 万块测试跑超过 30 分钟</td><td>先做 KD-Tree + numpy 向量化；分块并行；必要时降级为 IDW 先交付</td></tr>
+    <tr><td class="c">R4</td><td>客户不愿换软件，试点推不动</td><td class="c">高</td><td class="c">高</td><td>试点矿三个月内没有把真实数据放进来</td><td><strong>用「数据服务」切入</strong>：先免费帮他把数据迁进来、出一次图，让他看到差别，再谈工具</td></tr>
+    <tr><td class="c">R5</td><td>DXF 出图客户不认，非要 DWG</td><td class="c">中</td><td class="c">中</td><td>客户反馈「DXF 打开后图层/字体不对」</td><td>DXF 版本对齐 AutoCAD 2013；字体用 SHX 映射表；实在不行接 Go 桥接调用本地 CAD 转 DWG</td></tr>
+    <tr><td class="c">R6</td><td>3DMine 或其代理打价格战 / 捆绑</td><td class="c">中</td><td class="c">中</td><td>竞标时对手报价腰斩</td><td>不拼单价，拼「数据服务 + 管控平台打包 + 后续运维」，把比较维度从软件价格转到总拥有成本</td></tr>
+    <tr><td class="c">R7</td><td>核心研发流失</td><td class="c">中</td><td class="c">高</td><td>算法只有一个人懂</td><td>计算逻辑必须写文档 + 有数值回归测试；算法与业务规则分离，规则用配置表达</td></tr>
+    <tr><td class="c">R8</td><td>数据合规与保密（矿山数据敏感）</td><td class="c">中</td><td class="c">高</td><td>客户要求数据不出内网</td><td>私有化部署为默认形态；云端只做演示；合同明确数据归属</td></tr>
+    <tr><td class="c">R9</td><td>井下无网导致功能不可用</td><td class="c">高</td><td class="c">中</td><td>客户抱怨「井下用不了」</td><td>一期只承诺地面办公场景；二期做「现场采集 App + 后补同步」，不承诺实时在线</td></tr>
+    <tr><td class="c">R10</td><td>阿米巴核算下投入产出压力</td><td class="c">高</td><td class="c">高</td><td>6 个月无营收，部门考核承压</td><td><strong>一期就带收入</strong>：把「数据迁移服务」和「定制报表」作为一期可售项，用项目养产品</td></tr>
+  </tbody>
+</table>
+
+<h3>6.7 30 / 60 / 90 天动作</h3>
+<table>
+  <caption>表 6-6　立刻可执行的动作</caption>
+  <thead><tr><th>时间</th><th>动作</th><th>产出</th><th>负责人</th></tr></thead>
+  <tbody>
+    <tr><td><strong>第 1–30 天</strong></td><td>① 拿 demo 金属矿数据做「钻孔库 + 圈矿 + 块段法」脚本原型；② 找 1 位现场地质工程师做兼职顾问；③ 销售锁定 2 个试点矿意向</td><td>能跑出储量数字的脚本 + 顾问协议 + 试点名单</td><td>研发 A / 你 / 销售</td></tr>
+    <tr><td><strong>第 31–60 天</strong></td><td>① 数值回归：脚本结果 vs 3DMine 结果逐项比对，把偏差压到 3% 内；② 定 22 张表的数据模型与坐标方案；③ 前端三维骨架 + 中段平面图 DXF 出图打通</td><td>回归报告 + 数据模型定稿 + 出图 Demo</td><td>研发 A+B</td></tr>
+    <tr><td><strong>第 61–90 天</strong></td><td>① 界面化：钻孔列表 / 圈矿 / 块段表三个核心界面；② 拿 1 个试点矿的真实数据试跑；③ 出第一版《储量计算书》PDF 模板</td><td>可演示系统 + 真实数据试跑报告</td><td>全员</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 第七章 ================= -->
+<h2 class="ch" id="s7"><span class="num">07</span>继承 / 重构 / 舍弃决策总表</h2>
+<p>这是全文的收敛。25 条判定，覆盖 3DMine 最值得讨论的设计要素。「影响度」按对产品成败的作用排序。</p>
+<table>
+  <caption>表 7-1　25 条设计要素判定</caption>
+  <thead><tr><th class="c">#</th><th>设计要素</th><th class="c">判定</th><th class="c">影响</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td>CUI 命令驱动界面（六表分离）</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">高</td><td>UI 与命令彻底解耦，换壳不换核。Web 端映射为「命令注册表 + 命令面板 + 角色菜单」</td></tr>
+    <tr><td class="c">2</td><td>模块命名空间 = 业务边界（M0~M38）</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">高</td><td>33 个模块一一对应业务域，边界清晰、可独立授权。新版按同粒度切服务与包</td></tr>
+    <tr><td class="c">3</td><td>钻孔库「逻辑字段→物理表名」XML 映射（.3db）</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">高</td><td>一层映射适配任意底层库。新版升级为「数据源适配器 + 字段映射 + 校验 + 质量报告」</td></tr>
+    <tr><td class="c">4</td><td>传统储量两法（块段法 / 断面法）计算规则</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c"><strong>最高</strong></td><td>国内法定方法，规范口径不能自创。规则照抄、实现重写、每步留痕</td></tr>
+    <tr><td class="c">5</td><td>六种估值法的参数体系</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c"><strong>最高</strong></td><td>搜索椭球、八分圆、每孔限量、子块、体积比、诊断字段——二十年调参经验，直接作为界面对标</td></tr>
+    <tr><td class="c">6</td><td>LG 境界优化经济模型</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">中</td><td>三种计价法 + 现金流判矿 + 方位分坡角 + 深度成本，规则比算法难积累。求解器三期自研</td></tr>
+    <tr><td class="c">7</td><td>行业格式互操作矩阵</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">高</td><td>客户存量数据全在这些格式里。不继承 = 每个项目先做三个月迁移</td></tr>
+    <tr><td class="c">8</td><td>巷道由测量数据自动成型（支距法/三心拱/岔口）</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c"><strong>最高</strong></td><td>与我司 <code>tunnel_mapping</code> 重叠，是最短路径的差异化突破口</td></tr>
+    <tr><td class="c">9</td><td>风机库三工况点表达法</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">低</td><td>行业标准做法，可抄进我司设备选型模块，不必自研通风解算</td></tr>
+    <tr><td class="c">10</td><td>多语言词条资产（10,595 条中英对照）</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">低</td><td>专业术语标准英译可直接复用，机制升级为 i18n 标准方案</td></tr>
+    <tr><td class="c">11</td><td>「平台 + 客户定制模块」商业模式</td><td class="c"><span class="tag t-keep">继承</span></td><td class="c">高</td><td>正是我司阿米巴的天然形态，可复制为「标准产品 + 项目扩展包」。但定制必须回流成模块</td></tr>
+    <tr><td class="c">12</td><td>配置分层（config/ini + var_template + 多语言）</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">中</td><td>思路对（参数外置）、实现糙（键名不一致、双套并存、无校验）。重构为带类型与版本的数据字典</td></tr>
+    <tr><td class="c">13</td><td>桌面交互范式（命令别名 + 多视口 + 右键）</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">中</td><td>单字符别名（l/pl/pol）是效率神器，保留为命令面板；多视口改 Web 分屏联动</td></tr>
+    <tr><td class="c">14</td><td>四套行业界面</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">高</td><td>验证了「按行业交付」的商业模式。升级为「矿种 + 角色 + 合同范围」三维开关，由 License 下发</td></tr>
+    <tr><td class="c">15</td><td>报表模板（Excel 固定表头回填）</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">高</td><td>企业真在用的是这些表。升级为服务端模板引擎，支持客户自定义表样</td></tr>
+    <tr><td class="c">16</td><td>授权机制（LicenseLib + 模块级狗）</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">中</td><td>模块级授权粒度值得学，机制换为云端 License（按矿山/模块/席位）</td></tr>
+    <tr><td class="c">17</td><td>编号规则与工程号体系</td><td class="c"><span class="tag t-refac">重构</span></td><td class="c">中</td><td>钻孔编号/样品编号是行业习惯，规则要继承，但必须可配置且带校验</td></tr>
+    <tr><td class="c">18</td><td>「文件即数据库」</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c"><strong>最高</strong></td><td>单机时代的合理选择，导致无法协同/并发/追溯。必须换的第一块地基</td></tr>
+    <tr><td class="c">19</td><td>私有 DWG 扩展对象（AcDb* 自定义类）</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c">高</td><td>只能自家软件读，形成数据孤岛。对厂商是护城河，对客户是锁定</td></tr>
+    <tr><td class="c">20</td><td>明码 .3dm/.3ds 只存裸点表</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c">中</td><td>丢拓扑与属性，交换即降级。新版用 GeoJSON/GPKG 承载拓扑</td></tr>
+    <tr><td class="c">21</td><td>Jet MDB（.mdb）关系库</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c"><strong>最高</strong></td><td>单文件、无并发、4GB 上限、无权限。换 PostgreSQL/PostGIS</td></tr>
+    <tr><td class="c">22</td><td>ODA Teigha + HOOPS 商业内核授权</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c"><strong>最高</strong></td><td>两笔按年计费，是毛利杀手且锁死 Web 化。用开源几何 + WebGL 自建</td></tr>
+    <tr><td class="c">23</td><td>PCL / GTS / COLLADA / DWF 重依赖</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c">中</td><td>为少数边缘功能背 30MB+ 依赖。需要时按需 WASM 加载</td></tr>
+    <tr><td class="c">24</td><td>实体布尔 / 三角网手工编辑 / 网格修复</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c">中</td><td>专业建模师手艺活，投入大频次低。只做「用模型」，不做「修模型」</td></tr>
+    <tr><td class="c">25</td><td>爆破设计 / 通风解算 / MapGIS 集成</td><td class="c"><span class="tag t-drop">舍弃</span></td><td class="c">高</td><td>安全责任重或已有成熟独立产品。做接口不做实现</td></tr>
+  </tbody>
+</table>
+<p class="tblnote">决策表同步收录于《3DMine功能清单与分级矩阵.xlsx》工作表「继承重构舍弃决策」，含更详细的影响度说明。</p>
+
+<h2 class="ch" id="s8"><span class="num">08</span>算法细节补证：把 CHM 帮助文档打开之后</h2>
+
+<p class="lead">上一版报告最大的窟窿是「67MB 帮助文档没打开」。这次装 7-Zip 把 4 个 CHM 全解了，共 <strong>2,936 个文件、413 页可读正文、24.3 万字</strong>。结论先说：<strong>参数名和业务规则全补上了，数学公式仍然缺一半</strong>——因为这份帮助是「图文式操作教程」，公式全做成 PNG 图片嵌在正文里。</p>
+
+<table>
+  <caption>表 8-1　本次解包成果（E19 由「未解析」升级为「已解析」）</caption>
+  <thead><tr><th style="width:26%">帮助包</th><th class="c" style="width:8%">页数</th><th class="c" style="width:10%">正文字数</th><th>内容定位</th></tr></thead>
+  <tbody>
+    <tr><td><code>3dmine_help.chm</code>（67MB）</td><td class="c">231</td><td class="c">169,994</td><td>主功能手册：文件/视图/工具/创建/钻孔/表面/实体/块体/露天/地下/打印，<strong>算法描述密度最高</strong></td></tr>
+    <tr><td><code>3DVent help.chm</code>（16MB）</td><td class="c">143</td><td class="c">57,759</td><td>通风独立产品手册：Hardy Cross 解算、风机选型、网络校验</td></tr>
+    <tr><td><code>3dmine_statics.chm</code>（1.6MB）</td><td class="c">33</td><td class="c">9,448</td><td>《地质统计教程》：基本统计 → 变异函数 → 模型拟合 → 交叉验证</td></tr>
+    <tr><td><code>3dmine evaluation.chm</code>（0.8MB）</td><td class="c">6</td><td class="c">5,778</td><td>经济评价：成本模型、盈亏平衡品位、级差成本、优化配矿</td></tr>
+  </tbody>
+</table>
+
+<p class="tblnote">解包成果已单独归档为 <code>3DMine_CHM解包成果/</code>：<code>3DMine帮助全文检索台.html</code>（413 页全文离线可搜）＋ <code>3DMine帮助页索引.xlsx</code>（413 行索引与关键词命中）＋ <code>3DMine帮助全文语料.md</code>（22.4 万字正文，供 grep 与引用）＋ <code>raw/</code>（原始解包页）。本章引用的页面路径均相对于 <code>raw/</code>。</p>
+
+<div class="callout">
+  <span class="lbl">顺手记一个工程细节</span>
+  <p>CHM 里的文件名是 <strong>GBK 字节 + 有损转码</strong>（「键盘」变成「紆盘」），但<strong>正文是干净的 GBK</strong>。所以本次索引按「正文提取 + 标题重建」做，不依赖文件名——这套路以后解任何国产老软件的 CHM 都通用。</p>
+</div>
+
+<h3>8.1 两法储量：口径终于说清了，但公式仍然没给</h3>
+
+<p>这是上一版标红的第一个缺口（「投影厚度用矢量法还是几何法」）。打开帮助后答案分两半：<strong>流程和参数全清楚，解析几何式仍然没有</strong>。</p>
+
+<table>
+  <caption>表 8-2　地质块段法（纵投影法）的 9 步实做流程 —— 全部来自 <code>main/gradesetup.htm</code></caption>
+  <thead><tr><th class="c" style="width:5%">步</th><th style="width:17%">命令</th><th>规则与算法要点</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td>初始化参数</td><td>圈矿按单元素或多元组合；<strong>缺失样品四种处理</strong>：<code>零处理</code>（品位=0）／<code>平均值处理</code>（取组合样平均）／<code>忽略处理</code>（低品位与缺失段不处理）／<code>给定值处理</code>（如全矿平均值）</td></tr>
+    <tr><td class="c">2</td><td>圈矿（三选一）</td><td>①<strong>手工矿带圈定</strong>：拖选起点终点，右侧动态显示矿带号／样品数／累计样长／长度加权平均品位；②<strong>品位约束圈定</strong>：条件用 <code>or</code>／<code>and</code> 拼逻辑表达式；③<strong>岩性范围圈定</strong>：从岩性表取值约束。<span class="tag t-inf">细节</span> 缺失样或样槽与岩性分界不重合时，<strong>取距样槽较近端的数据位置</strong>定位组合样线</td></tr>
+    <tr><td class="c">3</td><td>合并矿带</td><td>长度相加，<strong>品位按分段长度加权</strong>；<strong>总厚度不含无矿地段</strong>（即「穿鞋戴帽」段只计品位不计厚度）</td></tr>
+    <tr><td class="c">4</td><td>计算投影厚度</td><td>两种投影方式，<strong>参数只有三个</strong>：矿体投影方式（水平投影／垂直纵投影）、纵投影方位角、矿体产状面（面方位角 + 面倾角）</td></tr>
+    <tr><td class="c">5</td><td>创建投影工程点</td><td>取见矿段<strong>中点</strong>投影到指定平面（水平投影按标高）或指定剖面（垂直纵投影）；投影厚度<strong>允许手工改</strong>——原文给的理由是「实际编录时往往很难获得这些参数」</td></tr>
+    <tr><td class="c">6</td><td>提取无矿工程点</td><td>为块段划分区分无矿地段；用于判断<strong>无矿孔的外推位置</strong></td></tr>
+    <tr><td class="c">7</td><td>创建角网块段</td><td>按见矿点<strong>平面位置 + 工程间距</strong>套出储量级别；块段信息 = 面积／平均厚度／平均品位；厚度用<strong>实际三棱柱体</strong>显示</td></tr>
+    <tr><td class="c">8</td><td>合并／分解／标注块段</td><td>按网度与划分原则选择性合并；标注支持多种风格（单元素／煤田／直接标注）</td></tr>
+    <tr><td class="c">9</td><td>块段报告</td><td>Excel 输出，可选「块段详细报告」或「储量报告」，可勾选统计<strong>金属量</strong></td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <span class="lbl">关键纠偏：垂直纵投影算出来的不是「垂直厚度」</span>
+  <p>帮助原文写得很直白：「此处显示的线条是根据当前的倾向和倾角下与钻孔见矿段的<strong>垂直厚度</strong>，如果是<strong>垂直纵投影，也就是计算的水平厚度</strong>。」</p>
+  <p>意思是：<strong>水平投影 → 得垂直厚度；垂直纵投影 → 得水平厚度</strong>。上一版报告没区分这两种口径，产品需求里必须把它写死，否则算出来的量和地质报告对不上。这也顺带解释了为什么「见矿段中点」可以手工改厚度——它把地质师的经验塞进了算法。</p>
+</div>
+
+<p>那公式呢？<strong>帮助里没有。</strong> 原文只说「由相应的角度、方位和长度按照计算公式求出」，然后就没有然后了，配图是产状面（黄色平行四边形）与钻孔的交会示意，不是公式。这一条<strong>仍然要靠访谈或跑一遍软件来定</strong>，我在 8.11 的「没拿到」里如实标了。</p>
+
+<p>另一处发现是个<strong>厂商自己的口径矛盾</strong>，做产品时千万别照抄：</p>
+
+<table>
+  <caption>表 8-3　金属量系数的两处说法互相打架</caption>
+  <thead><tr><th style="width:20%">出处</th><th>原文口径</th><th style="width:14%">数学结果</th></tr></thead>
+  <tbody>
+    <tr><td><code>tracac.htm</code>（块体&gt;块段储量）</td><td>百分比单位→金属量 /100；金矿 g/t 单位→输出为<strong>克</strong>，转吨要「除以 10000000」</td><td class="c">÷10<sup>7</sup></td></tr>
+    <tr><td><code>breport.htm</code>（块体&gt;块体报告）</td><td>百分比→/100；g/t→「转化为吨时需要除以 1000000」</td><td class="c">÷10<sup>6</sup></td></tr>
+  </tbody>
+</table>
+<p>吨矿量 × 品位(g/t) = 克，克 ÷ 10<sup>6</sup> = 吨，<strong>10<sup>6</sup> 才对</strong>，10<sup>7</sup> 多除了一位。老软件的坑就在这儿：<strong>口径散落在各个对话框的文字里，没人统一</strong>。新版必须做成「单位制 + 系数」的显式配置（品位单位、金属量单位、换算系数三件套），并且报告页脚强制打印当前口径。</p>
+
+<h3>8.2 地质统计学：公式这次真拿到了</h3>
+
+<p>《地质统计教程》里的公式是图片，但图片是清晰的排版公式。我逐张读出来了，下面三张表可以直接进产品文档。</p>
+
+<table>
+  <caption>表 8-4　半变异函数与四种理论模型（据 <code>stat/bianyihanshu.htm</code>、<code>4_6model.htm</code> 的公式图片逐字转写）</caption>
+  <thead><tr><th style="width:16%">模型</th><th>解析式</th><th style="width:30%">参数含义与适用</th></tr></thead>
+  <tbody>
+    <tr><td>实验半变异函数</td><td><code>γ*(h) = 1/(2N(h)) · Σ<sub>i=1..N(h)</sub> [Z(x<sub>i</sub>) − Z(x<sub>i</sub>+h)]²</code></td><td>N(h)=滞后距 h 内的点对数；系数 1/2 是「半」的来源</td></tr>
+    <tr><td>球状模型</td><td><code>γ(h)=0 (h=0)</code>；<code>γ(h)=C₀+C(3h/2a − h³/2a³) (0&lt;h≤a)</code>；<code>γ(h)=C₀+C (h&gt;a)</code></td><td>矿业应用最广；C₀ 块金效应反映随机性，a 变程即可用于估值的最大影响半径</td></tr>
+    <tr><td>指数模型</td><td><code>γ(h)=0 (h=0)</code>；<code>γ(h)=C₀+C(1−e<sup>−h/a</sup>) (h&gt;0)</code></td><td>渐进线 C，a 为原点切线交 C 时的距离；3DMine 拟合界面默认给的就是指数模型</td></tr>
+    <tr><td>高斯模型</td><td><code>γ(h)=0 (h=0)</code>；<code>γ(h)=C₀+C(1−e<sup>−h²/a²</sup>) (h&gt;0)</code></td><td>原点附近抛物线、切线水平，适合连续性极好的矿化</td></tr>
+    <tr><td>空穴（孔穴）模型</td><td>非单调递增曲线（帮助只给了曲线图，未给解析式）</td><td>用于富矿带／贫矿带交替的周期性矿化</td></tr>
+    <tr><td>嵌套（套合）模型</td><td><code>γ(h) = Σ γ<sub>i</sub>(h)</code>，各分量代表不同尺度变异</td><td>结构分析：把不同距离、不同方向上起作用的结构叠加</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <caption>表 8-5　主轴搜索与拟合的操作规则（这是「算法怎么落地」的部分）</caption>
+  <thead><tr><th style="width:16%">环节</th><th>规则</th></tr></thead>
+  <tbody>
+    <tr><td>搜索构型</td><td><strong>面参数</strong>（产状面倾角、倾斜方位角、扇区数）+ <strong>展开界限</strong>（搜索圆锥/圆柱半径）+ <strong>搜索距离</strong>（圆锥延伸长度）</td></tr>
+    <tr><td>扇区数</td><td>固定 <strong>16 个扇区</strong>（360°等分）；先算 16 个方向 → 选最符合正态分布的一个<strong>设为主轴</strong> → 在垂直主轴的平面上再分 16 扇区选<strong>次轴</strong> → <strong>短轴自动垂直</strong>前后两轴</td></tr>
+    <tr><td>拟合</td><td>拖曲线上的红点调指数模型，使模型曲线贴合实验曲线；调主轴→次轴→短轴，右侧各向异性比实时变化；结果存为 <code>*.varp</code> 工程</td></tr>
+    <tr><td>五种 Gamma</td><td><code>Gamma</code>（点对相减平方的均值）／<code>权重Gamma</code>（以距离加权）／<code>Log Gamma</code>（先取对数）／<code>相对</code>／<code>点对相对</code>（抑制比例效应）。<strong>默认用第一个</strong></td></tr>
+    <tr><td>数据转换</td><td>无转换／以 10 为底对数／自然对数／自然常量对数／自然指数／幂次方；<strong>指示转换</strong>是为指示克里金按每个阈值（中值、四分位、十分位）分别求变异函数</td></tr>
+    <tr><td>交叉验证判据</td><td>依次拿掉一个已知值、用剩余样品估它；<strong>平均相对误差 → 0</strong> 且 <strong>实际误差方差／理论克里格方差 → 1</strong>，模型最优</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">两句可以直接抄进产品的话</span>
+  <p><strong>克里格方差的特点是「无偏性」，数值越小可靠性越高。</strong>（原文）</p>
+  <p><strong>原始均值与估计均值越接近越好；误差方差与误差平方均值越接近越好。</strong>（原文）——这四条就是估值模块的验收指标，比我们自己拍脑袋定阈值靠谱。</p>
+</div>
+
+<p>基本统计还给了两个国内报告常用的口径，值得保留：<code>西舍尔估值</code>（样品取对数→泰勒多项式展开）与平均值之差<strong>经验上应在 5% 左右</strong>，差太多说明特高品位取值有问题；<code>变化系数</code>=标准差/均值；特高品位阈值可直接取<strong>分位数</strong>（四分位 25/50/75/90，十分位 10…97.5）。</p>
+
+<h3>8.3 块体估值：椭球三轴的语义写清楚了</h3>
+
+<p>这是我认为本次<strong>最值钱的一页</strong>（<code>main/bsole.htm</code>）。上一版从 <code>block_*.ini</code> 只能看到参数名 <code>m_seachBearing</code>／<code>m_seachDip1</code>／<code>m_seachRate1</code>，猜了半天；现在语义和行业约定全对上了。</p>
+
+<table>
+  <caption>表 8-6　搜索椭球与估值参数的业务语义（配置文件 E10 与帮助文档 E21 交叉印证）</caption>
+  <thead><tr><th style="width:20%">参数</th><th>业务语义（帮助原文口径）</th></tr></thead>
+  <tbody>
+    <tr><td>椭球体方位角</td><td>即<strong>主轴方位角</strong>（矿体走向方向）</td></tr>
+    <tr><td>主轴倾角</td><td>即通常说的<strong>矿体侧伏角</strong>（不是倾角，易混）</td></tr>
+    <tr><td>次轴倾角</td><td>即<strong>矿体的倾角</strong></td></tr>
+    <tr><td>主轴／次轴／短轴</td><td>主轴=走向轴、次轴=延伸方向轴、短轴=厚度方向轴；<strong>长宽相近的矿体主轴/次轴≈1</strong>；矿体越扁，<strong>主轴/短轴越大</strong></td></tr>
+    <tr><td>最大搜索半径</td><td>保证有效区域内能搜到数据；一般取变程量级</td></tr>
+    <tr><td>次级分块估值</td><td>沿 XYZ 各自再分（配置文件里是 3×3×3），使待估点更贴近真实位置</td></tr>
+    <tr><td>八分圆搜索</td><td>椭球分 8 个区域，逐区设<strong>最少/最多样品数</strong>与<strong>有效分区最少数</strong>；某区样品数不达标则<strong>该区不参与估值</strong></td></tr>
+    <tr><td>估值诊断字段</td><td>把<strong>到样品点最近距离、平均距离、样品点数目</strong>写回块体属性——这是质量追溯的关键，新版必须继承</td></tr>
+    <tr><td>IDW 幂次</td><td>品位变化小的矿床 N 取小：<strong>铁、镁 N=2</strong>；贵金属 N&gt;2，常取 <strong>4~5</strong>；各向异性时<strong>分区域取不同 N</strong>，且跨区样品不参与他区估值</td></tr>
+    <tr><td>最近距离法</td><td>球内取最近样品；<strong>无样品落入影响范围时该块品位记 0，按废石处理</strong>（原文明确，别自己改成「跳过」）</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">一条直接能用的经验值</span>
+  <p>块体尺寸「一般为<strong>勘探线网度的 1/2 ~ 1/4</strong>」；次级模块「一般为母块尺寸的<strong>偶数倍分之一</strong>」，且是<strong>几何级数分割</strong>、不能太小。这两句话应该直接变成建模向导里的默认值 + 提示文案，省掉用户三次试错。</p>
+</div>
+
+<p>顺带补上方法选择的经验门槛（原文）：<strong>详查／勘探阶段数据少 → 用距离幂次反比或最近距离；详细勘探和生产矿山样品多 → 才上克里格</strong>，且必须先做数据统计分析。这正好是我们产品引导流程该说的话——别一上来就让用户点「克里金」。</p>
+
+<h3>8.4 露天境界优化：LG 的数学内核说透了</h3>
+
+<p>E12（<code>pit_optmize/*.txt</code>）给的是<strong>经济模型</strong>，这次补上的是<strong>算法本身</strong>（<code>main/optmise.htm</code>）。</p>
+
+<table>
+  <caption>表 8-7　境界优化的七种解法与 3DMine 的实际选择</caption>
+  <thead><tr><th style="width:26%">方法</th><th class="c" style="width:12%">数学严谨性</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>动态规划法</td><td class="c">严谨</td><td>Lerchs-Grossmann 最早用它做<strong>二维剖面</strong>优化</td></tr>
+    <tr><td>图论法</td><td class="c">严谨</td><td>L-G 后续把三维矿体离散成块、按开采顺序建有向图，求<strong>最大闭包（Max Closure）</strong></td></tr>
+    <tr><td>整数线性规划法</td><td class="c">严谨</td><td>Meyer(1969) 证明 L-G 求闭包过程与 LP 求解一致</td></tr>
+    <tr><td>网络流法</td><td class="c">严谨</td><td>Picard 发现<strong>最大闭包 = 最大流最小割</strong></td></tr>
+    <tr><td>启发法／手工法／浮动圆锥法</td><td class="c">不严谨</td><td>依赖经验与直观；国内的「经济合理剥采比法」属于这一类</td></tr>
+  </tbody>
+</table>
+<p><strong>3DMine 明确自述采用「最大流最小割」求最大闭包</strong>，并声称已做严格数学推导，与 L-G、LP 等价。这个选择对我们有直接意义：<strong>Web 端做境界优化不必自己实现 L-G 的树变换</strong>，把矿块依赖图建成有向图，丢给成熟的 max-flow 求解器（如 HiGHS／LEMON）即可，工程风险低一个数量级。</p>
+
+<p>净值算例（原文 Excel 示例，可直接当单元测试用）：金品位取 −1 时块净值 <code>−86400 = −(20×20×20) × 2.7 × 4</code>，即<strong>体积 × 比重 × 单位成本</strong>，岩石取负。三种计价法：<strong>按品位线性计价</strong>（可分段，如 1–3 品位 80 元/品位、&gt;3 品位 85 元）／<strong>按矿石类型计价</strong>（铁矿 300 元/吨）／<strong>按块体属性值计价</strong>（元/吨，矿正岩负）。对话框五个页签：经济模型、采矿成本、露天境界坡度、开采约束、输出参数。</p>
+
+<p>两个工程细节值得抄：<strong>边坡角可以按岩性分类型、同一岩性还能分方向</strong>（对应 E12 的方位分坡角）；<strong>优化时先把块尺寸调大以提速</strong>，要精确再调回原尺寸。</p>
+
+<h3>8.5 配矿与运距：本质是两个标准线性规划</h3>
+
+<p><code>main/optnew.htm</code> 把这事儿说得挺诚实——就是 LP。配料约束的完整参数面如下，<strong>Web 端可以一比一复刻，后端换 OR-Tools/HiGHS 即可</strong>：</p>
+
+<table>
+  <caption>表 8-8　配矿优化的约束与目标</caption>
+  <thead><tr><th style="width:20%">要素</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>决策变量</td><td>各出矿点的出矿量</td></tr>
+    <tr><td>变量上下界</td><td>出矿下限 / 出矿上限（单点配矿量约束）</td></tr>
+    <tr><td>优先级</td><td>采矿优先级：高级 &gt; 中等 &gt; 普通，<strong>相对量</strong>（全设同一级就失效）→ 实现上是目标函数里的罚系数或分层求解</td></tr>
+    <tr><td>线性约束</td><td>出矿点之间可加组合约束：<code>系数×[xx]矿量 + 系数×[yy]矿量 (关系符) 常量</code>，系数<strong>可为负</strong>，例：<code>[−140-3]+[−140-2] &gt; 1000 吨</code></td></tr>
+    <tr><td>目标</td><td>总出矿量（通常=日选矿量）+ 各矿种目标品位 + <strong>矿种权重系数</strong>（多矿种难同时达标时，权重大的先逼近）</td></tr>
+    <tr><td>运距优化</td><td>排土场排土上下限／采场可供岩量／<strong>权重因子</strong>（默认 1，越大方案越优先）／最短运距（<code>−1</code> 表示<strong>无通道</strong>）／最少排土量 → 最小运费</td></tr>
+  </tbody>
+</table>
+
+<h3>8.6 井下：巷道几何与测量，这一章的规则密度最高</h3>
+
+<p>我司主打井下，所以这节我看得最细。3DMine 在<strong>「巷道交叉处合并成一体」</strong>这件事上的处理，是它真正的差异化，值得单独拎出来。</p>
+
+<table>
+  <caption>表 8-9　六类断面与关键参数（<code>3.12.2 井巷工程</code>）</caption>
+  <thead><tr><th style="width:24%">断面类型</th><th>参数</th></tr></thead>
+  <tbody>
+    <tr><td>三心拱／四心拱／五心拱</td><td>宽度 + 腰高 + 类型（拱由几段圆弧组成）</td></tr>
+    <tr><td>圆弧拱</td><td>宽度 + 腰高，<strong>以宽度一半为圆弧半径</strong></td></tr>
+    <tr><td>圆形（井筒）</td><td>直径 + <strong>特征点数</strong>（圆上取几个点，点间直线连接，点数决定圆的「圆度」）</td></tr>
+    <tr><td>梯形拱</td><td>下底宽 + 高度 + <strong>内倒角</strong></td></tr>
+    <tr><td>矩形拱</td><td>宽度 + 高度</td></tr>
+  </tbody>
+</table>
+<p class="tblnote">断面文件约定：<strong>底部中点或圆心为 (0,0,0)</strong>，后续「由断面+中线生成实体」直接用它对齐中线。这条约定决定了 <code>中心偏移</code> 的语义——Z 设为 −1 表示中线在底板以上 1 m，断面向下平移 1 m；<code>系数</code> 可整数放大也可小数缩小。</p>
+
+<table>
+  <caption>表 8-10　井下建模的四类硬规则</caption>
+  <thead><tr><th style="width:22%">场景</th><th>规则</th></tr></thead>
+  <tbody>
+    <tr><td>腰线巷道建模</td><td>必须先做<strong>「巷道出口检查」</strong>：把假出口（被程序误判为岔口的位置）用<strong>控制线</strong>人工连起来，否则会在假出口处生成不符合实际的实体。交叉巷道最终<strong>合并为一体</strong>而非两组交叉——好处是<strong>测量验收和切剖面不会重复计量</strong></td></tr>
+    <tr><td>中线步距生成断面</td><td>射线搜索距离<strong>须大于巷道最大宽度</strong>；步距沿中线（或鼠标方向）取；支持「手工绘制／选择中线／选择两点」三种控制方式；不适用于等高与相交巷道</td></tr>
+    <tr><td>支距法测量</td><td>两控制点 (XYZ) + 每站<strong>步距</strong> + <strong>左距/右距</strong> + <strong>上高 Z1/下高 Z2</strong>；多点批量导入时<strong>多组数据纵向排列、组间空 1–2 行</strong>。辅以「三点测高」「四点内插三心拱」「两点内插三心拱」应付简化测量</td></tr>
+    <tr><td>岔口三角网</td><td>先把交叉处闭合线处理成<strong>互不交叉</strong>，再用「岔口连接三角网」，否则必然出漏洞——这是巷道建模的现实痛点</td></tr>
+    <tr><td>导线点赋高程</td><td>由导线点给腰线赋 Z，含<strong>首末端趋势延伸距离</strong>与<strong>点加密距离</strong>两个参数，从而生成带流水坡度的巷道</td></tr>
+  </tbody>
+</table>
+
+<p>开拓设计这块，参数面也很具体：交叉口用「<strong>直道距离 + 道岔尖夹角 + 转弯半径</strong>」三个参数自动生成弯道与标注，软件会自动算出 <code>R、A、T、L</code> 四值（帮助只给了字母，未解释含义，<span class="tag t-inf">推断</span>为半径/切线长/曲线长/缓和曲线参数）。坡度处理有六种模式：<strong>首末端平滑／只调首末端／首端平移／末端平移／坡度约束（插入虚拟点分两段赋坡）／坡度传导</strong>，外加「落在线上」把新巷道接到既有巷道、以及<strong>高程闭合检查</strong>。</p>
+
+<div class="callout warn">
+  <span class="lbl">工程量计算有个容易踩的坑</span>
+  <p>岔口处两条巷道会<strong>各有一段直巷重叠</strong>。正确做法是：先选待算巷道（穿脉），再选与之交叠的巷道（主巷），<strong>用后者裁剪掉重叠段</strong>再出量。不做这一步，验收量会系统性偏大。这个「裁剪再计量」的交互，必须写进我们的需求，不能只做一个「一键算量」按钮。</p>
+</div>
+
+<h3>8.7 中深孔爆破：参数之间的耦合关系</h3>
+
+<p>上一版把爆破整体判为「舍弃」。看完参数后我<strong>维持这个判断</strong>（安全责任重、专业壁垒高），但把它的参数面记下来，将来做「爆破设计对接」时有用：</p>
+<p><code>孔底距</code>（要求尽可能相等且等于指定值）／<code>孔底距容差范围</code>（末端对不齐时的调整余量）／<code>最小孔口距</code>／<code>炮孔到边界收缩距离</code>（防击穿采场）／<code>边孔孔底距锁定</code>（边孔单独设）／<code>采空区边界收缩</code>（上分层已采空处不能打穿）／<code>左右竖直边界收缩</code>（相邻采场回采边界不能打穿）／<code>竖直线长度≥阈值</code>判定为相邻边界。</p>
+<p>扇形孔布置的两个角度是<strong>与采场左右边界的夹角</strong>；排完对不齐时给两条出路：<code>不加孔调整</code>（拉大孔底距）或 <code>加孔调整</code>（多一个孔、缩小孔底距）。装药侧有<code>最小填塞长度</code>与<code>临界半径</code>（取实际孔底距一半或指定值，防止孔底距过大导致装药半径超限）。回采边界闭合后才能算矿量岩量品位与炸药单耗；实测孔数据用「导出剪贴板 → Excel 改 → 导入实测孔」闭环。</p>
+
+<h3>8.8 表面体积与等值线：四法各自的适用面</h3>
+
+<table>
+  <caption>表 8-11　DTM 体积四法（<code>3.8.6 体积计算</code>）</caption>
+  <thead><tr><th style="width:14%">方法</th><th>原理</th><th style="width:26%">关键参数</th></tr></thead>
+  <tbody>
+    <tr><td>三角网法</td><td>两个 DTM 三角面直接求差，可生成挖填实体</td><td>垂直移动距离、分层报量</td></tr>
+    <tr><td>网格法</td><td>在挖填区填充<strong>柱状块体</strong>累加体积</td><td>网格密度（越小越准）、<strong>最小厚度</strong>（薄于此值忽略）</td></tr>
+    <tr><td>断面法</td><td>切一系列断面，按断面面积积分</td><td>断面间距、边界线</td></tr>
+    <tr><td>散点估值法</td><td>开挖前后散点各自插值成面再求差</td><td>插值方法、XY 间距</td></tr>
+    <tr><td>区域土方平衡</td><td>反算设计标高，使挖填方平衡</td><td>边界线、平衡标高</td></tr>
+    <tr><td>库容分析</td><td>某标高以上／以下与 DTM 之间的容积</td><td>标高范围</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="lbl">一个小而妙的 DSL，建议直接继承</span>
+  <p><strong>分层报量表达式</strong>三种写法：<strong>枚举型</strong>用分号 <code>0;1;3;9</code> 表示 0–1、1–3、3–9 段；<strong>步距型</strong>用逗号 <code>1,300,5</code> 表示起点 1、终点 300、步距 5；<strong>混合型</strong>两者混用。同样的语法在块体报告的分类范围、采场切割的长宽表达里复用。<strong>一个语法覆盖三处输入</strong>，成本极低、用户学习成本也低——这种「小设计」才是老软件真正沉淀下来的东西。</p>
+</div>
+
+<p>等值线分三路入口：<strong>DTM 等值线</strong>（数据源可选 Z 或其他属性）、<strong>散点等值线</strong>（直接由散点插值出图，需给 X/Y 范围、取样间距与点数）、<strong>厚度等值线</strong>。共同参数：开始值/结束值/步距/<strong>次曲线数目</strong>（一个步距内画几条）、圆滑方式、文字高度、<strong>标注间隔</strong>、颜色填充。</p>
+
+<h3>8.9 数据体检：被严重低估的一节</h3>
+
+<p><code>3.5.8 清理和查错</code> 这一页看着最不起眼，但对「算量准不准」影响最大。原文那句话很到位：<strong>「建模和计算软件与常规制图软件很大的不同，建模或计算过程中的每一个点和线条都会参与进来」</strong>。</p>
+
+<table>
+  <caption>表 8-12　五个体检工具（建议整体继承，并前移到数据入口）</caption>
+  <thead><tr><th style="width:20%">工具</th><th>判据</th><th style="width:22%">参数</th></tr></thead>
+  <tbody>
+    <tr><td>清理多段线冗余点</td><td>相邻点距离过近，或三点夹角过小</td><td>最小间距、剔除夹角、<strong>四种条件组合</strong>（距离／角度／两者且／两者或）、二维/三维、显示或删除</td></tr>
+    <tr><td>清理冗余对象</td><td>重复的点、文字、圆/圆弧</td><td>检查距离</td></tr>
+    <tr><td>清理重复/压盖线条</td><td>线间距小于检查距离</td><td>检查距离</td></tr>
+    <tr><td>清理钉子角</td><td>夹角小于最小角度</td><td>最小角度、二维/三维</td></tr>
+    <tr><td>显示相交线</td><td>报告平面/空间相交点并打标记</td><td>—</td></tr>
+  </tbody>
+</table>
+<p>注意它统一给了 <strong>「显示」与「删除」两态</strong>——先看后删，这是安全感设计。Web 端应当把它做成<strong>「提交前体检」</strong>：算量／成图／导出入库前自动跑一遍，把问题点以列表 + 三维高亮给出，而不是让用户自己去菜单里找。</p>
+
+<h3>8.10 经济评价：九个拟合式与「级差成本」</h3>
+
+<p>这块是独立产品（<code>3dmine evaluation.chm</code>），我司矿山综合管控平台如果要接「资源经济评价」模块，这份资料够用。</p>
+<p><strong>统计分析器给 9 种拟合</strong>（可据此判断数据分布规律，再用残差与容差框选出最优）：无／线性 <code>y=ax+b</code>／倒数 <code>y=a/x+b</code>／对数 <code>y=a·lnx+b</code>／等比级数 <code>y=e^(ax+b)</code>／S 曲线 <code>y=e^(a/x+b)</code>／指数 <code>y=b·e^(ax)</code>／幂函数 <code>y=a·x^b</code>／多段线 <code>y=a·x^n+…+b</code>。</p>
+<p><strong>技术经济模型</strong>八大块：原矿成本（材料/工资/电费/折旧/工程款/维简费/福利等十余项）、选矿成本（含浮选回收率）、冶炼成本（含冶炼回收率、氰化回收率）、辅助成本（化验/车队/安全费等）、期间费用（管理/营业/财务）、综合成本（固定 + 可变）、其他成本、矿山指标（产能/基建期/基建投资/流动资金/折旧摊销）。工艺参数（采矿损失率、贫化率、万吨采掘比）可由统计回归结果一键填入。</p>
+<div class="callout">
+  <span class="lbl">一个常被混淆的概念，原文讲清了</span>
+  <p><strong>盈亏平衡品位 ≠ 最低工业品位。</strong> 前者是「盈亏平衡点时的边界品位」，<strong>既含开采直接成本也含间接成本</strong>，因此<strong>高于</strong>最低工业品位。另外因为块体模型品位是<strong>离散</strong>的，给一个边界品位要反查对应储量／平均品位，必须先用拟合的<strong>连续方程</strong>（品位–储量、品位–平均品位两条曲线）来解——这是把「离散块体」和「连续经济评价」缝起来的关键手法。</p>
+</div>
+
+<h3>8.11 这一轮证据，改了我们什么</h3>
+
+<p>这一节是本轮最该看的部分：<strong>新证据对原方案形成的具体修正</strong>，不是补充材料，是改需求。</p>
+
+<table>
+  <caption>表 8-13　由 CHM 实证触发的 9 条方案修正</caption>
+  <thead><tr><th class="c" style="width:5%">#</th><th style="width:26%">新证据</th><th>对原方案的修正</th></tr></thead>
+  <tbody>
+    <tr><td class="c">R1</td><td>垂直纵投影 → 得<strong>水平厚度</strong>；水平投影 → 得<strong>垂直厚度</strong></td><td>储量模块的<strong>数据模型必须双口径并存</strong>（真厚度/垂直厚度/水平厚度三个字段 + 投影方式标记），报告表头要打印口径。原报告只写「投影厚度」，含糊</td></tr>
+    <tr><td class="c">R2</td><td>块尺寸 = 勘探线网度的 <strong>1/2~1/4</strong>；子块为母块偶数倍分之一</td><td>建模向导默认值直接给经验值 + 提示；并在「网度未录入」时提示先补网度</td></tr>
+    <tr><td class="c">R3</td><td>金属量系数厂商内部矛盾（10<sup>6</sup> vs 10<sup>7</sup>）</td><td><strong>禁止硬编码换算</strong>，做「品位单位 × 金属量单位 → 系数」的配置矩阵，并在报告页脚打印当前口径</td></tr>
+    <tr><td class="c">R4</td><td>巷道交叉处<strong>合并为一体</strong>而非两组交叉</td><td>几何内核的硬需求（保证体积不重复计量）。这一条决定我们能不能做「测量验收」，优先级从 P1 提到 <strong>P0</strong></td></tr>
+    <tr><td class="c">R5</td><td>腰线建模必须先做<strong>出口检查</strong> + 控制线</td><td>交互上要有「假出口」可视化清单（三维高亮 + 逐条确认），不能只给一个报错</td></tr>
+    <tr><td class="c">R6</td><td>岔口算量要<strong>先裁剪再计量</strong></td><td>工程量功能改为「选待算 → 选交叠 → 裁剪 → 出量」四步引导，避免系统性偏大</td></tr>
+    <tr><td class="c">R7</td><td>分层报量三型 DSL（枚举/步距/混合）</td><td>直接继承为通用「分段表达式」组件，复用于台阶报量、块体分类、采场切割</td></tr>
+    <tr><td class="c">R8</td><td>交叉验证四条判据（均值差、误差方差/克里格方差≈1）</td><td>写进估值模块的<strong>验收指标与自动质检报告</strong>，不止给个图</td></tr>
+    <tr><td class="c">R9</td><td>数据体检五件套（显示/删除两态）</td><td>前移为<strong>「提交前体检」</strong>，在算量、成图、入库三个动作前自动触发</td></tr>
+  </tbody>
+</table>
+
+<p>另外，<strong>通风这条线要重新定性</strong>。3DVent 帮助里写得很清楚：它用 <strong>Hardy Cross（斯考德—恒斯雷法）</strong>迭代解算，<strong>网孔数 = 边数 − 节点 + 1</strong>，校验项包括摩擦阻力系数 ≤0、断面/周长 ≤0、定流巷道 &lt;0、装机巷道 ≤0、无进回风口、分支自闭合等；<strong>定流巷道数量必须小于网孔数</strong>，否则报「固定风量、风机分支位于最小树中」并停止解算；解算后还要检查<strong>风机工况点是否落在特性区间内</strong>，不在区间内结果没有实用意义。它还强调自己<strong>不让用户建拓扑</strong>——靠巷道对象之间发消息自动建拓扑，这是它相对传统通风软件的核心卖点。</p>
+<p>结论不变（<strong>不做</strong>），但理由要更新：不是「做不了」，而是「<strong>它是另一个专业产品，且已经有 20 年沉淀 + 昆明理工的学术背书</strong>」，我司 5 人团队进去只能做低端。若要覆盖这块，正确姿势是<strong>接一个开源/商业解算内核</strong>，我们只做数据与可视化。</p>
+
+<h3>8.12 仍然没拿到的（老实交代）</h3>
+
+<div class="callout warn">
+  <span class="lbl">本次补证之后，还空着的四处</span>
+  <p><strong>① 投影厚度的解析几何式。</strong>帮助只有参数与示意图，没有公式。仍需按行业标准式实现并<strong>用软件跑数校验</strong>，或访谈现场地质师。</p>
+  <p><strong>② 断面法的外推距离规则。</strong>「扩展外推线/体」给了<code>缩放面积比例</code>、<code>两侧外推距离</code>、<code>扩展方向（方位角+倾角）</code>，但「什么情况下外推多少米」是国内储量的<strong>规范问题</strong>，不在软件里。这条只能靠规范和老师傅。</p>
+  <p><strong>③ 克里金方程组的实际写法。</strong>帮助只做了文字描述（线性、无偏、最小估计方差 → 解方程组求权系数），没给矩阵形式，也没说普通/简单/泛克里金的差异实现。这块按标准地质统计学实现即可，风险不高。</p>
+  <p><strong>④ 空穴模型的解析式。</strong>只给了曲线图。</p>
+  <p>另外本轮的<strong>方法局限</strong>照旧：仍然没有反汇编、没有运行程序，所有结论来自<strong>配置 + 数据 + 官方帮助</strong>三层。帮助文档本身也可能与程序实现有出入（R3 的系数矛盾就是证据）。</p>
+</div>
+
+<div class="callout">
+  <span class="lbl">下一步只剩三个动作，都很便宜</span>
+  <p><strong>① 跑数校验（半天）：</strong>用 <code>demo</code> 里现成的钻孔数据，在 3DMine 里做一次块段法 + 一次 IDW 块体估值，把每个中间量（面积／厚度／体积／品位／金属量）导出，和我们自己的实现逐项对，误差 &lt;0.5% 即口径对齐。</p>
+  <p><strong>② 访谈（两小时）：</strong>找一位用过 3DMine 的矿山地质工程师，只问三件事——投影厚度你平时改不改、断面外推距离怎么定、块段划分听谁的。</p>
+  <p><strong>③ .blk 实测（半天）：</strong>建一个 3×3×3 已知值小块体，导出后逐字节比对，把 E17 的推断升级为规格。</p>
+</div>
+
+<!-- ================= 第九章 ================= -->
+<h2 class="ch" id="s9"><span class="num">09</span>附录：证据台账与分析局限</h2>
+
+<h3>9.1 证据台账</h3>
+<table>
+  <caption>表 9-1　全部取证记录（E01–E30）</caption>
+  <thead><tr><th class="c">ID</th><th>取证对象</th><th class="c">等级</th><th>内容摘要</th></tr></thead>
+  <tbody>
+    <tr><td class="c">E01</td><td><code>common/cui/3dmine_profile_chinese/00_标准界面/menu_default.xml</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>694 条菜单项，命令命名空间 AppServerM0~M38，属性为 Version/Visibility/Function/Icon/Help</td></tr>
+    <tr><td class="c">E02</td><td><code>.../00_标准界面/{ribbon,toolbar,alias,accelerator,popupMenu}_default.xml</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>UI 六表分离；alias 定义单字符别名（l/pl/pol）、accelerator 定义组合键</td></tr>
+    <tr><td class="c">E03</td><td><code>common/cui/multi_language.csv</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>10,595 行中英对照词条，列头含「功能描述/函数名称/键盘命令/别名/功能授权」</td></tr>
+    <tr><td class="c">E04</td><td><code>common/config/app_module.txt</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>33 个 Module DLL 加载清单（含 M32/M33/M34/M35/Mapgis/Hualian 定制模块）</td></tr>
+    <tr><td class="c">E05</td><td><code>common/config/appsetting.txt</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>硬编码开发路径 <code>D:\3d_mine_2\...</code>、远程语言服务 <code>http://210.14.145.216:10001</code>、SHX 字体、捕捉与选择参数</td></tr>
+    <tr><td class="c">E06</td><td><code>common/config/drillhole_zone.ini</code>、<code>drillhole_oreblock.ini</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>圈矿参数：默认边界品位、品位数组、品位计算方法、矿石体重、矿段标注字高；块尺寸 5×5×5</td></tr>
+    <tr><td class="c">E07</td><td><code>common/config/supportConfig.txt</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>支护类型 10 种 + 6 类单价 + 锚杆类型 3 种消耗系数（管缝/砂浆/树脂）</td></tr>
+    <tr><td class="c">E08</td><td><code>common/database/drillhole_chn.3db</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>钻孔库 8 张表全字段中文名：定位/测斜/体重湿度/内检/外检（含绝对误差、相对误差）</td></tr>
+    <tr><td class="c">E09</td><td><code>common/database/surveydb_chn.sdb</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>测量库 3 表：测站表（顶/底板高）、导线表（前后点、图形ID）、支距法表（步距、左右宽、高）</td></tr>
+    <tr><td class="c">E10</td><td><code>common/var_template/block_*.ini</code>（6 个）</td><td class="c"><span class="tag t-obs">观察</span></td><td>六种估值法完整参数：搜索椭球方位+双倾角+半径+三轴比、八分圆搜索、每孔限量、子块 3×3×3、变差函数 4 级嵌套</td></tr>
+    <tr><td class="c">E11</td><td><code>common/var_template/default.ini</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>496 个参数键，5 个命名空间（M6 块体 203 / M10 中深孔 112 / M18 露天爆破 77 / AcDbRingBlastOld 74 / M8 露天 32）</td></tr>
+    <tr><td class="c">E12</td><td><code>common/help_chn/pit_optmize/*.txt</code>（18 个）</td><td class="c"><span class="tag t-obs">观察</span></td><td>LG 境界优化经济模型：三种计价法、现金流判矿、贫化率/回收率换算、方位分坡角、深度附加成本、4° 角度容差</td></tr>
+    <tr><td class="c">E13</td><td><code>common/vent/{config.txt, branch_name.txt, fan_database.csv}</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>通风 8 个全局参数；10 类巷道名称；风机库含三工况点（上限/最佳/下限）风压-风量-效率+功率</td></tr>
+    <tr><td class="c">E14</td><td><code>bin/nt_x64</code>（243 个文件）</td><td class="c"><span class="tag t-obs">观察</span></td><td>依赖：ODA Teigha 4.01_10、HOOPS 18.13、PCL 14 模块、GDAL 2.0、GTS、COLLADA、DWF Toolkit、BCGControlBar 16、DirectX9</td></tr>
+    <tr><td class="c">E15</td><td>VisualMine.exe 等 4 个 EXE 版本资源</td><td class="c"><span class="tag t-obs">观察</span></td><td>Product=Beijing 3DMINE Software，Ver=2.0，FileVer=1.0.0.1；MineViewer/VisualStat/LicenseManage 仍为 <code>TODO: &lt;产品名&gt;</code> 占位符</td></tr>
+    <tr><td class="c">E16</td><td><code>demo/</code> 各格式样本头部</td><td class="c"><span class="tag t-obs">观察</span></td><td><code>.3dm</code>=<code>\x0F3DMine_2011_Bin</code>+ODA 对象流；<code>.blk</code>=<code>\x163DMine_Block_Model_2.0</code>；<code>.3ds</code> 明码线文件；<code>.dtm</code>=Surpac；<code>.grd</code>=Surfer DSAA/DSRB；<code>.dat</code>=CASS 点码；<code>.sat</code>=ACIS 4.0</td></tr>
+    <tr><td class="c">E17</td><td><code>demo/专题示例/05_块体模型/02_块体模型.blk</code></td><td class="c"><span class="tag t-inf">推断</span></td><td>头部 magic + 2×int32 + 6×double（1900/4600/20 原点，1536/1536/384，600/720/240）+ 属性名 TFe + 定长记录流（记录间距约 24 字节，值域为品位量级）</td></tr>
+    <tr><td class="c">E18</td><td>四套 profile 菜单对比</td><td class="c"><span class="tag t-obs">观察</span></td><td>煤炭 669 条、地勘 541 条均为标准界面子集（各仅 1 条独有 <code>AppServerM5Core::CombineOreZone</code>）；通风 298 条含 35 条独有通风命令 → 独立产品线</td></tr>
+    <tr><td class="c">E19</td><td><code>common/help_chn/*.chm</code> 4 个帮助包</td><td class="c"><span class="tag t-obs">已解析</span></td><td>7-Zip 26.05 解包：2,936 文件、413 页可读正文、24.3 万字。主帮助 231 页 / 17.0 万字，3DVent 143 页 / 5.8 万字，地质统计 33 页，经济评价 6 页</td></tr>
+    <tr><td class="c">E20</td><td><code>demo</code> 内 <code>.3ds</code>/<code>.3dm</code> 内嵌路径</td><td class="c"><span class="tag t-obs">观察</span></td><td>硬编码 <code>c:\3dmine矿业工程软件2010.7\...</code>、<code>d:\3d_mine\demo\...</code>、<code>C:\3DMine矿业工程软件2015.3\...</code> → 多代产品路径残留</td></tr>
+    <tr><td class="c">E21</td><td><code>raw/main/gradesetup.htm</code>（3.7.11 块段储量）</td><td class="c"><span class="tag t-obs">观察</span></td><td><strong>地质块段法全流程 9 步</strong>：缺失样四处理（零/平均值/忽略/给定值）、圈矿三法（手工/品位约束 or·and/岩性范围）、合并矿带「厚度相加·品位长度加权·不含无矿地段」、<strong>垂直纵投影得水平厚度</strong>、角网块段按工程间距定级别、块段报告出 Excel</td></tr>
+    <tr><td class="c">E22</td><td><code>raw/stat/bianyihanshu.htm</code>、<code>4_2</code>～<code>4_8</code></td><td class="c"><span class="tag t-obs">观察</span></td><td><strong>公式图片已转写</strong>：半变异函数 γ*(h)=1/(2N(h))·Σ[Z(xᵢ)−Z(xᵢ+h)]²；16 扇区定主轴/次轴；五种 Gamma；交叉验证判据「平均相对误差→0、误差方差/克里格方差→1」</td></tr>
+    <tr><td class="c">E23</td><td><code>raw/stat/4_6model.htm</code>（公式图）</td><td class="c"><span class="tag t-obs">观察</span></td><td>四种模型解析式已转写：球状 <code>C₀+C(3h/2a−h³/2a³)</code>、指数 <code>C₀+C(1−e^(−h/a))</code>、高斯 <code>C₀+C(1−e^(−h²/a²))</code>、嵌套为分量求和；空穴仅曲线无解析式</td></tr>
+    <tr><td class="c">E24</td><td><code>raw/main/bsole.htm</code>（3.10.5 赋值）</td><td class="c"><span class="tag t-obs">观察</span></td><td><strong>椭球三轴语义</strong>：主轴=走向、次轴=延伸、短轴=厚度；方位角=主轴方位、主轴倾角=<strong>侧伏角</strong>、次轴倾角=矿体倾角。IDW 幂次（铁镁 2、贵金属 4~5）、最近距离法无样品落域按 0、八分圆逐区限量、诊断字段（最近/平均距离、样品数）</td></tr>
+    <tr><td class="c">E25</td><td><code>raw/main/b.htm</code>（3.10.1 创建）</td><td class="c"><span class="tag t-obs">观察</span></td><td>经验值：块尺寸=勘探线网度 <strong>1/2~1/4</strong>；次级模块=母块<strong>偶数倍分之一</strong>、几何级数分割。方法选择：数据少用 IDW/最近距离，生产矿山样多才上克里金</td></tr>
+    <tr><td class="c">E26</td><td><code>raw/main/optmise.htm</code>（3.11.7 境界优化）</td><td class="c"><span class="tag t-obs">观察</span></td><td>七种解法分类（动态规划/图论/整数规划/网络流 严谨；启发/手工/浮动圆锥 不严谨）；<strong>3DMine 自述用 Picard 最大流最小割求最大闭包</strong>；净值算例 <code>−86400=−(20³)×2.7×4</code></td></tr>
+    <tr><td class="c">E27</td><td><code>raw/main/optnew.htm</code>（3.11.11 线性优化）</td><td class="c"><span class="tag t-obs">观察</span></td><td>配矿 LP 完整约束面：出矿上下限、三级优先级（相对量）、出矿点间线性约束（系数可负）、目标=总量+各矿种品位+权重。运距优化含权重因子与「−1 表示无通道」</td></tr>
+    <tr><td class="c">E28</td><td><code>raw/main/drawr.htm</code>、<code>iwaist.htm</code>、<code>skts.htm</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>井下：6 类断面参数、断面文件原点约定（底中点/圆心=0,0,0）、中心偏移与系数语义、<strong>巷道出口检查+控制线</strong>、<strong>交叉巷道合并为一体</strong>、支距法（步距/左右距/上下高）、岔口连三角网</td></tr>
+    <tr><td class="c">E29</td><td><code>raw/main/addcross.htm</code>、<code>devbran.htm</code></td><td class="c"><span class="tag t-obs">观察</span></td><td>开拓设计：交叉口三参数（直道距离/道岔尖夹角/转弯半径）自动出 R·A·T·L；坡度六模式（首末端平滑/只调首末/首端平移/末端平移/坡度约束插入虚拟点/坡度传导）；<strong>岔口算量须先裁剪交叠段</strong></td></tr>
+    <tr><td class="c">E30</td><td><code>raw/vent/2_7_1初始化参数.htm</code>、<code>3_2创建通风仿真系统.htm</code> 等</td><td class="c"><span class="tag t-obs">观察</span></td><td>通风：<strong>Hardy Cross（斯考德—恒斯雷法）</strong>迭代；网孔数=边数−节点+1；12 类通风巷道（4 位置×3 类型）；局部阻力折等价巷道长度；<strong>拓扑由对象消息自动建立</strong>；解算后须校核风机工况点落在特性区间</td></tr>
+  </tbody>
+</table>
+
+<h3>9.2 分析局限（必须说清楚）</h3>
+<div class="callout warn">
+  <span class="lbl">这份报告没做到的事</span>
+  <p><strong>① 未做反汇编。</strong>本机未配置 Ghidra，无法查看函数实现。所以所有「算法细节」都来自<strong>参数文件与厂商说明文档</strong>，能确定「有哪些参数、参数含义」，但<strong>无法确定内部公式的具体写法</strong>（例如两法储量里投影厚度的精确几何式）。</p>
+  <p><strong>② CHM 已解析（v1.1 修订）。</strong>4 个帮助包全部解开，参数与业务规则已补齐（见第 8 章）。但<strong>公式以图片嵌入</strong>，已转写变异函数与四种模型式；<strong>投影厚度的解析几何式帮助里根本没给</strong>，仍是开口项。</p>
+  <p><strong>③ 未运行程序。</strong>本次是纯静态分析，没有验证交互行为（对话框的默认值、校验规则、错误提示）。所以「交互逻辑」部分只写到菜单与配置层面。</p>
+  <p><strong>④ 块体文件结构为推断。</strong>E17 的字节布局是按魔数+常见模式推的，未逐字段验证。做格式兼容时应以实际读写测试为准。</p>
+  <p><strong>⑤ 功能分级含主观判断。</strong>163 项 P0 是按规则+人工规则表批量判定的，个别功能（如「实体顶底板面」）可能有争议。矩阵可筛选，建议产品经理逐条过一遍再定稿。</p>
+</div>
+
+<h3>9.3 建议的补证动作（如果要做格式兼容或算法对齐）</h3>
+<table>
+  <caption>表 9-2　后续补证清单</caption>
+  <thead><tr><th>目的</th><th>动作</th><th>成本</th></tr></thead>
+  <tbody>
+    <tr><td>挖出算法细节</td><td><span class="tag t-obs">已完成</span> 7-Zip 26.05 解包 4 个 CHM，413 页正文已索引（见第 8 章）</td><td class="c">已付</td></tr>
+    <tr><td>验证 .blk 结构</td><td>在 3DMine 里建一个 3×3×3 已知值的小块体模型，导出后逐字节比对</td><td>中（需运行软件）</td></tr>
+    <tr><td>验证储量口径</td><td>用 demo 数据在 3DMine 里跑一次块段法/断面法，记录每个中间量（面积/厚度/体积/品位/金属量）</td><td>中（需运行软件）</td></tr>
+    <tr><td>对齐两法细节</td><td>访谈 1~2 位用过 3DMine 的矿山地质工程师，重点问「投影厚度用哪种」「外推距离怎么定」</td><td><strong>低，收益最高</strong></td></tr>
+  </tbody>
+</table>
+
+<h3>9.4 合规声明</h3>
+<div class="callout">
+  <p>本次分析为<strong>静态逆向工程</strong>，目的为技术学习与自有产品的功能对标，取证范围限于本机合法安装的软件目录。</p>
+  <p>报告<strong>不含</strong>任何源代码复制、二进制补丁、授权绕过、加密破解内容；<strong>不提供</strong>可用于复现其私有格式写入的完整规格（<code>.blk</code> 结构仅为推断级描述，不含完整字段定义）。</p>
+  <p>报告中关于行业规范、计算方法、参数体系的描述，属于<strong>行业通用知识的整理</strong>，不构成对原软件著作权的侵犯。新版产品应独立实现，不复用其代码、资源、图标、帮助文本。</p>
+  <p>建议在正式立项前，由公司法务确认「功能对标」与「界面借鉴」的边界，特别是<strong>菜单结构、术语命名、报表表样</strong>三处容易踩线的地方。</p>
+</div>
+
+<div class="foot">
+  <p><strong>3DMine 逆向评估与 Web 版矿业工程软件重建方案</strong>　·　v1.1 补证版　·　2026-11-03</p>
+  <p>配套交付物：<code>3DMine功能清单与分级矩阵.xlsx</code>（694 条功能分级 + 25 条决策表 + 证据台账）</p>
+  <p>原始取证数据：<code>E:\3DMine_Mining\_rea_analysis\</code>（菜单树 JSON/MD、字符串摘要、版本信息）</p>
+</div>
+
+</div>
+</body>
+</html>

@@ -5,35 +5,38 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
 )
 
 // authService 认证服务实现（不导出）。
 //
-// 骨架阶段：用户凭据与权限码用内存态内置演示数据（demo 账号），
-// M2 接入 sys_user / sys_role_permission 表后替换为 repo 查询。
+// 依据《webMine 系统概要设计说明书》认证方案：
+//   - 密码 argon2id 哈希校验。
+//   - 登录成功后签发 Access（30 分钟）+ Refresh（7 天，骨架未做有状态轮换）。
+//   - JWT 载荷含 token_version（tv），角色变更自增后旧 token 立即失效。
+//   - 连续登录失败 N 次锁定 10 分钟。
 type authService struct {
 	jwtSecret string
+	repo      authRepo
+	tenantID  int64
 }
+
+// 登录失败锁定阈值（骨架取 5 次 / 10 分钟，与 sys_user.locked_until 语义一致）。
+const (
+	maxLoginFail  = 5
+	lockDuration  = 10 * time.Minute
+	defaultTenant = int64(1)
+)
 
 // NewAuthService 构造认证服务。
 func NewAuthService(deps Deps) AuthService {
-	return &authService{jwtSecret: deps.JWTSecret}
-}
-
-// 骨架内置演示账号（对应设计说明书种子数据 demo 账号）。
-const (
-	demoUsername = "demo"
-	demoPassword = "123456" // TODO: 生产用环境变量 + bcrypt 哈希；此处为骨架演示
-)
-
-// 骨架内置权限码（一期约 70 条，此处节选演示）。
-var demoPermissions = []string{
-	"portal:view", "monitor:view",
-	"project:read", "project:create", "project:update", "project:delete",
-	"geo:read", "res:read", "res:run",
-	"platform:mine:read", "platform:task:read",
+	tid := deps.TenantID
+	if tid == 0 {
+		tid = defaultTenant
+	}
+	return &authService{jwtSecret: deps.JWTSecret, repo: deps.Repo, tenantID: tid}
 }
 
 type claims struct {
@@ -44,42 +47,104 @@ type claims struct {
 }
 
 func (s *authService) Login(ctx context.Context, username, password string) (*LoginResult, error) {
-	if username != demoUsername || password != demoPassword {
+	// 1. 查用户
+	user, err := s.repo.FindUserByUsername(ctx, s.tenantID, username)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "账号或密码错误"}
+		}
+		return nil, (&errs.Error{Code: errs.CodeInternal, Msg: "查询用户失败"}).Wrap(err)
+	}
+
+	// 2. 账号状态校验（停用 / 锁定）
+	if user.Status != 1 {
+		return nil, &errs.Error{Code: errs.CodeAccountLocked, Msg: "账号已停用"}
+	}
+	if user.LockedUntil != nil && time.Now().Before(*user.LockedUntil) {
+		return nil, &errs.Error{Code: errs.CodeAccountLocked, Msg: "账号已锁定，请稍后再试"}
+	}
+
+	// 3. 密码校验
+	ok, verr := VerifyPassword(password, user.PasswordHash)
+	if verr != nil {
+		return nil, (&errs.Error{Code: errs.CodeInternal, Msg: "密码校验失败"}).Wrap(verr)
+	}
+	if !ok {
+		// 失败计数 +1，达到阈值锁定
+		fail := user.LoginFailCount + 1
+		if fail >= maxLoginFail {
+			until := time.Now().Add(lockDuration)
+			_ = s.repo.IncrLoginFail(ctx, user.ID, fail, &until)
+			return nil, &errs.Error{Code: errs.CodeAccountLocked, Msg: "连续失败次数过多，账号已锁定 10 分钟"}
+		}
+		_ = s.repo.IncrLoginFail(ctx, user.ID, fail, nil)
 		return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "账号或密码错误"}
 	}
-	pair, err := s.issue(1, demoUsername, 1)
+
+	// 4. 登录成功：清零失败计数
+	_ = s.repo.ResetLoginFail(ctx, user.ID)
+
+	// 5. 展开权限码
+	perms, perr := s.repo.PermissionsOf(ctx, user.ID)
+	if perr != nil {
+		return nil, (&errs.Error{Code: errs.CodeInternal, Msg: "读取权限失败"}).Wrap(perr)
+	}
+
+	// 6. 签发 token
+	pair, err := s.issue(user.ID, user.Username, user.TokenVersion)
 	if err != nil {
 		return nil, (&errs.Error{Code: errs.CodeInternal, Msg: "签发令牌失败"}).Wrap(err)
 	}
+
 	return &LoginResult{
 		Tokens: *pair,
 		User: LoginUser{
-			ID:          1,
-			Name:        "老莫",
-			Permissions: demoPermissions,
+			ID:          user.ID,
+			Name:        displayName(user),
+			Permissions: perms,
 		},
 	}, nil
+}
+
+func displayName(u *SysUser) string {
+	if u.DisplayName != "" {
+		return u.DisplayName
+	}
+	return u.Username
 }
 
 func (s *authService) Refresh(_ context.Context, _ string) (*TokenPair, error) {
 	return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "刷新令牌已失效（骨架阶段未实现轮换）"}
 }
 
-func (s *authService) Verify(_ context.Context, accessToken string) (*AuthUser, error) {
+func (s *authService) Verify(ctx context.Context, accessToken string) (*AuthUser, error) {
 	token, err := jwt.ParseWithClaims(accessToken, &claims{}, func(t *jwt.Token) (any, error) {
 		return []byte(s.jwtSecret), nil
 	})
 	if err != nil {
 		return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "登录已过期，请重新登录"}
 	}
-	if c, ok := token.Claims.(*claims); ok && token.Valid {
-		return &AuthUser{UserID: c.UserID, Username: c.Username, TokenVer: c.TokenVer}, nil
+	c, ok := token.Claims.(*claims)
+	if !ok || !token.Valid {
+		return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "登录已过期，请重新登录"}
 	}
-	return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "登录已过期，请重新登录"}
+	// 校验 token_version：角色变更后旧 token 立即失效
+	user, derr := s.repo.FindUserByUsername(ctx, s.tenantID, c.Username)
+	if derr != nil {
+		return nil, &errs.Error{Code: errs.CodeTokenExpired, Msg: "登录已过期，请重新登录"}
+	}
+	if user.TokenVersion != c.TokenVer {
+		return nil, &errs.Error{Code: errs.CodeTokenRevoked, Msg: "权限已变更，请重新登录"}
+	}
+	return &AuthUser{UserID: c.UserID, Username: c.Username, TokenVer: c.TokenVer}, nil
 }
 
-func (s *authService) HasPermission(_ context.Context, _ int64, perm string) (bool, error) {
-	for _, p := range demoPermissions {
+func (s *authService) HasPermission(ctx context.Context, userID int64, perm string) (bool, error) {
+	perms, err := s.repo.PermissionsOf(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range perms {
 		if p == perm {
 			return true, nil
 		}

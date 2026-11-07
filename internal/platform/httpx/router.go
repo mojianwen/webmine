@@ -7,14 +7,16 @@ package httpx
 
 import (
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/daoyuntech/webmine/internal/platform"
 )
 
 // Router 装配全部依赖并返回 gin.Engine。
-func Router(jwtSecret string) *gin.Engine {
+func Router(jwtSecret string, db *gorm.DB) *gin.Engine {
 	// 基础设施 → 服务
-	authService := platform.NewAuthService(platform.Deps{JWTSecret: jwtSecret})
+	repo := platform.NewAuthRepo(db)
+	authService := platform.NewAuthService(platform.Deps{JWTSecret: jwtSecret, Repo: repo})
 
 	// 中间件
 	mw := NewMiddleware(authService)

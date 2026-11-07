@@ -23,3 +23,9 @@ vendor/
 
 # 本地 AI 协作状态
 .workbuddy/
+
+# 浏览器自动化临时文件
+.playwright-cli/
+err.yaml
+login.yaml
+ok.yaml

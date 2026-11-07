@@ -54,7 +54,8 @@ type LoginUser struct {
 // Deps 平台模块依赖（显式列出，便于看清耦合）。
 type Deps struct {
 	JWTSecret string
-	// TODO(M2): 注入 user repo / role repo / mine member repo
+	Repo      authRepo // 认证仓储（用户/角色/权限查询）
+	TenantID  int64    // 默认租户（登录时按租户隔离查询）
 }
 
 // 确保 errs 被引用（跨模块错误统一类型）。
