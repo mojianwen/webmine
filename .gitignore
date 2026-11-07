@@ -9,6 +9,9 @@ dist/
 # 日志
 *.log
 
+# 服务运行时 pid 文件
+.webmine.pid
+
 # 环境变量
 .env
 .env.*
