@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "jsx": "preserve",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@mo/components": ["./src/index.ts"],
+      "@mo/components/lib/utils": ["./src/lib/utils.ts"],
+      "@mo/layouts": ["./src/layouts/index.ts"],
+      "@mo/tokens": ["./src/tokens.css"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+}
