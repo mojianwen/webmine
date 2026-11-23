@@ -62,4 +62,6 @@ export const implementedPages: Record<string, RouteRecordRaw['component']> = {
   'surface-volume': () => import('../pages/SurfaceVolumePage.vue'),
   'surface-volume-layers': () => import('../pages/SurfaceLayerConfigPage.vue'),
   'surface-balance': () => import('../pages/SurfaceBalancePage.vue'),
+  // M5 地下测量（PG-60 起步；PG-61~64 在后续批次）
+  'survey-import': () => import('../pages/SurveyImportPage.vue'),
 }

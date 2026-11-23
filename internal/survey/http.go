@@ -1,0 +1,240 @@
+// http.go 地下测量模块的接入层。
+//
+// 设计 7.2.x 给了 M5 的 12 条接口（API-135~146），本文件实现其中的输入侧：
+//   - API-135 POST /survey/traverses              新建导线（含测站）
+//   - API-136 POST /survey/traverses/{id}/offsets 单组支距 → 即成断面（同步）
+//   - API-137 POST /survey/offset-imports         批量支距导入（202）
+//   - API-138 GET  /survey/sections               断面列表（PG-61 的数据源）
+//
+// 另外补了三条设计没列但页面必需的读接口：导线列表/详情、测站清单、支距清单、
+// 按导线取断面。理由和 M4 补点集接口一样——设计把"选一条导线"当成下拉框，
+// 却没有接口能列出导线，PG-60 打开就是空白。
+//
+// 路径冲突提醒：gin 同一 method 的路由树里，同一层级不能既有静态段又有 :param。
+// 这里 /survey/traverses 与 /survey/offset-imports 是同层静态段，互不相干；
+// :id 之下只有 stations/offsets/sections 三个静态子段，也没有参数段混排。
+//
+// 权限沿用 0009 已展开的 E 包基码（survey:traverse / section / tunnel / junction /
+// grade / quantity），不新增基码——新增要同步改 seed 的 packBaseCount 与断言。
+package survey
+
+import (
+	"errors"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/daoyuntech/webmine/internal/kernel/errs"
+	"github.com/daoyuntech/webmine/internal/kernel/response"
+	"github.com/daoyuntech/webmine/internal/platform/httpx"
+)
+
+// Mount 返回路由注册钩子。
+func Mount(svc *Service) httpx.MountFunc {
+	h := &handler{svc: svc}
+	return func(r *gin.Engine, mw *httpx.Middleware) {
+		g := mw.MinedGroup(r)
+
+		// 导线与测站（PG-60）
+		g.GET("/survey/traverses", mw.RequirePerm("survey:traverse:read"), h.listTraverses)
+		g.POST("/survey/traverses", mw.RequirePerm("survey:traverse:update"), h.createTraverse)
+		g.GET("/survey/traverses/:id", mw.RequirePerm("survey:traverse:read"), h.getTraverse)
+		g.DELETE("/survey/traverses/:id", mw.RequirePerm("survey:traverse:update"), h.deleteTraverse)
+		g.GET("/survey/traverses/:id/stations", mw.RequirePerm("survey:traverse:read"), h.listStations)
+
+		// 支距：单组录入即成断面（API-136）与批量导入（API-137）
+		g.GET("/survey/traverses/:id/offsets", mw.RequirePerm("survey:traverse:read"), h.listOffsets)
+		g.POST("/survey/traverses/:id/offsets", mw.RequirePerm("survey:traverse:update"), h.addOffset)
+		g.POST("/survey/offset-imports", mw.RequirePerm("survey:traverse:update"), h.importOffsets)
+
+		// 断面（API-138）。M5-2 先按导线取；PG-61 的全局筛选（按巷道/类型/内插标记）
+		// 等 M5-3 做断面页时再加 query 参数，避免现在先定死一套没人用的过滤口径。
+		g.GET("/survey/traverses/:id/sections", mw.RequirePerm("survey:section:read"), h.listSections)
+	}
+}
+
+type handler struct {
+	svc *Service
+}
+
+// ===== 响应小工具（与 geo/surface 的 http 层同构）=====
+
+func (h *handler) ok(c *gin.Context, data any) {
+	status, body := response.OK(c.GetString("requestID"), data)
+	c.JSON(status, body)
+}
+
+func (h *handler) created(c *gin.Context, data any) {
+	status, body := response.Created(c.GetString("requestID"), data)
+	c.JSON(status, body)
+}
+
+// accepted 202：异步受理。extra 里的键并进 data，前端不必先查任务再找业务 id。
+func (h *handler) accepted(c *gin.Context, taskID int64, extra map[string]any) {
+	code, body := response.Accepted(c.GetString("requestID"), taskID, 1000)
+	if m, ok := body.(map[string]any); ok {
+		if d, ok := m["data"].(map[string]any); ok {
+			for k, v := range extra {
+				d[k] = v
+			}
+		}
+	}
+	c.JSON(code, body)
+}
+
+func (h *handler) fail(c *gin.Context, err error) {
+	var e *errs.Error
+	switch {
+	case errors.As(err, &e):
+	case errors.Is(err, ErrNotFound):
+		e = errs.New(errs.CodeBadParam, "记录不存在或不属于该矿山")
+	default:
+		e = errs.New(errs.CodeInternal, "服务器内部错误")
+		e.Details = err.Error()
+	}
+	status, body := response.Fail(c.GetString("requestID"), e)
+	c.JSON(status, body)
+}
+
+func (h *handler) bindID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		h.fail(c, errs.New(errs.CodeBadParam, "路径参数 id 必须是正整数"))
+		return 0, false
+	}
+	return id, true
+}
+
+// ===== 导线 =====
+
+// listTraverses GET /survey/traverses?keyword=
+func (h *handler) listTraverses(c *gin.Context) {
+	rows, err := h.svc.ListTraverses(c.Request.Context(), httpx.MineIDOf(c), c.Query("keyword"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": rows})
+}
+
+// createTraverse POST /survey/traverses
+func (h *handler) createTraverse(c *gin.Context) {
+	var in CreateTraverseRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.CreateTraverse(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.created(c, res)
+}
+
+// getTraverse GET /survey/traverses/:id
+func (h *handler) getTraverse(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.GetTraverse(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// deleteTraverse DELETE /survey/traverses/:id
+func (h *handler) deleteTraverse(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteTraverse(c.Request.Context(), httpx.MineIDOf(c), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"deleted": true})
+}
+
+// listStations GET /survey/traverses/:id/stations
+func (h *handler) listStations(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.svc.ListStations(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": rows})
+}
+
+// ===== 支距 =====
+
+// listOffsets GET /survey/traverses/:id/offsets
+func (h *handler) listOffsets(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.svc.ListOffsets(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": rows})
+}
+
+// addOffset POST /survey/traverses/:id/offsets（API-136，同步成断面）
+func (h *handler) addOffset(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	var in OffsetRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.AddOffset(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), id, in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.created(c, res)
+}
+
+// importOffsets POST /survey/offset-imports（API-137，202）
+func (h *handler) importOffsets(c *gin.Context) {
+	var in ImportRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.StartImport(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.accepted(c, res.TaskID, map[string]any{"traverseId": res.TraverseID})
+}
+
+// ===== 断面 =====
+
+// listSections GET /survey/traverses/:id/sections
+func (h *handler) listSections(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.svc.ListSections(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": rows})
+}

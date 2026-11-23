@@ -31,6 +31,7 @@ import (
 	"github.com/daoyuntech/webmine/internal/project"
 	"github.com/daoyuntech/webmine/internal/reserve"
 	"github.com/daoyuntech/webmine/internal/surface"
+	"github.com/daoyuntech/webmine/internal/survey"
 )
 
 // geoManifestGuard 把 M2 的输入凭据查询适配成 M3 需要的端口。
@@ -145,12 +146,22 @@ func run() error {
 		})
 	surface.RegisterTask(surfaceService)
 
+	// M5 地下测量：导线/测站/支距 → 断面。文件服务读支距表，任务服务跑批量导入。
+	surveyService := survey.NewService(survey.NewRepo(db)).
+		WithFiles(fileSvc).
+		WithTask(taskService).
+		WithConfig(survey.Config{MaxImportRows: cfg.Geo.MaxImportRows})
+	survey.RegisterTask(surveyService)
+
 	r := httpx.Router(httpx.Deps{
-		Auth:    authService,
-		Task:    taskService,
-		Health:  httpx.NewHealthHandler(db, cfg.App.Env, platform.RequiredSchemaVersion),
-		Files:   httpx.NewFileHandler(fileSvc, authService, cfg.Storage.MaxBodyMB, cfg.Storage.SignTTLSec),
-		Modules: []httpx.MountFunc{project.Mount(projectService), geo.Mount(geoService), reserve.Mount(reserveService), surface.Mount(surfaceService)},
+		Auth:   authService,
+		Task:   taskService,
+		Health: httpx.NewHealthHandler(db, cfg.App.Env, platform.RequiredSchemaVersion),
+		Files:  httpx.NewFileHandler(fileSvc, authService, cfg.Storage.MaxBodyMB, cfg.Storage.SignTTLSec),
+		Modules: []httpx.MountFunc{
+			project.Mount(projectService), geo.Mount(geoService), reserve.Mount(reserveService),
+			surface.Mount(surfaceService), survey.Mount(surveyService),
+		},
 		DevMode: cfg.App.Env == "dev",
 	})
 
