@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { appRoutes } from './routes'
+import { implementedPages } from './implemented'
+
+/**
+ * 这组断言的由来（2026-11-23）：
+ *
+ * docs/10~24 曾写着「M4 B 系列全部完成」，`m4_accept.mjs` 27 步也全过——
+ * 但那是 HTTP 直调后端。用户在菜单上点 PG-51/53/54/55，看到的仍是
+ * SkeletonPage 的「本页为 M0 交付的版式骨架」。也就是说：
+ *   **后端通 ≠ 功能可用**。
+ * 所以把"哪些路由挂了真实组件"从 router/index.ts 的内联字面量抽成
+ * 可断言的 export，并在这里盯死：凡是被标记为已交付的模块，其页面必须
+ * 出现在 implementedPages 里，否则单测直接红，而不是等用户点开才发现。
+ */
+describe('implementedPages（真实页面映射）', () => {
+  it('M4 表面模型六个页面全部接入真实组件（不能回落到骨架页）', () => {
+    const m4 = appRoutes.filter((r) => r.module === 'M4')
+    expect(m4).toHaveLength(6)
+    for (const r of m4) {
+      expect(implementedPages[r.name], `${r.pg} ${r.title} 未接入真实页面`).toBeTruthy()
+      expect(typeof implementedPages[r.name]).toBe('function')
+    }
+  })
+
+  it('M1~M3 主干页面均已接入（防止重构时被误删）', () => {
+    const must = [
+      'workbench',
+      'tasks',
+      'project-list',
+      'settings-crs',
+      'geo-holes',
+      'geo-import',
+      'geo-check',
+      'geo-quality',
+      'reserve-delineate',
+      'reserve-blocks-calc',
+      'reserve-sections-calc',
+      'reserve-compare',
+      'reserve-orebody',
+    ]
+    for (const name of must) {
+      expect(implementedPages[name], name).toBeTruthy()
+    }
+  })
+
+  it('映射里的每个 key 都对应一条真实路由（改名后不留死映射）', () => {
+    const names = new Set(appRoutes.map((r) => r.name))
+    for (const key of Object.keys(implementedPages)) {
+      expect(names.has(key), `implementedPages 里的 ${key} 在路由表中不存在`).toBe(true)
+    }
+  })
+
+  it('M4 四个曾为空架子的页面都已登记（PG-51/53/54/55 专项回归）', () => {
+    for (const name of ['surface-dtm-new', 'surface-volume', 'surface-volume-layers', 'surface-balance']) {
+      expect(implementedPages[name], `${name} 仍是空架子`).toBeTruthy()
+    }
+  })
+})

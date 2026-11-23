@@ -320,6 +320,71 @@ export async function requestBlob(url: string, options: RequestOptions = {}): Pr
   return { blob, filename: parseFilename(res.headers.get('Content-Disposition')) }
 }
 
+/** 上传成功的文件元信息（与后端 file.FileView 的常用字段对齐） */
+export interface UploadedFile {
+  id: number
+  originalName: string
+  purpose: string
+  sizeBytes: number
+  sha256: string
+}
+
+/**
+ * 小文件直传（POST /files，multipart）。
+ *
+ * 两个必须遵守的服务端约定：
+ *   ① 普通字段（purpose/bizType/sha256）必须排在 file **之前**——服务端是流式
+ *      MultipartReader，读到 file 就 `break` 了，后面的字段永远读不到；
+ *   ② 不能手写 Content-Type，浏览器要自己带 boundary，手写会让整个请求解析失败。
+ *
+ * 上限由后端的 purpose 规则决定（geo_import 200 MB / other 8 MB），
+ * 超限会在服务端回 90004，这里不重复判，避免两处阈值不一致。
+ */
+export async function uploadFileApi(
+  file: File,
+  opts: { purpose: string; bizType?: string; mineId: number },
+): Promise<UploadedFile> {
+  if (!accessToken && readStored().refreshToken) {
+    await refreshSession()
+  }
+  const form = new FormData()
+  form.append('purpose', opts.purpose)
+  if (opts.bizType) form.append('bizType', opts.bizType)
+  form.append('file', file)
+
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/files`, {
+      method: 'POST',
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        'X-Mine-Id': String(opts.mineId),
+      },
+      body: form,
+    })
+  } catch {
+    throw new ApiError('上传失败：网络异常或文件过大导致连接中断', -1, 0)
+  }
+
+  const json = (await res.json().catch(() => ({}))) as {
+    data?: UploadedFile
+    error?: { code: number; message: string; detail?: unknown; traceId?: string }
+  }
+  if (!res.ok || json.error) {
+    const code = json.error?.code ?? res.status
+    if (res.status === 401) handleUnauthorized()
+    throw new ApiError(
+      json.error?.message || `上传失败（HTTP ${res.status}）`,
+      code,
+      res.status,
+      json.error?.detail,
+      json.error?.traceId,
+    )
+  }
+  if (!json.data) throw new ApiError('上传成功但服务端未返回文件信息', -1, res.status)
+  return json.data
+}
+
 /** 解析 Content-Disposition：优先取 RFC 5987 的 filename*，退化为 filename，最后给默认名。 */
 export function parseFilename(header: string | null): string {
   if (!header) return 'export.xlsx'

@@ -10,7 +10,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Mountain, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Mountain, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { DialogRoot } from 'reka-ui'
 import {
   Badge,
@@ -42,6 +42,7 @@ const loadError = ref('')
 const pendingDelete = ref<DtmView | null>(null)
 const deleting = ref(false)
 const canDelete = hasPermission('surface:dtm:delete')
+const canRun = hasPermission('surface:dtm:run')
 
 const STATUS: Record<
   string,
@@ -125,6 +126,9 @@ onMounted(load)
     >
       <template #icon><Mountain class="size-5 text-primary" /></template>
       <template #actions>
+        <Button v-if="canRun" size="sm" @click="router.push({ name: 'surface-dtm-new' })">
+          <Plus class="mr-1 size-3.5" />新建 DTM
+        </Button>
         <Button variant="outline" size="sm" :disabled="loading" @click="load">
           <RefreshCw class="mr-1 size-3.5" :class="{ 'animate-spin': loading }" />刷新
         </Button>
@@ -137,7 +141,7 @@ onMounted(load)
       <EmptyState
         v-else-if="!loading && rows.length === 0"
         title="还没有可用的 DTM"
-        description="DTM 由点集构网生成，构网向导（PG-51）尚未接入。可以先用验收脚本 scripts/qa/m4_accept.mjs 造一份示例地形，再回到本页查看三维效果。"
+        description="DTM 由点集构网生成。点「新建 DTM」进入生成向导：先导入地表散点（CSV/CASS）或直接用钻孔孔口，再设置构网参数。"
       />
 
       <Table v-else>
