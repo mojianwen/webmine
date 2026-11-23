@@ -178,6 +178,9 @@ const (
 	CodeSolidSelfInt = 70003 // 实体自交
 	CodeFakeExit     = 70004 // 假出口未处理
 	CodeSectionFew   = 70005 // 断面数不足 3 无法构网
+	// 70009：断面参数非法（ALG-20 步骤 1「失败报 70009 并指出字段」）。
+	// 取值来自设计 8.6，70006~70008 设计未定义，不占位以免以后撞号。
+	CodeSectionParam = 70009 // 断面参数非法（B / h₁ / f / B₂ / arc_segments 越界）
 )
 
 // 80xxx 报表出图
@@ -292,6 +295,13 @@ func HTTPStatus(code int) int {
 		code == CodeImportParse, code == CodeLayerSemantic,
 		code == CodeLayerSum, code == CodeVolumeSampleGap,
 		code == CodeVolumeCross:
+		return http.StatusBadRequest
+	// 70xxx 测量与巷道：整段都是"改数据 / 改参数重做"，不是"资源不存在"。
+	//
+	// 断面未闭合、步距非单调、实体自交、断面数不足、参数越界——处置动作全是
+	// 让用户回去改输入。落进默认的 404 会让前端把"轮廓没闭合"读成"断面被删了"，
+	// 60xxx 已经踩过同一个坑（见上面那段注释），这里整段显式给 400。
+	case code >= 70000 && code < 71000:
 		return http.StatusBadRequest
 	// 90xxx 任务与文件：按设计附录 A.9 逐条映射，不能一律 503
 	case code == CodeTaskNotFound:

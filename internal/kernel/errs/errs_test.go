@@ -119,3 +119,26 @@ func TestSectionCodeNotAliased(t *testing.T) {
 			CodeSectionTooFew, CodeSectionFew)
 	}
 }
+
+// TestHTTPStatus70xxx 锁死测量与巷道段的映射（ALG-20 / ALG-21 / ALG-22 / ALG-24）。
+//
+// 这一段原来整段落进 404 兜底：70001「断面未闭合」被前端读成"断面被删了"，
+// 用户回去找对象而实际要改的是轮廓——处置方向完全错。全部归 400。
+func TestHTTPStatus70xxx(t *testing.T) {
+	cases := []struct {
+		code int
+		want int
+	}{
+		{CodeSectionOpen2, http.StatusBadRequest},
+		{CodeStepNonMono, http.StatusBadRequest},
+		{CodeSolidSelfInt, http.StatusBadRequest},
+		{CodeFakeExit, http.StatusBadRequest},
+		{CodeSectionFew, http.StatusBadRequest},
+		{CodeSectionParam, http.StatusBadRequest},
+	}
+	for _, c := range cases {
+		if got := HTTPStatus(c.code); got != c.want {
+			t.Errorf("%d → %d，期望 %d", c.code, got, c.want)
+		}
+	}
+}
