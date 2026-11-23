@@ -1,0 +1,88 @@
+{
+  "base": "http://127.0.0.1:18080",
+  "mine": 1,
+  "project": 1,
+  "generatedAt": "2026-11-10T02:16:36.672Z",
+  "accounts": [
+    "qa_geo",
+    "qa_chief",
+    "qa_sur",
+    "qa_mgr",
+    "qa_imp"
+  ],
+  "password": "Admin@123456",
+  "ids": {
+    "datasetId": 4,
+    "holeIds": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "datasetVersionId": 3,
+    "cutoffSchemeId": 1,
+    "segmentIds": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+    ],
+    "blockIds": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "blockChainId": 1,
+    "sectionSeriesId": 1,
+    "sectionCalcId": 3,
+    "sectionChainId": 4,
+    "compareId": 1,
+    "versions": [
+      {
+        "id": 3,
+        "code": "RV-QA-DRAFT",
+        "status": "draft"
+      },
+      {
+        "id": 2,
+        "code": "RV-QA-BLOCK",
+        "status": "submitted"
+      },
+      {
+        "id": 1,
+        "code": "RV-QA-BOTH",
+        "status": "published"
+      }
+    ]
+  }
+}

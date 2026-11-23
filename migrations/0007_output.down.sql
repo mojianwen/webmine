@@ -1,0 +1,5 @@
+-- 回退 0007_output（逆序）
+DROP TABLE IF EXISTS drw_drawing CASCADE;
+DROP TABLE IF EXISTS drw_frame CASCADE;
+DROP TABLE IF EXISTS rpt_export CASCADE;
+DROP TABLE IF EXISTS rpt_template CASCADE;

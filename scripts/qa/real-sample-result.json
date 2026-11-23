@@ -1,0 +1,69 @@
+{
+  "base": "http://127.0.0.1:8080",
+  "mine": 1,
+  "project": 2,
+  "dataset": 5,
+  "steps": [
+    {
+      "title": "1) 真实数据集体检（42 孔 / 品位 / 测斜）"
+    },
+    {
+      "title": "2) 从钻孔孔口建点集（sourceType=hole_collar）"
+    },
+    {
+      "title": "3) 建 DTM（TIN 散点构网）"
+    },
+    {
+      "title": "4) 工业指标方案（铁矿 TFe，边界 20 / 工业 25）"
+    },
+    {
+      "title": "5) 圈矿（ALG-08，grade 法）"
+    },
+    {
+      "title": "6) 块段划分（Voronoi：面积之和 = 孔口凸包）"
+    },
+    {
+      "title": "7) 块段计算（ALG-10 / ALG-15）"
+    },
+    {
+      "title": "8) 底板高程回填（B-06：无中段时按矿段推算）"
+    },
+    {
+      "title": "9) 三维块段棱柱（S3 接口）"
+    },
+    {
+      "title": "10) 土方平衡（对真实地表求挖填平衡标高）"
+    }
+  ],
+  "bbox": {
+    "e": [
+      1967.967,
+      2522.92
+    ],
+    "n": [
+      4637.745,
+      5248.111
+    ],
+    "z": [
+      256,
+      319.485
+    ]
+  },
+  "coordinateDomain": "local",
+  "preSegments": 32,
+  "blockChainId": 18,
+  "tonnage": 31618587.15991899,
+  "prismCount": 32,
+  "prismUnlocated": 0,
+  "balance": {
+    "elevation": "283.651",
+    "clip": "903832.615820",
+    "fill": "906170.884085",
+    "iterations": 9,
+    "errorPct": 0.1292,
+    "area": 170503.044405
+  },
+  "holes": 42,
+  "segments": 32,
+  "blocks": 32
+}

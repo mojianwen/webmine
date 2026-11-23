@@ -10,13 +10,13 @@ package geom
 
 // MeshChunk DTM 三角网分块（每块 ≤5 万面，按 500m×500m 切分）。
 type MeshChunk struct {
-	ID        string `json:"id"`
-	VertexCount int  `json:"vertexCount"`
-	FaceCount   int  `json:"faceCount"`
+	ID          string `json:"id"`
+	VertexCount int    `json:"vertexCount"`
+	FaceCount   int    `json:"faceCount"`
 }
 
 // VolumeResult 体积算量结果封装。
 type VolumeResult struct {
-	Volume  float64 `json:"volume"`  // 实体体积（ST_Volume，m³）
-	Area    float64 `json:"area"`    // 三维表面积（ST_3DArea，m²）
+	Volume float64 `json:"volume"` // 实体体积（ST_Volume，m³）
+	Area   float64 `json:"area"`   // 三维表面积（ST_3DArea，m²）
 }

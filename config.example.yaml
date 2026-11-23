@@ -1,0 +1,94 @@
+# webMine 配置样例（依据《系统概要设计说明书》2.7.3）
+#
+# 使用方式：
+#   cp config.example.yaml config.yaml           # 开发
+#   cp config.example.yaml config.prod.yaml      # 生产（不入代码库）
+#
+# 生效优先级：环境变量 > config.prod.yaml > config.yaml > 内置默认值
+# 环境变量命名：WEBMINE_ + 键名点换下划线 + 全大写
+#   db.rlsEnabled          → WEBMINE_DB_RLS_ENABLED
+#   server.maxBodyMB       → WEBMINE_SERVER_MAX_BODY_MB
+#   auth.accessTTL         → WEBMINE_AUTH_ACCESS_TTL
+#
+# 两类配置的分工（不要混）：
+#   - 本文件：部署期才变、运维改、改完重启（端口/连接串/密钥/目录/worker 数）
+#   - sys_setting 表：业务口径、管理员在界面上改、立即生效（圈矿指标/外推倍数/两法容差）
+
+app:
+  env: prod                 # dev | test | prod
+
+server:
+  port: 8080                # 默认对外唯一入口
+  mode: release             # release | debug（dev 才开 pprof）
+  readTimeout: 60s
+  writeTimeout: 300s        # 写超时给大文件导出留余量
+  maxBodyMB: 512
+  enableCORS: false         # 内网同源，默认关
+  tlsCert: ""               # 与 tlsKey 同时非空才启用 HTTPS
+  tlsKey: ""
+  metricsEnabled: false
+  webDist: ./web/dist       # 前端产物目录（Go 直接托管）
+
+db:
+  dsn: postgres://postgres:CHANGE_ME@localhost:5432/webmine?sslmode=disable
+  maxOpen: 40
+  maxIdle: 10
+  slowThresholdMS: 500
+  rlsEnabled: false         # 一期未建 RLS 策略，等 0002+ 表就位后再开
+
+storage:
+  driver: local             # local | minio（单机形态默认 local，不引对象存储）
+  localRoot: ./data         # 物理文件在 {localRoot}/files，分片在 {localRoot}/_upload
+  partTTLHours: 24          # 未完成分片与上传会话的保留时长（超时由后台每小时清理）
+  partSizeMB: 8             # 分片大小，与 7.5.1 的 partSize 对齐
+  maxBodyMB: 512            # 单请求体硬上限（对应 10002 请求体过大）
+  signTTLSec: 300           # 签名下载链接默认有效期，上限 600
+  minio:                    # driver=minio 时以下四项必填，启动即校验
+    endpoint: 127.0.0.1:9000
+    accessKey: ""
+    secretKey: ""
+    bucket: webmine
+    region: ""
+    useSSL: false
+
+redis:
+  enabled: false            # 关闭时降级直查 PG
+  addr: 127.0.0.1:6379
+
+auth:
+  accessTTL: 30m
+  refreshTTL: 168h
+  secret: ""                # 必填，≥32 字符；建议用 WEBMINE_AUTH_SECRET 注入
+  loginFailLimit: 5
+  lockMinutes: 10
+
+task:
+  workers: 8
+  maxAttempts: 3
+  pollIntervalMS: 500
+  retainDays: 90
+
+log:
+  level: info
+  dir: ./logs
+  maxSizeMB: 100
+  maxBackups: 30
+  alertFile: ./logs/alert.log
+
+backup:
+  dir: ./backup             # 必须与 db 数据目录、storage.localRoot 不同目录
+
+geo:
+  defaultDatumMethod: min_curvature   # min_curvature | tangent
+  maxDtmPoints: 5000000
+  dtmChunkSize: 50000
+  maxImportRows: 50000
+  volumeDiffThreshold: 0.03
+
+reserve:
+  compareThreshold: 0.05
+
+output:
+  drawingTimeoutSec: 30
+  exportRetainDays: 7
+  draftWatermark: true

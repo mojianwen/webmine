@@ -2,8 +2,6 @@
 package httpx
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 
 	"github.com/daoyuntech/webmine/internal/kernel/response"
@@ -26,9 +24,4 @@ func (h *DemoHandler) MonitorSummary(c *gin.Context) {
 		"updatedAt": "2026-11-07T21:00:00+08:00",
 	})
 	c.JSON(status, body)
-}
-
-// Health GET /health —— 健康检查（无鉴权）。
-func (h *DemoHandler) Health(c *gin.Context) {
-	c.JSON(http.StatusOK, map[string]any{"status": "ok"})
 }

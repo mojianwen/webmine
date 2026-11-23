@@ -1,0 +1,1249 @@
+{
+  "base": "http://127.0.0.1:18080",
+  "generatedAt": "2026-11-22T04:56:20.488Z",
+  "total": 136,
+  "pass": 78,
+  "fail": 0,
+  "skip": 58,
+  "groups": {
+    "AUTH": {
+      "pass": 7,
+      "fail": 0,
+      "skip": 5
+    },
+    "PLAT": {
+      "pass": 5,
+      "fail": 0,
+      "skip": 3
+    },
+    "M1": {
+      "pass": 7,
+      "fail": 0,
+      "skip": 4
+    },
+    "M2": {
+      "pass": 17,
+      "fail": 0,
+      "skip": 8
+    },
+    "M3A": {
+      "pass": 10,
+      "fail": 0,
+      "skip": 8
+    },
+    "M3B": {
+      "pass": 9,
+      "fail": 0,
+      "skip": 10
+    },
+    "M3C": {
+      "pass": 9,
+      "fail": 0,
+      "skip": 8
+    },
+    "M3D": {
+      "pass": 10,
+      "fail": 0,
+      "skip": 8
+    },
+    "ROB": {
+      "pass": 4,
+      "fail": 0,
+      "skip": 4
+    }
+  },
+  "defects": [],
+  "manual": [
+    {
+      "id": "TC-AUTH-03",
+      "name": "连续错 5 次锁定（20013）——避免锁号，标记人工"
+    },
+    {
+      "id": "TC-AUTH-07",
+      "name": "qa_geo 审批 → 50010（无 submitted 版本，跳过）"
+    },
+    {
+      "id": "TC-AUTH-08",
+      "name": "qa_chief 审批通过（无 submitted 版本，跳过）"
+    },
+    {
+      "id": "TC-AUTH-11",
+      "name": "改密后旧会话失效——需改回密码，标记人工"
+    },
+    {
+      "id": "TC-AUTH-12",
+      "name": "前端静默刷新——纯前端 token 轮换，标记人工"
+    },
+    {
+      "id": "TC-PLAT-04",
+      "name": "任务取消/重试——需 running 任务，标记人工"
+    },
+    {
+      "id": "TC-PLAT-06",
+      "name": "分片上传——涉及 init/parts/complete 多步，标记人工或后续补"
+    },
+    {
+      "id": "TC-PLAT-07",
+      "name": "签名下载——需先有文件 + 等 600s 过期，标记人工"
+    },
+    {
+      "id": "TC-M1-02",
+      "name": "新建项目自动取号/降级——改全局状态，标记人工"
+    },
+    {
+      "id": "TC-M1-04",
+      "name": "归档项目——改状态，标记人工"
+    },
+    {
+      "id": "TC-M1-07",
+      "name": "坐标系被引用不可改（30002）——需构造引用关系，标记人工"
+    },
+    {
+      "id": "TC-M1-08",
+      "name": "已知点校验——需 ≥5 已知点构造，标记人工"
+    },
+    {
+      "id": "TC-M2-10",
+      "name": "Excel 导入部分失败——需真实 Excel，标记人工"
+    },
+    {
+      "id": "TC-M2-11",
+      "name": "CAD/CASS 导入——需 DXF/点位文件，标记人工"
+    },
+    {
+      "id": "TC-M2-13",
+      "name": "忽略问题——issue 结构待探测，标记人工"
+    },
+    {
+      "id": "TC-M2-14",
+      "name": "特高品位预演——需构造方案，标记人工"
+    },
+    {
+      "id": "TC-M2-15",
+      "name": "特高品位应用——需构造方案，标记人工"
+    },
+    {
+      "id": "TC-M2-19",
+      "name": "组合样品——需构造方案，标记人工"
+    },
+    {
+      "id": "TC-M2-24",
+      "name": "版本回滚——改数据，标记人工"
+    },
+    {
+      "id": "TC-M2-25",
+      "name": "锁定版本——改状态，标记人工"
+    },
+    {
+      "id": "TC-M3A-08",
+      "name": "圈矿 0 段（50021）——需临时改指标，标记人工"
+    },
+    {
+      "id": "TC-M3A-09",
+      "name": "覆盖策略 reject——会造冲突数据，标记人工"
+    },
+    {
+      "id": "TC-M3A-12",
+      "name": "改边界——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3A-13",
+      "name": "改边界重叠（50023）——需构造重叠，标记人工"
+    },
+    {
+      "id": "TC-M3A-14",
+      "name": "矿段拆分——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3A-15",
+      "name": "拆分越界（10001）——标记人工"
+    },
+    {
+      "id": "TC-M3A-16",
+      "name": "矿段合并——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3A-17",
+      "name": "历史段不挡新圈——需重圈，标记人工"
+    },
+    {
+      "id": "TC-M3B-02",
+      "name": "手工布块坐标解析——需画布交互，标记人工"
+    },
+    {
+      "id": "TC-M3B-04",
+      "name": "块段重叠回滚（50001）——需构造重叠坐标，标记人工"
+    },
+    {
+      "id": "TC-M3B-05",
+      "name": "共边不误判——需构造共边块，标记人工"
+    },
+    {
+      "id": "TC-M3B-07",
+      "name": "块号重复加后缀——标记人工"
+    },
+    {
+      "id": "TC-M3B-08",
+      "name": "覆盖校验——需目标面积参数，标记人工"
+    },
+    {
+      "id": "TC-M3B-09",
+      "name": "配对错误（50022）——需构造错误配对，标记人工"
+    },
+    {
+      "id": "TC-M3B-11",
+      "name": "缺单位系数（50031）——需清空单位方案，标记人工"
+    },
+    {
+      "id": "TC-M3B-15",
+      "name": "合并块段——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3B-16",
+      "name": "分解块段——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3B-19",
+      "name": "打印/存 PDF——纯前端打印，标记人工"
+    },
+    {
+      "id": "TC-M3C-05",
+      "name": "夹石扣减（净面积）——需画布交互，标记人工"
+    },
+    {
+      "id": "TC-M3C-07",
+      "name": "尖灭到点——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3C-09",
+      "name": "未闭合禁止计算（50004）——需未闭合轮廓，标记人工"
+    },
+    {
+      "id": "TC-M3C-12",
+      "name": "公式锁定无理由（50026）——需锁定策略，标记人工"
+    },
+    {
+      "id": "TC-M3C-13",
+      "name": "逐段累计自检（50025）——需计算书，标记人工"
+    },
+    {
+      "id": "TC-M3C-15",
+      "name": "口径不一致（50030）——需改体重，标记人工"
+    },
+    {
+      "id": "TC-M3C-16",
+      "name": "差异说明必填（50012）——需构造大差异，标记人工"
+    },
+    {
+      "id": "TC-M3C-17",
+      "name": "说明补充——标记人工"
+    },
+    {
+      "id": "TC-M3D-06",
+      "name": "草稿复用（覆盖）——改数据，标记人工"
+    },
+    {
+      "id": "TC-M3D-07",
+      "name": "提交审批 draft→submitted——改状态，标记人工"
+    },
+    {
+      "id": "TC-M3D-08",
+      "name": "重复提交（无 submitted）"
+    },
+    {
+      "id": "TC-M3D-09",
+      "name": "驳回 → draft（改状态）——标记人工"
+    },
+    {
+      "id": "TC-M3D-10",
+      "name": "驳回理由过短（10001）——标记人工"
+    },
+    {
+      "id": "TC-M3D-11",
+      "name": "审批通过 → approved（改状态）——标记人工"
+    },
+    {
+      "id": "TC-M3D-12",
+      "name": "发布 → published 只读——标记人工"
+    },
+    {
+      "id": "TC-M3D-16",
+      "name": "并发审批（10005）——需并发，标记人工"
+    },
+    {
+      "id": "TC-ROB-02",
+      "name": "刷新保持——纯前端状态，标记人工"
+    },
+    {
+      "id": "TC-ROB-05",
+      "name": "大数字精度——需构造 6 位小数，标记人工"
+    },
+    {
+      "id": "TC-ROB-06",
+      "name": "并发重复点击——需并发，标记人工"
+    },
+    {
+      "id": "TC-ROB-08",
+      "name": "服务重启后一致——需重启，标记人工"
+    }
+  ],
+  "cases": [
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-01",
+      "name": "正确登录（qa_geo → QA 地质技术员）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-02",
+      "name": "密码错误 → 20001",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-03",
+      "name": "连续错 5 次锁定（20013）——避免锁号，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-04",
+      "name": "未登录直访 → 401",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-05",
+      "name": "qa_sur 写储量（圈矿）→ 20010",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-06",
+      "name": "qa_mgr 写操作 → 20010",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-07",
+      "name": "qa_geo 审批 → 50010（无 submitted 版本，跳过）",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-08",
+      "name": "qa_chief 审批通过（无 submitted 版本，跳过）",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-09",
+      "name": "跨矿 X-Mine-Id=9999 → 20011",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-10",
+      "name": "登出后 refresh token 失效（20003）",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-11",
+      "name": "改密后旧会话失效——需改回密码，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "AUTH",
+      "id": "TC-AUTH-12",
+      "name": "前端静默刷新——纯前端 token 轮换，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-01",
+      "name": "工作台监控摘要",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-02",
+      "name": "任务列表",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-03",
+      "name": "任务事件流",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-04",
+      "name": "任务取消/重试——需 running 任务，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-05",
+      "name": "小文件直传 → fileId",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-06",
+      "name": "分片上传——涉及 init/parts/complete 多步，标记人工或后续补",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-07",
+      "name": "签名下载——需先有文件 + 等 600s 过期，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "PLAT",
+      "id": "TC-PLAT-08",
+      "name": "不存在的接口 → {error:{code:10004}} + 404",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-01",
+      "name": "项目列表含 P2026001",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-02",
+      "name": "新建项目自动取号/降级——改全局状态，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-03",
+      "name": "空名称新建 → 10001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-04",
+      "name": "归档项目——改状态，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-05",
+      "name": "坐标系列表（9 条种子）",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-06",
+      "name": "坐标系新建 EPSG 4543",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-07",
+      "name": "坐标系被引用不可改（30002）——需构造引用关系，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-08",
+      "name": "已知点校验——需 ≥5 已知点构造，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-09",
+      "name": "高程基准列表",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-10",
+      "name": "图层列表",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M1",
+      "id": "TC-M1-11",
+      "name": "单位方案含 STD-GT-T",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-01",
+      "name": "钻孔库 12 孔",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-02",
+      "name": "单孔详情（55 样品 + 轨迹 3 点）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-03",
+      "name": "直孔倾角 -89 → 10001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-04",
+      "name": "样品区间重叠 → 40002",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-05",
+      "name": "孔号重复 → 40001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-06",
+      "name": "深度倒挂 60~58 → 40015",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-07",
+      "name": "品位 -1 → 40004",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-08",
+      "name": "正常新增一孔 ZK13",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-09",
+      "name": "Excel 导入缺映射 → 40007 类",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-10",
+      "name": "Excel 导入部分失败——需真实 Excel，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-11",
+      "name": "CAD/CASS 导入——需 DXF/点位文件，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-12",
+      "name": "数据检查生成批次",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-13",
+      "name": "忽略问题——issue 结构待探测，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-14",
+      "name": "特高品位预演——需构造方案，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-15",
+      "name": "特高品位应用——需构造方案，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-16",
+      "name": "基本统计（Au，≥600 样品）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-17",
+      "name": "分区统计（岩性）",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-18",
+      "name": "非法维度 segment → 10001",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-19",
+      "name": "组合样品——需构造方案，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-20",
+      "name": "质量报告（六维评分）",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-21",
+      "name": "版本列表",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-22",
+      "name": "新建版本 v+n",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-23",
+      "name": "版本对比（from/to 升序）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-24",
+      "name": "版本回滚——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M2",
+      "id": "TC-M2-25",
+      "name": "锁定版本——改状态，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-01",
+      "name": "指标方案含 QA-CS-AU",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-02",
+      "name": "边界>工业 → 50020",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-03",
+      "name": "夹石互斥（最大夹石 5 > 剔除 4）→ 50020",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-04",
+      "name": "倾角 0 → 50024",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-05",
+      "name": "体重 2700 → 50024",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-06",
+      "name": "未保存预演",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-07",
+      "name": "圈矿 25 段",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-08",
+      "name": "圈矿 0 段（50021）——需临时改指标，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-09",
+      "name": "覆盖策略 reject——会造冲突数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-10",
+      "name": "矿段列表分页",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-11",
+      "name": "矿段详情含理由链",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-12",
+      "name": "改边界——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-13",
+      "name": "改边界重叠（50023）——需构造重叠，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-14",
+      "name": "矿段拆分——改数据，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-15",
+      "name": "拆分越界（10001）——标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-16",
+      "name": "矿段合并——改数据，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-17",
+      "name": "历史段不挡新圈——需重圈，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3A",
+      "id": "TC-M3A-18",
+      "name": "零矿段 → items=[] 非 null",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-01",
+      "name": "块段列表（QA-B1~B4）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-02",
+      "name": "手工布块坐标解析——需画布交互，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-03",
+      "name": "顶点不足（2 点）→ 拒绝（50001/50024）",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-04",
+      "name": "块段重叠回滚（50001）——需构造重叠坐标，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-05",
+      "name": "共边不误判——需构造共边块，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-06",
+      "name": "tin 来源拒绝 → 50024",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-07",
+      "name": "块号重复加后缀——标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-08",
+      "name": "覆盖校验——需目标面积参数，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-09",
+      "name": "配对错误（50022）——需构造错误配对，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-10",
+      "name": "块段计算吨位 > 0（summary.totalTonnage）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-11",
+      "name": "缺单位系数（50031）——需清空单位方案，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-12",
+      "name": "无块段计算 → 拒绝",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-13",
+      "name": "加权品位存在（avgGrade）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-14",
+      "name": "分类别汇总自检（Σ==total）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-15",
+      "name": "合并块段——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-16",
+      "name": "分解块段——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-17",
+      "name": "计算链含断面链",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-18",
+      "name": "报告表（成果 + 结算表）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3B",
+      "id": "TC-M3B-19",
+      "name": "打印/存 PDF——纯前端打印，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-01",
+      "name": "系列列表含 QA 0线系列",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-02",
+      "name": "间距 200 条数不足 → 10001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-03",
+      "name": "方位 360 → 10001",
+      "status": "pass",
+      "prio": "P2"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-04",
+      "name": "断面轮廓（3 条已画）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-05",
+      "name": "夹石扣减（净面积）——需画布交互，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-06",
+      "name": "自交多边形 → 50007",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-07",
+      "name": "尖灭到点——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-08",
+      "name": "外推 200 → 50005",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-09",
+      "name": "未闭合禁止计算（50004）——需未闭合轮廓，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-10",
+      "name": "断面计算（4 段明细）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-11",
+      "name": "无矿末段 skipped（不 500）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-12",
+      "name": "公式锁定无理由（50026）——需锁定策略，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-13",
+      "name": "逐段累计自检（50025）——需计算书，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-14",
+      "name": "两法对比（差异率 +183.65%）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-15",
+      "name": "口径不一致（50030）——需改体重，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-16",
+      "name": "差异说明必填（50012）——需构造大差异，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3C",
+      "id": "TC-M3C-17",
+      "name": "说明补充——标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-01",
+      "name": "成果列表 3 条",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-02",
+      "name": "成果详情（两法对照）",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-03",
+      "name": "主口径吨位 > 0",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-04",
+      "name": "两法链都有选项",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-05",
+      "name": "编号含空格 → 10001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-06",
+      "name": "草稿复用（覆盖）——改数据，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-07",
+      "name": "提交审批 draft→submitted——改状态，标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-08",
+      "name": "重复提交（无 submitted）",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-09",
+      "name": "驳回 → draft（改状态）——标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-10",
+      "name": "驳回理由过短（10001）——标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-11",
+      "name": "审批通过 → approved（改状态）——标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-12",
+      "name": "发布 → published 只读——标记人工",
+      "status": "skip",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-13",
+      "name": "已发布不可改 → 10005",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-14",
+      "name": "草稿导出带水印",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-15",
+      "name": "已发布导出无水印",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-16",
+      "name": "并发审批（10005）——需并发，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-17",
+      "name": "断面链填到 blockChainId → 10001",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "M3D",
+      "id": "TC-M3D-18",
+      "name": "空集合 → items=[] 非 null",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-01",
+      "name": "空数据 → items=[] 不白屏",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-02",
+      "name": "刷新保持——纯前端状态，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-03",
+      "name": "qa_sur 越权圈矿 → 20010",
+      "status": "pass",
+      "prio": "P0"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-04",
+      "name": "size=99999/page=-1 → 兜住不 500",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-05",
+      "name": "大数字精度——需构造 6 位小数，标记人工",
+      "status": "skip",
+      "prio": "P2"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-06",
+      "name": "并发重复点击——需并发，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-07",
+      "name": "中文特殊字符保存",
+      "status": "pass",
+      "prio": "P1"
+    },
+    {
+      "group": "ROB",
+      "id": "TC-ROB-08",
+      "name": "服务重启后一致——需重启，标记人工",
+      "status": "skip",
+      "prio": "P1"
+    }
+  ],
+  "conclusion": {
+    "p0Fail": 0,
+    "p1Fail": 0,
+    "passable": true
+  }
+}

@@ -14,6 +14,12 @@ export interface MonitorSummary {
   updatedAt: string
 }
 
+export interface MeResult {
+  id: number
+  username: string
+  permissions: string[]
+}
+
 export function loginApi(username: string, password: string) {
   return request<LoginResult>('/auth/login', { method: 'POST', data: { username, password } })
 }
@@ -22,4 +28,27 @@ export function monitorSummary(mineId: number) {
   return request<MonitorSummary>('/monitor/summary', {
     headers: { 'X-Mine-Id': String(mineId) },
   })
+}
+
+/** 登出：服务端作废 refresh（access 自然过期） */
+export function logoutApi() {
+  return request<{ ok: boolean }>('/auth/logout', { method: 'POST' })
+}
+
+/** 当前用户与权限码：刷新页面后用它校准会话（access 失效时请求层会自动刷新） */
+export function meApi() {
+  return request<MeResult>('/auth/me')
+}
+
+/** 改密：成功后所有旧 token 立即失效，需重新登录 */
+export function changePasswordApi(oldPassword: string, newPassword: string) {
+  return request<{ ok: boolean; mustRelogin: boolean }>('/auth/change-password', {
+    method: 'POST',
+    data: { oldPassword, newPassword },
+  })
+}
+
+/** 当前用户被授权的矿山 ID 列表（矿山切换器） */
+export function myMinesApi() {
+  return request<{ items: number[] }>('/auth/mines')
 }

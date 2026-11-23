@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { PanelLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
+import { ChevronDown, PanelLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { cn } from '@mo/components/lib/utils'
 
 /**
@@ -24,7 +24,7 @@ export interface MenuGroup {
   items: MenuItem[]
 }
 
-defineProps<{
+const props = defineProps<{
   menuGroups: MenuGroup[]
 }>()
 
@@ -53,6 +53,70 @@ watch(
 function isActive(path: string) {
   return route.path === path || (path !== '/' && route.path.startsWith(path))
 }
+
+// ===== 分组折叠 =====
+/**
+ * 记住用户收起了哪些分组。
+ *
+ * 存 label 不存下标：以后往 routeGroups 里插一个新分组，下标会整体错位、状态静默串位；
+ * label 是稳定的业务标识，对不上就自然忽略。
+ */
+const GROUP_STATE_KEY = 'webmine.menu.collapsedGroups'
+
+function loadCollapsedGroups(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(GROUP_STATE_KEY) ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((x): x is string => typeof x === 'string')
+  } catch {
+    // 隐私模式 / 存储被禁用 / 存量脏数据：一律当"全部展开"。
+    // 不能因为读不了一次 localStorage 就让整个侧边栏打不开。
+    return []
+  }
+}
+
+const collapsedGroups = ref<string[]>(loadCollapsedGroups())
+
+function persistCollapsedGroups() {
+  try {
+    localStorage.setItem(GROUP_STATE_KEY, JSON.stringify(collapsedGroups.value))
+  } catch {
+    // 存不下不影响本次会话（内存里已经生效）
+  }
+}
+
+/** 侧栏整体收起（只剩图标）时不显示分组标题，此时忽略分组折叠：否则用户既看不到菜单项，也找不到展开按钮。 */
+const compactSidebar = computed(() => collapsed.value && !isMobile.value)
+
+function isGroupCollapsed(label?: string) {
+  if (!label || compactSidebar.value) return false
+  return collapsedGroups.value.includes(label)
+}
+
+function toggleGroup(label: string) {
+  const i = collapsedGroups.value.indexOf(label)
+  if (i >= 0) collapsedGroups.value.splice(i, 1)
+  else collapsedGroups.value.push(label)
+  persistCollapsedGroups()
+}
+
+/**
+ * 切到某个分组里的页面时自动展开该组。
+ * 否则用户点进某个页面、菜单里那一组却还收着，会以为没导航成功。
+ */
+watch(
+  () => route.path,
+  () => {
+    const owner = props.menuGroups.find((g) => g.items.some((m) => isActive(m.path)))
+    if (!owner?.label) return
+    const i = collapsedGroups.value.indexOf(owner.label)
+    if (i >= 0) {
+      collapsedGroups.value.splice(i, 1)
+      persistCollapsedGroups()
+    }
+  },
+  { immediate: true },
+)
 
 const asideCls = computed(() =>
   cn(
@@ -93,7 +157,7 @@ const mainCls = computed(() =>
       <div class="shrink-0">
         <div class="flex h-14 items-center justify-center gap-2 font-semibold">
           <slot name="logo" />
-          <span class="truncate"><slot name="logo-text" /></span>
+          <span v-if="!collapsed || isMobile" class="truncate"><slot name="logo-text" /></span>
         </div>
         <div class="px-3 pb-3" :class="collapsed && !isMobile ? 'hidden' : ''">
           <slot name="sidebar-top" />
@@ -102,14 +166,33 @@ const mainCls = computed(() =>
 
       <!-- 分组菜单 -->
       <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-3" aria-label="主导航">
-        <div v-for="(group, gi) in menuGroups" :key="gi">
+        <div v-for="(group, gi) in menuGroups" :key="group.label ?? gi">
+          <button
+            v-if="group.label && !compactSidebar"
+            type="button"
+            class="mb-1 flex w-full items-center gap-1 rounded px-2 py-1 text-xs font-medium text-muted-foreground/70 transition-colors hover:bg-background/70 hover:text-foreground"
+            :aria-expanded="!isGroupCollapsed(group.label)"
+            :aria-controls="`menu-group-${gi}`"
+            :title="isGroupCollapsed(group.label) ? `展开「${group.label}」` : `收起「${group.label}」`"
+            @click="toggleGroup(group.label)"
+          >
+            <ChevronDown
+              class="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+              :class="isGroupCollapsed(group.label) ? '-rotate-90' : ''"
+            />
+            <span class="truncate">{{ group.label }}</span>
+            <span class="ml-auto shrink-0 tabular-nums text-[10px] opacity-60">
+              {{ group.items.length }}
+            </span>
+          </button>
+          <!-- 侧栏整体收起时没有可点的标题，分组状态一律按展开处理 -->
           <p
-            v-if="group.label && !(collapsed && !isMobile)"
+            v-else-if="group.label"
             class="mb-1 px-2 text-xs font-medium text-muted-foreground/70"
           >
             {{ group.label }}
           </p>
-          <div class="space-y-1">
+          <div v-show="!isGroupCollapsed(group.label)" :id="`menu-group-${gi}`" class="space-y-1">
             <RouterLink
               v-for="m in group.items"
               :key="m.path"

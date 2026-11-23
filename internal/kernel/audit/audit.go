@@ -8,12 +8,12 @@ package audit
 
 // Change 行级变更记录（append-only）。
 type Change struct {
-	Table    string `json:"table"`
-	RowID    int64  `json:"rowId"`
-	Field    string `json:"field"`
-	Before   string `json:"before,omitempty"`
-	After    string `json:"after,omitempty"`
-	Version  int64  `json:"version"`
+	Table   string `json:"table"`
+	RowID   int64  `json:"rowId"`
+	Field   string `json:"field"`
+	Before  string `json:"before,omitempty"`
+	After   string `json:"after,omitempty"`
+	Version int64  `json:"version"`
 }
 
 // Recorder 审计写入接口；由数据层实现（拦截器式）。

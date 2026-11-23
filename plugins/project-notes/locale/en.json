@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Project notes",
+    "description": "Adds a Project notes entry to the sidebar that lists the workspace's Markdown files (.md and .markdown) and previews the selected file beside the list. Hidden entries, gitignored files, and common build or dependency directories are skipped, and the list is capped by the workspace file search. Reads go through the Session's workspace file access, so the workspace needs at least one Session in it; the preview is read-only and renders headings, lists, code blocks, tables, quotes, and links.",
+    "detail": "docs/DETAIL.md"
+  }
+}

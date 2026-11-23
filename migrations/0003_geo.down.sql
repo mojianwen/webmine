@@ -1,0 +1,19 @@
+-- 回退 0003_geo（逆序）
+DROP TABLE IF EXISTS geo_stat_result CASCADE;
+DROP TABLE IF EXISTS geo_quality_report CASCADE;
+DROP TABLE IF EXISTS geo_check_issue CASCADE;
+DROP TABLE IF EXISTS geo_check_batch CASCADE;
+DROP TABLE IF EXISTS geo_import_batch CASCADE;
+DROP TABLE IF EXISTS geo_field_mapping CASCADE;
+DROP TABLE IF EXISTS geo_topgrade_scheme CASCADE;
+DROP TABLE IF EXISTS geo_composite_sample CASCADE;
+DROP TABLE IF EXISTS geo_composite_scheme CASCADE;
+DROP TABLE IF EXISTS geo_sample_check CASCADE;
+DROP TABLE IF EXISTS geo_sample_density CASCADE;
+DROP TABLE IF EXISTS geo_sample_grade CASCADE;
+DROP TABLE IF EXISTS geo_sample CASCADE;
+DROP TABLE IF EXISTS geo_hole_survey CASCADE;
+DROP TABLE IF EXISTS geo_hole CASCADE;
+DROP TABLE IF EXISTS geo_dataset_change CASCADE;
+DROP TABLE IF EXISTS geo_dataset_version CASCADE;
+DROP TABLE IF EXISTS geo_dataset CASCADE;

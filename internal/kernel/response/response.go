@@ -54,3 +54,31 @@ func Fail(requestID string, e *errs.Error) (int, any) {
 		"error": ErrorBody{Code: e.Code, Message: e.Msg, Detail: e.Details, TraceID: e.TraceID},
 	}
 }
+
+// WithMeta 在成功响应上追加自定义 meta 字段（如项目新建时的 demotedProjectId）。
+//
+// 为什么不在 Meta 结构体上直接加字段：一旦为某个业务的附加信息开一个字段，
+// 后面的模块会照着加，Meta 很快变成所有模块 DTO 的杂物间。
+// 这里把 Meta 展开成 map 再合并，附加字段只出现在确实需要的那一个接口上。
+func WithMeta(body any, kv map[string]any) any {
+	m, ok := body.(map[string]any)
+	if !ok || len(kv) == 0 {
+		return body
+	}
+	meta, ok := m["meta"].(Meta)
+	if !ok {
+		return body
+	}
+	out := map[string]any{"requestId": meta.RequestID, "serverTime": meta.ServerTime}
+	if meta.PollAfterMs > 0 {
+		out["pollAfterMs"] = meta.PollAfterMs
+	}
+	if meta.ReusedTask {
+		out["reusedTask"] = true
+	}
+	for k, v := range kv {
+		out[k] = v
+	}
+	m["meta"] = out
+	return m
+}

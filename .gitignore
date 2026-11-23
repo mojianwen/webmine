@@ -16,6 +16,15 @@ dist/
 .env
 .env.*
 
+# 运行配置（含密钥与连接串，只提交 config.example.yaml）
+config.yaml
+config.prod.yaml
+
+# 运行时数据目录
+data/
+logs/
+backup/
+
 # Go
 vendor/
 
@@ -29,6 +38,16 @@ vendor/
 
 # 浏览器自动化临时文件
 .playwright-cli/
+# 临时验收实例的配置（含数据库连接串，不入库）
+.tmp-verify/
 err.yaml
 login.yaml
 ok.yaml
+
+# 本地一次性调试 / 验证产物（不入库）
+_*.txt
+_*.py
+_*.js
+.tmp_*
+.whobot-skill-update/
+.npm-cache-tmp/

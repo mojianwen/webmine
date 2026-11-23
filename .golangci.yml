@@ -1,0 +1,169 @@
+# golangci-lint 配置（M0-d：CI 第一道闸）
+#
+# ⚠ 版本要求：golangci-lint v1.62.x（v2 起配置结构变成 `version: "2"` + `linters.settings`，
+#    不能混用）。CI 里用 golangci-lint-action 显式钉版本，避免"本地能过、CI 不过"。
+#
+# ⚠ 关于 depguard：它的规则与 `internal/arch/arch.go` 里的分层校验**等价但不唯一**。
+#    真正会被 `go test ./...` 强制执行的判据⑤在 internal/arch —— 理由见那个文件开头的说明
+#    （golangci-lint 没装就完全静默，而 go test 是工具链自带能力）。
+#    两边规则必须同步改：改了分层矩阵，先改 arch.go + 它的单测，再改这里的 depguard。
+#
+# 本文件在本机未做 lint 实跑（开发机未安装 golangci-lint），
+# 首次在 CI 生效时如报配置结构不符，按 golangci-lint 版本微调即可，不影响判据⑤的成立。
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+
+linters:
+  disable-all: true
+  enable:
+    - depguard        # 分层依赖方向（核心：判据⑤的第二道闸）
+    - errcheck        # 未处理的 error
+    - govet           # 官方静态检查
+    - ineffassign     # 无效赋值
+    - staticcheck     # 静态分析主集合
+    - unused          # 未使用的标识符
+    - misspell        # 英文拼写（注释里的常见错拼）
+    - bodyclose       # http 响应体未关闭（文件下载/签名 URL 场景常犯）
+    - noctx           # 发请求不带 context（本仓库要求全链路 ctx）
+    - rowserrcheck    # sql.Rows 未检查 Err()
+    - sqlclosecheck   # sql.Rows/Stmt 未关闭
+
+linters-settings:
+  depguard:
+    rules:
+      # pkg 是最底层：只能依赖 pkg 自身 + 标准库 + 三方库
+      pkg-is-bottom:
+        list-mode: lax
+        files:
+          - "pkg/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal
+            desc: pkg 属最底层，不得依赖 internal/ 下任何包
+
+      # kernel 只能依赖 kernel 与 pkg
+      kernel-no-upward:
+        list-mode: lax
+        files:
+          - "internal/kernel/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/platform
+            desc: kernel 不得反向依赖 platform
+          - pkg: github.com/daoyuntech/webmine/internal/config
+            desc: kernel 不得依赖 config（配置在启动期注入，内核不该读配置）
+
+      # config 只管读配置，不碰业务
+      config-no-business:
+        list-mode: lax
+        files:
+          - "internal/config/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/platform
+            desc: config 不得依赖 platform
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: config 不得依赖业务模块
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: config 不得依赖业务模块
+
+      # platform 是底座：不得反向知道任何业务模块
+      platform-no-modules:
+        list-mode: lax
+        files:
+          - "internal/platform/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/project
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+          - pkg: github.com/daoyuntech/webmine/internal/surface
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+          - pkg: github.com/daoyuntech/webmine/internal/survey
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+          - pkg: github.com/daoyuntech/webmine/internal/output
+            desc: platform 不得依赖业务模块（单向依赖：模块 → 平台）
+
+      # 业务模块之间不得直连（跨模块协作走平台服务或事件）
+      geo-no-other-modules:
+        list-mode: lax
+        files:
+          - "internal/geo/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/surface
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/survey
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/output
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/project
+            desc: 模块之间不得直连
+
+      reserve-no-other-modules:
+        list-mode: lax
+        files:
+          - "internal/reserve/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/surface
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/survey
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/output
+            desc: 模块之间不得直连
+
+      surface-no-other-modules:
+        list-mode: lax
+        files:
+          - "internal/surface/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/survey
+            desc: 模块之间不得直连
+
+      survey-no-other-modules:
+        list-mode: lax
+        files:
+          - "internal/survey/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/surface
+            desc: 模块之间不得直连
+
+      output-no-other-modules:
+        list-mode: lax
+        files:
+          - "internal/output/**"
+        deny:
+          - pkg: github.com/daoyuntech/webmine/internal/geo
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/reserve
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/surface
+            desc: 模块之间不得直连
+          - pkg: github.com/daoyuntech/webmine/internal/survey
+            desc: 模块之间不得直连
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-dirs:
+    - web
+    - data
+  exclude-rules:
+    # 测试文件允许较松的错误处理（排除 depguard 之外的都是具体业务规则，这里只豁免 errcheck）
+    - path: _test\.go
+      linters:
+        - errcheck
+        - noctx

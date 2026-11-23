@@ -1,0 +1,216 @@
+<script setup lang="ts">
+/**
+ * DTM 列表（PG-50 / API-125）
+ *
+ * 这一页只做三件事：看清"有哪些地形、各是什么状态"、进三维查看、删掉不要的。
+ *
+ * 刻意不做构网入口：构网需要先有点集（含文件导入、去重规则、构网模式），
+ * 那是 PG-51 向导的范围。这里放一个半成品入口，用户点进去只会遇到"没有可选点集"。
+ * 空态直接告诉他去哪儿造数据，比给一个点不动的按钮有用。
+ */
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Mountain, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { DialogRoot } from 'reka-ui'
+import {
+  Badge,
+  Button,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  EmptyState,
+  PageSection,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  toast,
+} from '@mo/components'
+import { deleteDtmApi, listDtmsApi, type DtmView } from '../api/surface'
+import { useMine } from '../composables/useMine'
+import { presentError, toastText } from '../lib/apiError'
+import { hasPermission } from '../stores/session'
+
+const router = useRouter()
+const { mineId, error: mineError, ensureMine } = useMine()
+
+const rows = ref<DtmView[]>([])
+const loading = ref(false)
+const loadError = ref('')
+const pendingDelete = ref<DtmView | null>(null)
+const deleting = ref(false)
+const canDelete = hasPermission('surface:dtm:delete')
+
+const STATUS: Record<
+  string,
+  { label: string; variant: 'success' | 'warning' | 'destructive' | 'outline' }
+> = {
+  ready: { label: '可用', variant: 'success' },
+  building: { label: '构建中', variant: 'warning' },
+  failed: { label: '构建失败', variant: 'destructive' },
+  stale: { label: '已过期', variant: 'outline' },
+}
+
+function statusOf(s: string) {
+  return STATUS[s] ?? { label: s || '未知', variant: 'outline' as const }
+}
+
+function fmtInt(n: number | null | undefined): string {
+  return typeof n === 'number' ? n.toLocaleString('zh-CN') : '—'
+}
+
+/** 面积上万换单位：地质报表看的是"公顷/万 m²"，一长串 490000 反而要数零。 */
+function fmtArea(m2: number | null | undefined): string {
+  if (typeof m2 !== 'number' || !Number.isFinite(m2) || m2 <= 0) return '—'
+  return m2 >= 10000 ? `${(m2 / 10000).toFixed(2)} 万 m²` : `${m2.toFixed(0)} m²`
+}
+
+function fmtZ(z: number | null): string {
+  return typeof z === 'number' ? z.toFixed(2) : '—'
+}
+
+function zRange(row: DtmView): string {
+  if (row.zMin === null || row.zMax === null) return '—'
+  return `${fmtZ(row.zMin)} ~ ${fmtZ(row.zMax)}`
+}
+
+async function load() {
+  if (!(await ensureMine())) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    rows.value = await listDtmsApi(mineId.value!)
+  } catch (e) {
+    loadError.value = presentError(e, '读取 DTM 列表失败').message
+  } finally {
+    loading.value = false
+  }
+}
+
+function openViewer(row: DtmView) {
+  router.push({ name: 'surface-dtm-detail', params: { id: row.id } })
+}
+
+async function confirmDelete() {
+  const row = pendingDelete.value
+  if (!row || !mineId.value) return
+  deleting.value = true
+  try {
+    await deleteDtmApi(mineId.value, row.id)
+    toast({ title: `已删除 ${row.code}`, description: '引用它的体积结果会被置为失效', variant: 'success' })
+    pendingDelete.value = null
+    await load()
+  } catch (e) {
+    toast({ title: '删除失败', description: toastText(e, '删除失败'), variant: 'error' })
+  } finally {
+    deleting.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="space-y-5">
+    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+      <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
+    </div>
+
+    <PageSection
+      bare
+      title="数字地形模型"
+      description="三角网地表（DTM）：点集构网的产物，是体积算量、剖面与三维查看的底座。"
+    >
+      <template #icon><Mountain class="size-5 text-primary" /></template>
+      <template #actions>
+        <Button variant="outline" size="sm" :disabled="loading" @click="load">
+          <RefreshCw class="mr-1 size-3.5" :class="{ 'animate-spin': loading }" />刷新
+        </Button>
+      </template>
+
+      <div v-if="loadError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+        {{ loadError }}
+      </div>
+
+      <EmptyState
+        v-else-if="!loading && rows.length === 0"
+        title="还没有可用的 DTM"
+        description="DTM 由点集构网生成，构网向导（PG-51）尚未接入。可以先用验收脚本 scripts/qa/m4_accept.mjs 造一份示例地形，再回到本页查看三维效果。"
+      />
+
+      <Table v-else>
+        <TableHeader>
+          <TableRow>
+            <TableHead>编码 / 名称</TableHead>
+            <TableHead>状态</TableHead>
+            <TableHead class="text-right">点数</TableHead>
+            <TableHead class="text-right">三角面</TableHead>
+            <TableHead class="text-right">分块</TableHead>
+            <TableHead class="text-right">高程范围（m）</TableHead>
+            <TableHead class="text-right">投影面积</TableHead>
+            <TableHead class="text-right">版本</TableHead>
+            <TableHead class="text-right">操作</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="row in rows" :key="row.id">
+            <TableCell>
+              <button class="text-left font-medium hover:text-primary" @click="openViewer(row)">
+                {{ row.code }}
+              </button>
+              <span class="mt-0.5 block text-xs text-muted-foreground">
+                {{ row.name }}
+                <span v-if="row.hasHole" class="ml-1 text-amber-600">· 有空洞</span>
+              </span>
+            </TableCell>
+            <TableCell>
+              <Badge :variant="statusOf(row.status).variant">{{ statusOf(row.status).label }}</Badge>
+            </TableCell>
+            <TableCell class="text-right text-xs tabular-nums">{{ fmtInt(row.pointCount) }}</TableCell>
+            <TableCell class="text-right text-xs tabular-nums">{{ fmtInt(row.faceCount) }}</TableCell>
+            <TableCell class="text-right text-xs tabular-nums">{{ fmtInt(row.chunkCount) }}</TableCell>
+            <TableCell class="text-right text-xs tabular-nums">{{ zRange(row) }}</TableCell>
+            <TableCell class="text-right text-xs tabular-nums">{{ fmtArea(row.area) }}</TableCell>
+            <TableCell class="text-right text-xs tabular-nums">v{{ row.versionNo }}</TableCell>
+            <TableCell class="text-right">
+              <div class="flex justify-end gap-1">
+                <Button variant="ghost" size="sm" @click="openViewer(row)">三维查看</Button>
+                <Button
+                  v-if="canDelete"
+                  variant="ghost"
+                  size="sm"
+                  class="text-red-600"
+                  @click="pendingDelete = row"
+                >
+                  <Trash2 class="size-3.5" />
+                </Button>
+              </div>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </PageSection>
+
+    <DialogRoot :open="!!pendingDelete" @update:open="(v: boolean) => !v && (pendingDelete = null)">
+      <DialogContent class="max-w-md">
+        <DialogTitle>删除 DTM</DialogTitle>
+        <DialogDescription>
+          将删除 <span class="font-medium text-foreground">{{ pendingDelete?.code }}</span>
+          （v{{ pendingDelete?.versionNo }}）及其全部三角网分块。
+          引用它的体积结果会被标记为失效而不是删除——历史算量要留痕。
+          正在跑的构网任务会被取消。
+        </DialogDescription>
+        <div class="mt-5 flex justify-end gap-2">
+          <Button variant="outline" size="sm" :disabled="deleting" @click="pendingDelete = null">
+            取消
+          </Button>
+          <Button variant="destructive" size="sm" :disabled="deleting" @click="confirmDelete">
+            {{ deleting ? '删除中…' : '确认删除' }}
+          </Button>
+        </div>
+      </DialogContent>
+    </DialogRoot>
+  </div>
+</template>

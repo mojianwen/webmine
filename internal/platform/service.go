@@ -8,27 +8,45 @@ package platform
 
 import (
 	"context"
-
-	"github.com/daoyuntech/webmine/internal/kernel/errs"
+	"time"
 )
 
 // AuthService 认证与授权服务接口（跨模块可见）。
 type AuthService interface {
 	// Login 校验用户名密码，返回 Access/Refresh token 与用户信息。
 	Login(ctx context.Context, username, password string) (*LoginResult, error)
-	// Refresh 轮换刷新 token（旧 refresh 立即失效）。
+	// Refresh 轮换刷新 token（旧 refresh 立即失效，单次使用）。
 	Refresh(ctx context.Context, refreshToken string) (*TokenPair, error)
-	// Verify 校验 Access token，返回其中的用户与 token 版本。
+	// Logout 登出：作废 refresh（access 按 exp 自然过期）。
+	Logout(ctx context.Context, userID int64) error
+	// ChangePassword 修改密码：换哈希、递增 token_version、作废 refresh。
+	ChangePassword(ctx context.Context, userID int64, oldPassword, newPassword string) error
+	// Verify 校验 Access token，返回其中的用户、token 版本与权限码集合。
 	Verify(ctx context.Context, accessToken string) (*AuthUser, error)
 	// HasPermission 判定用户是否持有某权限码（三段式 module:resource:action）。
 	HasPermission(ctx context.Context, userID int64, perm string) (bool, error)
+	// CanAccessMine 判定用户是否被授权某矿山（sys_mine_member，10.4.3 第二道校验）。
+	CanAccessMine(ctx context.Context, userID, mineID int64) (bool, error)
+	// MyMines 返回用户被授权的矿山 ID 列表（前端矿山切换器用）。
+	MyMines(ctx context.Context, userID int64) ([]int64, error)
 }
 
 // AuthUser JWT 解析后的用户身份。
 type AuthUser struct {
-	UserID   int64  `json:"sub"`
-	Username string `json:"uname"`
-	TokenVer int64  `json:"tv"` // token_version，角色变更即时生效
+	UserID      int64    `json:"sub"`
+	Username    string   `json:"uname"`
+	TokenVer    int64    `json:"tv"`    // token_version，角色变更即时生效
+	Permissions []string `json:"perms"` // 权限码集合（服务端为唯一真相，60s 内缓存）
+}
+
+// HasPerm 判定是否持有某权限码。服务端以 DB 展开结果为准，不信任 token 内的角色。
+func (u *AuthUser) HasPerm(code string) bool {
+	for _, p := range u.Permissions {
+		if p == code {
+			return true
+		}
+	}
+	return false
 }
 
 // TokenPair Access + Refresh。
@@ -40,8 +58,8 @@ type TokenPair struct {
 
 // LoginResult 登录结果。
 type LoginResult struct {
-	Tokens TokenPair    `json:"tokens"`
-	User   LoginUser    `json:"user"`
+	Tokens TokenPair `json:"tokens"`
+	User   LoginUser `json:"user"`
 }
 
 // LoginUser 登录返回的用户信息。
@@ -53,10 +71,11 @@ type LoginUser struct {
 
 // Deps 平台模块依赖（显式列出，便于看清耦合）。
 type Deps struct {
-	JWTSecret string
-	Repo      authRepo // 认证仓储（用户/角色/权限查询）
-	TenantID  int64    // 默认租户（登录时按租户隔离查询）
+	Secret         string        // JWT 签名密钥（启动已校验 ≥32 字符）
+	AccessTTL      time.Duration // Access token 有效期
+	RefreshTTL     time.Duration // Refresh token 有效期
+	LoginFailLimit int           // 连续失败锁定阈值
+	LockMinutes    int           // 锁定时长（分钟）
+	Repo           authRepo      // 认证仓储（用户/角色/权限查询）
+	TenantID       int64         // 默认租户（登录时按租户隔离查询）
 }
-
-// 确保 errs 被引用（跨模块错误统一类型）。
-var _ = errs.New

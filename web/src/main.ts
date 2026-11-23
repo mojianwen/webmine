@@ -1,9 +1,12 @@
 import { createApp } from 'vue'
 import { toast } from './ui/toast'
 import App from './App.vue'
+import router from './router'
 import './index.css'
 
 const app = createApp(App)
+
+app.use(router)
 
 // 全局异常兜底
 app.config.errorHandler = (err) => {

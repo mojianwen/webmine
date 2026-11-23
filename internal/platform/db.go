@@ -1,8 +1,10 @@
-// Package platform 数据库连接、迁移与种子初始化。
+// Package platform 数据库连接与种子初始化。
 //
-// 依据《webMine 系统概要设计说明书》第 5 章：
-//   - PostgreSQL 16 + PostGIS，golang-migrate 管理迁移（骨架阶段：启动时按序执行 migrations/*.up.sql）。
-//   - 种子数据（角色、权限码、演示账号）在迁移后幂等写入。
+// 依据《webMine 系统概要设计说明书》第 5 章 / 2.7.3：
+//   - 连接池参数、慢查询阈值来自配置（db.maxOpen / db.maxIdle / db.slowThresholdMS）。
+//   - 表结构由 golang-migrate 管理（见 migrate.go），启动只校验版本，不自动迁移。
+//   - 静态种子（六个角色、70 权限码、字典、系统参数）由迁移 0009_seed 写入；
+//     Seed 只写「环境相关」的数据：租户、示范矿山、管理员账号与授权。
 package platform
 
 import (
@@ -10,7 +12,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -18,16 +19,27 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// DBConfig 数据库连接配置。
+// DBConfig 数据库连接参数。
 type DBConfig struct {
-	DSN string // 完整连接串，例如 postgres://postgres:123456@localhost:5432/webmine
+	DSN             string // 完整连接串，例如 postgres://user:pwd@host:5432/webmine?sslmode=disable
+	MaxOpen         int    // 连接池上限
+	MaxIdle         int    // 空闲连接数
+	SlowThresholdMS int    // 慢查询阈值（毫秒）
 }
 
 // OpenDB 建立 GORM 连接并 Ping。
 func OpenDB(cfg DBConfig) (*gorm.DB, error) {
-	db, err := gorm.Open(postgres.Open(cfg.DSN), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Warn),
+	if cfg.SlowThresholdMS <= 0 {
+		cfg.SlowThresholdMS = 500
+	}
+	gormLog := logger.New(log.New(os.Stdout, "", log.LstdFlags), logger.Config{
+		SlowThreshold:             time.Duration(cfg.SlowThresholdMS) * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
+		Colorful:                  false,
 	})
+
+	db, err := gorm.Open(postgres.Open(cfg.DSN), &gorm.Config{Logger: gormLog})
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +47,12 @@ func OpenDB(cfg DBConfig) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	sqlDB.SetMaxOpenConns(20)
-	sqlDB.SetMaxIdleConns(5)
+	if cfg.MaxOpen > 0 {
+		sqlDB.SetMaxOpenConns(cfg.MaxOpen)
+	}
+	if cfg.MaxIdle > 0 {
+		sqlDB.SetMaxIdleConns(cfg.MaxIdle)
+	}
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -47,135 +63,113 @@ func OpenDB(cfg DBConfig) (*gorm.DB, error) {
 	return db, nil
 }
 
-// Migrate 按序执行 migrations/*.up.sql（幂等：表用 IF NOT EXISTS，种子用 ON CONFLICT）。
-func Migrate(db *gorm.DB, dir string) error {
-	files, err := filepath.Glob(filepath.Join(dir, "*.up.sql"))
-	if err != nil {
-		return err
-	}
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", f, err)
-		}
-		log.Printf("[webmine][migrate] applying %s", filepath.Base(f))
-		if err := db.Exec(string(raw)).Error; err != nil {
-			return fmt.Errorf("apply %s: %w", f, err)
-		}
-	}
-	return nil
+// SeedCredentials 首次初始化写入的管理员账号。
+type SeedCredentials struct {
+	TenantCode string
+	MineCode   string
+	Username   string
+	Password   string
 }
 
-// Seed 幂等写入种子数据：租户、矿山、角色、权限码、演示账号。
-func Seed(db *gorm.DB) error {
+// DefaultSeedCredentials 本地开发默认凭据。生产由部署脚本通过环境变量覆盖。
+func DefaultSeedCredentials() SeedCredentials {
+	u := os.Getenv("WEBMINE_SEED_USER")
+	if u == "" {
+		u = "admin"
+	}
+	p := os.Getenv("WEBMINE_SEED_PASSWORD")
+	if p == "" {
+		p = "Admin@123456"
+	}
+	return SeedCredentials{TenantCode: "daoyun", MineCode: "DEMO", Username: u, Password: p}
+}
+
+// Seed 幂等写入环境相关数据：租户、示范矿山、管理员账号、角色绑定、矿山授权。
+//
+// 由 webmine-cli seed 调用；不在服务启动时执行——启动期写数据会让「重启」变成一次隐式写入。
+// 前置条件：migrations 已跑到 0009（六个内置角色与权限码在那里）。
+func Seed(db *gorm.DB, cred SeedCredentials) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		// 1. 默认租户（按 code 幂等）
 		var tenant SysTenant
-		if err := tx.Where("code = ?", "daoyun").First(&tenant).Error; err == gorm.ErrRecordNotFound {
-			tenant = SysTenant{Code: "daoyun", Name: "天河道云（北京）科技有限公司", Status: 1}
-			if err := tx.Create(&tenant).Error; err != nil {
-				return err
-			}
-		} else if err != nil {
-			return err
-		}
-
-		// 2. 默认矿山（按 code 幂等）
-		var mine SysMine
-		if err := tx.Where("tenant_id = ? AND code = ?", tenant.ID, "DEMO").First(&mine).Error; err == gorm.ErrRecordNotFound {
-			mine = SysMine{TenantID: tenant.ID, Code: "DEMO", Name: "演示矿山"}
-			if err := tx.Create(&mine).Error; err != nil {
-				return err
-			}
-		} else if err != nil {
-			return err
-		}
-
-		// 3. 六个内置角色（按 code 幂等）
-		roleSeeds := []SysRole{
-			{Code: "R-ADMIN", Name: "系统管理员", Description: "平台级全量权限"},
-			{Code: "R-GEO", Name: "地质工程师", Description: "地质数据建模与储量"},
-			{Code: "R-SURVEY", Name: "测量工程师", Description: "测量与巷道"},
-			{Code: "R-VIEWER", Name: "只读查看者", Description: "只读浏览"},
-			{Code: "R-APPROVER", Name: "审批人", Description: "审批发布"},
-			{Code: "R-MONITOR", Name: "安全监测员", Description: "安全监测查看"},
-		}
-		for _, rs := range roleSeeds {
-			var role SysRole
-			if err := tx.Where("code = ?", rs.Code).First(&role).Error; err == gorm.ErrRecordNotFound {
-				if err := tx.Create(&rs).Error; err != nil {
-					return err
-				}
-				role = rs
-			} else if err != nil {
-				return err
-			}
-		}
-
-		// 4. 角色→权限码（一期权限码节选，覆盖登录/门户/监测/项目/地质/储量等）
-		permMap := map[string][]string{
-			"R-ADMIN": {
-				"portal:view", "monitor:view",
-				"project:read", "project:create", "project:update", "project:delete",
-				"geo:read", "geo:write",
-				"res:read", "res:run", "res:approve",
-				"surface:read", "survey:read",
-				"platform:mine:read", "platform:mine:write",
-				"platform:user:read", "platform:user:write",
-				"platform:role:read", "platform:role:write",
-				"platform:task:read", "platform:audit:read",
-			},
-			"R-GEO":      {"portal:view", "monitor:view", "project:read", "geo:read", "geo:write", "res:read", "res:run"},
-			"R-SURVEY":   {"portal:view", "monitor:view", "project:read", "survey:read", "surface:read"},
-			"R-VIEWER":   {"portal:view", "monitor:view", "project:read", "geo:read", "res:read"},
-			"R-APPROVER": {"portal:view", "monitor:view", "project:read", "res:read", "res:approve"},
-			"R-MONITOR":  {"portal:view", "monitor:view"},
-		}
-		for roleCode, perms := range permMap {
-			var role SysRole
-			if err := tx.Where("code = ?", roleCode).First(&role).Error; err != nil {
-				return err
-			}
-			for _, p := range perms {
-				rp := SysRolePermission{RoleID: role.ID, PermCode: p}
-				if err := tx.Where("role_id = ? AND perm_code = ?", role.ID, p).FirstOrCreate(&rp).Error; err != nil {
-					return err
-				}
-			}
-		}
-
-		// 5. 演示账号 demo / 123456（argon2id，按 username 幂等）
-		var demo SysUser
-		err := tx.Where("tenant_id = ? AND username = ?", tenant.ID, "demo").First(&demo).Error
+		err := tx.Where("code = ?", cred.TenantCode).First(&tenant).Error
 		if err == gorm.ErrRecordNotFound {
-			hash, herr := HashPassword("123456")
+			tenant = SysTenant{Code: cred.TenantCode, Name: "天河道云（北京）科技有限公司", IsActive: true, Version: 1}
+			if err := tx.Create(&tenant).Error; err != nil {
+				return fmt.Errorf("创建租户失败: %w", err)
+			}
+		} else if err != nil {
+			return err
+		}
+
+		// 2. 示范矿山（mineral_type / mining_mode 为 NOT NULL）
+		var mine SysMine
+		err = tx.Where("tenant_id = ? AND code = ?", tenant.ID, cred.MineCode).First(&mine).Error
+		if err == gorm.ErrRecordNotFound {
+			mine = SysMine{
+				TenantID:    tenant.ID,
+				Code:        cred.MineCode,
+				Name:        "演示矿山",
+				MineralType: "coal",
+				MiningMode:  "underground",
+				IsActive:    true,
+				Version:     1,
+			}
+			if err := tx.Create(&mine).Error; err != nil {
+				return fmt.Errorf("创建矿山失败: %w", err)
+			}
+		} else if err != nil {
+			return err
+		}
+
+		// 3. 管理员账号（密码策略：≥10 位、字母与数字）
+		var user SysUser
+		err = tx.Where("tenant_id = ? AND username = ?", tenant.ID, cred.Username).First(&user).Error
+		if err == gorm.ErrRecordNotFound {
+			hash, herr := HashPassword(cred.Password)
 			if herr != nil {
 				return herr
 			}
-			demo = SysUser{
-				TenantID: tenant.ID, Username: "demo", DisplayName: "老莫",
-				PasswordHash: hash, TokenVersion: 1, Status: 1,
+			now := time.Now().Truncate(time.Second)
+			user = SysUser{
+				TenantID:          tenant.ID,
+				Username:          cred.Username,
+				DisplayName:       "系统管理员",
+				PasswordHash:      hash,
+				TokenVersion:      1,
+				PasswordChangedAt: &now,
+				// 首次登录强制改密由「用户管理」页在 M1 实现；此刻置 false 避免卡住本地演示
+				MustChangePassword: false,
+				IsActive:           true,
+				Version:            1,
 			}
-			if err := tx.Create(&demo).Error; err != nil {
-				return err
+			if err := tx.Create(&user).Error; err != nil {
+				return fmt.Errorf("创建管理员失败: %w", err)
 			}
 		} else if err != nil {
 			return err
 		}
 
-		// 6. 绑定 demo 用户 → R-ADMIN 角色
+		// 4. 绑定内置管理员角色（角色由 0009_seed 写入）
 		var adminRole SysRole
-		if err := tx.Where("code = ?", "R-ADMIN").First(&adminRole).Error; err != nil {
-			return err
+		if err := tx.Where("code = ?", "R-ADM").First(&adminRole).Error; err != nil {
+			return fmt.Errorf("未找到内置角色 R-ADM，请先执行 migrate up: %w", err)
 		}
-		if err := tx.Where("user_id = ? AND role_id = ?", demo.ID, adminRole.ID).
-			FirstOrCreate(&SysUserRole{UserID: demo.ID, RoleID: adminRole.ID}).Error; err != nil {
+		if err := tx.Where("user_id = ? AND role_id = ?", user.ID, adminRole.ID).
+			FirstOrCreate(&SysUserRole{UserID: user.ID, RoleID: adminRole.ID}).Error; err != nil {
 			return err
 		}
 
-		// 7. 绑定 demo 用户 → 演示矿山（scope_type = mine）
-		if err := tx.Where("user_id = ? AND scope_type = ? AND scope_id = ?", demo.ID, "mine", mine.ID).
-			FirstOrCreate(&SysMineMember{UserID: demo.ID, TenantID: tenant.ID, ScopeType: "mine", ScopeID: mine.ID}).Error; err != nil {
+		// 5. 矿山授权（mine_id 与 scope_id 必须同时指向该矿山）
+		if err := tx.Where("user_id = ? AND scope_type = ? AND scope_id = ?", user.ID, "mine", mine.ID).
+			FirstOrCreate(&SysMineMember{
+				TenantID:  tenant.ID,
+				MineID:    mine.ID,
+				UserID:    user.ID,
+				ScopeType: "mine",
+				ScopeID:   mine.ID,
+				IsActive:  true,
+			}).Error; err != nil {
 			return err
 		}
 

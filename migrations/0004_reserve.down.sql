@@ -1,0 +1,17 @@
+-- 回退 0004_reserve（逆序）
+DROP TABLE IF EXISTS res_compare CASCADE;
+DROP TABLE IF EXISTS res_reserve_version CASCADE;
+DROP TABLE IF EXISTS res_section_calc_item CASCADE;
+DROP TABLE IF EXISTS res_section_calc CASCADE;
+DROP TABLE IF EXISTS res_section_extrap CASCADE;
+DROP TABLE IF EXISTS res_section_taper CASCADE;
+DROP TABLE IF EXISTS res_section_polygon CASCADE;
+DROP TABLE IF EXISTS res_section CASCADE;
+DROP TABLE IF EXISTS res_section_series CASCADE;
+DROP TABLE IF EXISTS res_block_calc CASCADE;
+DROP TABLE IF EXISTS res_calc_chain CASCADE;
+DROP TABLE IF EXISTS res_block CASCADE;
+DROP TABLE IF EXISTS res_segment_evidence CASCADE;
+DROP TABLE IF EXISTS res_segment CASCADE;
+DROP TABLE IF EXISTS res_cutoff_item CASCADE;
+DROP TABLE IF EXISTS res_cutoff_scheme CASCADE;

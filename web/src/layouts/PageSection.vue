@@ -33,7 +33,7 @@ const props = withDefaults(
       v-if="title || $slots.actions"
       :class="
         bare
-          ? 'flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4'
+          ? 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4'
           : 'mb-6'
       "
       :style="bare ? { marginBottom: '5px' } : undefined"
@@ -43,7 +43,7 @@ const props = withDefaults(
           <slot name="icon" />
           {{ title }}
         </h2>
-        <p v-if="description" class="mt-1 text-sm text-muted-foreground">
+        <p v-if="description || $slots.description" class="mt-1 text-sm text-muted-foreground">
           <slot name="description">{{ description }}</slot>
         </p>
       </div>
