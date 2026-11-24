@@ -20,6 +20,7 @@ package survey
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -50,6 +51,16 @@ func Mount(svc *Service) httpx.MountFunc {
 		// 断面（API-138）。M5-2 先按导线取；PG-61 的全局筛选（按巷道/类型/内插标记）
 		// 等 M5-3 做断面页时再加 query 参数，避免现在先定死一套没人用的过滤口径。
 		g.GET("/survey/traverses/:id/sections", mw.RequirePerm("survey:section:read"), h.listSections)
+
+		// M5-3 断面页（PG-61）：跨导线检索 + 改断面 + 拱部实测点内插。
+		//
+		// 路由树按 method 分开，所以 GET 里 `/survey/sections` 与 `:id` 是父子关系、
+		// PUT/POST 各自只有一条，不会撞 gin 的"同层静态段与参数段混排"panic。
+		g.GET("/survey/sections", mw.RequirePerm("survey:section:read"), h.searchSections)
+		g.GET("/survey/sections/:id", mw.RequirePerm("survey:section:read"), h.getSection)
+		g.PUT("/survey/sections/:id", mw.RequirePerm("survey:section:update"), h.updateSection)
+		g.POST("/survey/sections/actions/interpolate-arch",
+			mw.RequirePerm("survey:section:update"), h.interpolateArch)
 	}
 }
 
@@ -237,4 +248,122 @@ func (h *handler) listSections(c *gin.Context) {
 		return
 	}
 	h.ok(c, map[string]any{"items": rows})
+}
+
+// ===== 断面（PG-61，API-138~140）=====
+
+// searchSections GET /survey/sections?keyword=&traverseId=&sectionType=&isClosed=&isInterpolated=&limit=&offset=
+func (h *handler) searchSections(c *gin.Context) {
+	f := SectionFilter{
+		Keyword:     c.Query("keyword"),
+		SectionType: c.Query("sectionType"),
+	}
+	if v := c.Query("traverseId"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || id < 0 {
+			h.fail(c, errs.New(errs.CodeBadParam, "traverseId 必须是正整数"))
+			return
+		}
+		f.TraverseID = id
+	}
+	if v, ok, err := boolQuery(c, "isClosed"); err != nil {
+		h.fail(c, err)
+		return
+	} else if ok {
+		f.IsClosed = &v
+	}
+	if v, ok, err := boolQuery(c, "isInterpolated"); err != nil {
+		h.fail(c, err)
+		return
+	} else if ok {
+		f.IsInterpolated = &v
+	}
+	if v := c.Query("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "limit 必须是整数"))
+			return
+		}
+		f.Limit = n
+	}
+	if v := c.Query("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "offset 必须是整数"))
+			return
+		}
+		f.Offset = n
+	}
+	items, total, err := h.svc.SearchSections(c.Request.Context(), httpx.MineIDOf(c), f)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": items, "total": total})
+}
+
+// getSection GET /survey/sections/:id
+func (h *handler) getSection(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	sec, err := h.svc.GetSection(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, sec)
+}
+
+// updateSection PUT /survey/sections/:id（API-139）
+func (h *handler) updateSection(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	var in UpdateSectionRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	sec, err := h.svc.UpdateSection(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), id, in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, sec)
+}
+
+// interpolateArch POST /survey/sections/actions/interpolate-arch（API-140）
+func (h *handler) interpolateArch(c *gin.Context) {
+	var in InterpolateArchRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.InterpolateArch(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.created(c, res)
+}
+
+// boolQuery 解析布尔查询参数。
+//
+// 只认 "true"/"false"，不认 "1"/"0"：两种写法并存时总有一处会写错而没人发现，
+// 症状是"筛了等于没筛"。非法值直接报 400，比事后猜"为什么筛不出来"便宜。
+func boolQuery(c *gin.Context, name string) (val bool, present bool, err error) {
+	switch v := c.Query(name); v {
+	case "":
+		return false, false, nil
+	case "true":
+		return true, true, nil
+	case "false":
+		return false, true, nil
+	default:
+		return false, false, errs.New(errs.CodeBadParam, fmt.Sprintf(
+			"%s 只能是 true 或 false（当前 %q）", name, v))
+	}
 }

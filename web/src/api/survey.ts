@@ -76,6 +76,70 @@ export interface SectionView {
   height: number
   params?: Record<string, unknown>
   createdAt: string
+  /** 导线编号与巷道名（PG-61 列表要显示"哪条巷道第几段"）。 */
+  traverseCode?: string
+  tunnelName?: string
+  /** 乐观锁版本号：改断面时必须回传，否则并发保存会覆盖他人改动。 */
+  version?: number
+  /**
+   * 局部轮廓点列 (U,V)，画剖面示意图用。
+   * pointsAvailable=false 表示这条断面没存点列（M5-3 之前的历史数据），
+   * 此时**不要**用 width/height 凑形状——半圆拱会被画成矩形，图上看着正常但形状是错的。
+   */
+  points?: Array<[number, number]>
+  pointsAvailable: boolean
+}
+
+/** 断面检索条件（PG-61）。 */
+export interface SectionFilter {
+  keyword?: string
+  traverseId?: number
+  sectionType?: string
+  isClosed?: boolean
+  isInterpolated?: boolean
+  limit?: number
+  offset?: number
+}
+
+/** 断面检索结果（带总数，列表页显示"共 N 条"并翻页）。 */
+export interface SectionListResult {
+  items: SectionView[]
+  total: number
+}
+
+/** 改断面（API-139）。面积永远由服务端重算，不接受客户端传值。 */
+export interface UpdateSectionRequest {
+  version?: number
+  centerOffset?: number
+  keyPoints?: Array<[number, number]>
+  width?: number
+  wallHeight?: number
+  samples?: number
+  sectionType?: string
+}
+
+/** 拱部实测点内插（API-140）。dryRun=true 时只算不落库，供预览。 */
+export interface InterpolateArchRequest {
+  traverseId: number
+  station: number
+  sectionNo?: string
+  sectionId?: number
+  width: number
+  wallHeight: number
+  keyPoints: Array<[number, number]>
+  samples?: number
+  centerOffset?: number
+  dryRun?: boolean
+}
+
+/** 内插结果（含界面按 UI-69 恒显的两个读数）。 */
+export interface InterpolateArchResult {
+  section: SectionView
+  crownRise: number
+  haunchRise: number
+  mirrored: boolean
+  warnings: string[]
+  areaMatched: boolean
 }
 
 /** 导线详情。 */
@@ -208,6 +272,58 @@ export async function listSectionsApi(mineId: number, traverseId: number): Promi
 /** 批量支距导入（202，返回 taskId 自行轮询）。 */
 export async function startOffsetImportApi(mineId: number, body: ImportRequest): Promise<ImportStart> {
   return request<ImportStart>('/survey/offset-imports', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+}
+
+/** 跨导线检索断面（API-138，PG-61 数据源）。 */
+export async function searchSectionsApi(
+  mineId: number,
+  filter: SectionFilter = {},
+): Promise<SectionListResult> {
+  const q = new URLSearchParams()
+  if (filter.keyword?.trim()) q.set('keyword', filter.keyword.trim())
+  if (filter.traverseId) q.set('traverseId', String(filter.traverseId))
+  if (filter.sectionType) q.set('sectionType', filter.sectionType)
+  // 布尔参数只在"用户真的选了"时带上：?isClosed=false 与"不筛"是两回事，
+  // 用三元默认 false 会让默认视图只显示未闭合断面——一个很难意识到自己踩了的坑。
+  if (filter.isClosed !== undefined) q.set('isClosed', String(filter.isClosed))
+  if (filter.isInterpolated !== undefined) q.set('isInterpolated', String(filter.isInterpolated))
+  if (filter.limit) q.set('limit', String(filter.limit))
+  if (filter.offset) q.set('offset', String(filter.offset))
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  const res = await request<SectionListResult>(`/survey/sections${suffix}`, {
+    headers: mineHeaders(mineId),
+  })
+  return { items: res.items ?? [], total: res.total ?? 0 }
+}
+
+/** 取单条断面。 */
+export async function getSectionApi(mineId: number, id: number): Promise<SectionView> {
+  return request<SectionView>(`/survey/sections/${id}`, { headers: mineHeaders(mineId) })
+}
+
+/** 改断面（API-139）：重算面积、闭合标记，并重写世界坐标几何。 */
+export async function updateSectionApi(
+  mineId: number,
+  id: number,
+  body: UpdateSectionRequest,
+): Promise<SectionView> {
+  return request<SectionView>(`/survey/sections/${id}`, {
+    method: 'PUT',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+}
+
+/** 拱部实测点内插三心拱（API-140）。dryRun 预览不落库。 */
+export async function interpolateArchApi(
+  mineId: number,
+  body: InterpolateArchRequest,
+): Promise<InterpolateArchResult> {
+  return request<InterpolateArchResult>('/survey/sections/actions/interpolate-arch', {
     method: 'POST',
     headers: mineHeaders(mineId),
     data: body,

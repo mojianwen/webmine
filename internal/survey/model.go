@@ -208,4 +208,49 @@ type SectionView struct {
 	Height         float64        `json:"height"`
 	Params         map[string]any `json:"params,omitempty"`
 	CreatedAt      time.Time      `json:"createdAt"`
+	// TraverseCode / TunnelName 来自导线（列表页要显示"哪条巷道第几段"）。
+	TraverseCode string `json:"traverseCode,omitempty"`
+	TunnelName   string `json:"tunnelName,omitempty"`
+	Version      int    `json:"version,omitempty"`
+
+	// Points 局部轮廓点列（U,V），界面画剖面示意图用。
+	//
+	// 为什么可能存在 PointsAvailable=false：M5-2 生成的断面只把四个支距写进 params，
+	// 没存点列。此时**不能**用 width/height 反推一个矩形来凑——半圆拱会被画成
+	// 矩形，图上看起来"正常"，但形状是错的。宁可显示"无点列，请重新生成"。
+	Points          [][2]float64 `json:"points,omitempty"`
+	PointsAvailable bool         `json:"pointsAvailable"`
+}
+
+// SectionRow 断面列表行（带导线侧信息，供 SearchSections / GetSection 扫描）。
+type SectionRow struct {
+	ID             int64     `gorm:"column:id"`
+	TunnelID       *int64    `gorm:"column:tunnel_id"`
+	TraverseID     *int64    `gorm:"column:traverse_id"`
+	SectionNo      string    `gorm:"column:section_no"`
+	Station        *float64  `gorm:"column:station"`
+	SectionType    string    `gorm:"column:section_type"`
+	Params         []byte    `gorm:"column:params"`
+	Area           *float64  `gorm:"column:area"`
+	Perimeter      *float64  `gorm:"column:perimeter"`
+	CenterOffset   float64   `gorm:"column:center_offset"`
+	SourceMode     string    `gorm:"column:source_mode"`
+	IsClosed       bool      `gorm:"column:is_closed"`
+	IsInterpolated bool      `gorm:"column:is_interpolated"`
+	IsActual       bool      `gorm:"column:is_actual"`
+	CreatedAt      time.Time `gorm:"column:created_at"`
+	Version        int       `gorm:"column:version"`
+	TraverseCode   string    `gorm:"column:traverse_code"`
+	TunnelName     string    `gorm:"column:tunnel_name"`
+}
+
+// SectionFilter 断面检索条件（PG-61）。
+type SectionFilter struct {
+	Keyword        string
+	TraverseID     int64
+	SectionType    string
+	IsClosed       *bool
+	IsInterpolated *bool
+	Limit          int
+	Offset         int
 }

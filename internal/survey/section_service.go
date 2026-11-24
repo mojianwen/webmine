@@ -221,6 +221,9 @@ func sectionParamsJSON(in OffsetRequest, b *sectionBuild, tunnelName string) []b
 	if tunnelName != "" {
 		m["tunnelName"] = tunnelName
 	}
+	if pts := encodeLocalPoints(b.LocalPoints); pts != nil {
+		m["localPoints"] = pts
+	}
 	if len(b.Warnings) > 0 {
 		m["warnings"] = b.Warnings
 	}
@@ -229,6 +232,65 @@ func sectionParamsJSON(in OffsetRequest, b *sectionBuild, tunnelName string) []b
 		return []byte("{}")
 	}
 	return raw
+}
+
+// encodeLocalPoints 把局部轮廓点列写进 params。
+//
+// 为什么要把点列也存进去：断面轮廓是**派生几何**，落库的 geom 是世界坐标，
+// 要还原成界面画剖面用的局部坐标得再查一次导线、再算一次反变换。而"这条断面
+// 当初是什么形状"是历史事实——导线后来被调整过的话，反算出来的形状会跟着变，
+// 图纸和记录就对不上了。多存 400 字节，换掉一整类扯不清的争议。
+//
+// 精度取 4 位（0.1 mm）：与绘图精度一致，且比 numeric 的 3 位多一位，
+// 避免"存进去 1.2345、读出来 1.234、再算面积差 0.02%"这种莫名其妙的偏差。
+func encodeLocalPoints(pts [][2]float64) [][2]float64 {
+	if len(pts) == 0 {
+		return nil
+	}
+	out := make([][2]float64, len(pts))
+	for i, p := range pts {
+		out[i] = [2]float64{roundN(p[0], 4), roundN(p[1], 4)}
+	}
+	return out
+}
+
+// roundN 保留 n 位小数。
+func roundN(v float64, n int) float64 {
+	m := math.Pow(10, float64(n))
+	return math.Round(v*m) / m
+}
+
+// pointsOfParams 从 params 里取局部点列（兼容新旧记录）。
+//
+// 取不到时返回 nil，调用方据此把 PointsAvailable 置 false——**不要**用
+// width/height 凑一个矩形出来：M5-2 的半圆拱断面会被画成矩形，图上完全正常，
+// 但形状是错的，这种"看起来对"的错最难发现。
+func pointsOfParams(params map[string]any) [][2]float64 {
+	rawv, ok := params["localPoints"]
+	if !ok {
+		return nil
+	}
+	list, ok := rawv.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([][2]float64, 0, len(list))
+	for _, item := range list {
+		pair, ok := item.([]any)
+		if !ok || len(pair) < 2 {
+			return nil
+		}
+		u, ok1 := pair[0].(float64)
+		v, ok2 := pair[1].(float64)
+		if !ok1 || !ok2 {
+			return nil
+		}
+		out = append(out, [2]float64{u, v})
+	}
+	if len(out) < 3 {
+		return nil
+	}
+	return out
 }
 
 // parseLineStringZ 解析 ST_AsText 给出的三维折线。

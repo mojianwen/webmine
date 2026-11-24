@@ -39,6 +39,68 @@ export const ADVANCE_MODE_LABEL: Record<string, string> = {
   direction: '沿指定方向',
 }
 
+/** 断面生成方式（DDL 的 ck_tsection_source）。 */
+export const SOURCE_MODE_LABEL: Record<string, string> = {
+  offset: '支距法',
+  height: '测高',
+  arch_interp: '拱部内插',
+  manual: '手工点列',
+  template: '模板',
+}
+
+/** 断面类型下拉项（后台 ck_tsection_type 的全部取值）。 */
+export const SECTION_TYPE_OPTIONS = [
+  { value: '', label: '全部类型' },
+  { value: 'rect', label: '矩形' },
+  { value: 'arc_arch', label: '半圆拱' },
+  { value: 'three_center_arch', label: '三心拱' },
+  { value: 'trapezoid', label: '梯形' },
+  { value: 'circle', label: '圆形' },
+]
+
+/** 拱部内插的每段细分数（与后端缺省一致）。 */
+export const ARCH_DEFAULT_SAMPLES = 12
+
+/** 中心偏移允许范围（BR-35：|center_offset| 必须小于净宽的一半，后端取 5 m 硬上限）。 */
+export const CENTER_OFFSET_LIMIT = 5
+
+/**
+ * checkArchKeyPoints 拱部实测点的本地预检。
+ *
+ * 与后端 calc.InterpolateArch 的校验逐条对齐：超半净宽、不高于拱脚、点数越界。
+ * 前端拦一道只是为了"填错的那一刻就红边"，后端仍然是唯一权威——几何是否成立
+ * （例如实测点让曲线回折）只有服务端算完才知道，所以最终一定要走一次预览。
+ */
+export function checkArchKeyPoints(
+  width: number,
+  wallHeight: number,
+  points: Array<[number, number]>,
+): string | null {
+  if (!(width >= SECTION_WIDTH_MIN && width <= SECTION_WIDTH_MAX)) {
+    return `净宽需在 ${SECTION_WIDTH_MIN}~${SECTION_WIDTH_MAX} m（当前 ${fmt3(width)}）`
+  }
+  if (!(wallHeight >= 0)) return '直墙高不得小于 0'
+  if (points.length < 1) return '至少填 1 个拱部实测点（只填拱顶也可以，但形状全靠插值）'
+  if (points.length > 8) return '拱部实测点最多 8 个'
+  const half = width / 2
+  for (let i = 0; i < points.length; i++) {
+    const [u, v] = points[i]
+    if (!Number.isFinite(u) || !Number.isFinite(v)) return `第 ${i + 1} 个实测点不是有效数字`
+    if (Math.abs(u) > half + 1e-9) {
+      return `第 ${i + 1} 个实测点的 U=${fmt3(u)} m 超出半净宽 ${fmt3(half)} m`
+    }
+    if (!(v > wallHeight + 1e-9)) {
+      return `第 ${i + 1} 个实测点的 V=${fmt3(v)} m 不高于拱脚高程 ${fmt3(wallHeight)} m`
+    }
+  }
+  return null
+}
+
+/** 实测点的"拱腰"判据：|U| 最接近 净宽/4 的那一对。用于界面提示"你的拱腰量在哪儿"。 */
+export function haunchOffsetOf(width: number): number {
+  return width / 4
+}
+
 /** 一组支距（界面输入用；字段名与接口一致，便于直接提交）。 */
 export interface OffsetInput {
   stationSeq: number

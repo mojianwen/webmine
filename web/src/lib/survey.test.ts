@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   ARC_SEGMENTS,
+  SECTION_WIDTH_MAX,
+  haunchOffsetOf,
+  checkArchKeyPoints,
   checkOffsetInput,
   fmt2,
   fmt3,
@@ -172,5 +175,47 @@ describe('格式化', () => {
     expect(fmtDist(10)).toBe('10.0')
     expect(fmtDist(10.25)).toBe('10.250')
     expect(fmtDist(null)).toBe('—')
+  })
+})
+
+describe('拱部实测点预检（API-140 的前置校验）', () => {
+  it('拱顶 + 两侧拱腰的常规填法通过', () => {
+    expect(
+      checkArchKeyPoints(4, 1.5, [
+        [-1, 2.4],
+        [0, 2.8333],
+        [1, 2.4],
+      ]),
+    ).toBeNull()
+  })
+
+  it('只给拱顶点也能过（形状交给服务端插值，但会给告警）', () => {
+    expect(checkArchKeyPoints(4, 1.5, [[0, 2.8]])).toBeNull()
+  })
+
+  it('实测点超出半净宽时报错并指出是第几个', () => {
+    const msg = checkArchKeyPoints(4, 1.5, [
+      [0, 2.8],
+      [2.5, 2.4],
+    ])
+    expect(msg).toContain('第 2 个')
+    expect(msg).toContain('超出半净宽')
+  })
+
+  it('实测点不高于拱脚时报错（否则轮廓会穿到直墙里）', () => {
+    const msg = checkArchKeyPoints(4, 1.5, [[1, 1.5]])
+    expect(msg).toContain('不高于拱脚高程')
+  })
+
+  it('点数与净宽越界都拦下', () => {
+    expect(checkArchKeyPoints(4, 1.5, [])).toContain('至少填 1 个')
+    const many: Array<[number, number]> = Array.from({ length: 9 }, (_, i) => [i * 0.1, 2])
+    expect(checkArchKeyPoints(4, 1.5, many)).toContain('最多 8 个')
+    expect(checkArchKeyPoints(SECTION_WIDTH_MAX + 1, 1.5, [[0, 2]])).toContain('净宽需在')
+  })
+
+  it('拱腰参考位置是净宽的四分之一', () => {
+    expect(haunchOffsetOf(4)).toBe(1)
+    expect(haunchOffsetOf(3.2)).toBeCloseTo(0.8, 10)
   })
 })

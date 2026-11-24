@@ -21,6 +21,12 @@ import (
 // ErrNotFound 记录不存在（或不属于该矿山——不区分，避免探测其他矿山的 ID）。
 var ErrNotFound = errors.New("survey: 记录不存在")
 
+// ErrConflict 乐观锁冲突（版本号不匹配）或并发状态冲突。
+//
+// service 层翻成 10005（409）而不是 10999：用户看到"记录已被他人修改，请刷新后重试"
+// 才会去刷新；看到"服务器内部错误"只会反复点保存。
+var ErrConflict = errors.New("survey: 记录已被他人修改")
+
 // isUniqueViolation 判定唯一索引冲突（23505）。
 func isUniqueViolation(err error) bool {
 	if err == nil {
@@ -291,4 +297,108 @@ func (r *Repo) ListSections(ctx context.Context, mineID, traverseID int64) ([]Tu
 		rows = []TunnelSection{}
 	}
 	return rows, nil
+}
+
+// GetSection 取单条断面（带导线侧信息，界面要显示"哪条巷道第几段"）。
+func (r *Repo) GetSection(ctx context.Context, mineID, id int64) (*SectionRow, error) {
+	const q = `SELECT c.id, c.tunnel_id, c.traverse_id, c.section_no, c.station, c.section_type,
+		c.params, c.area, c.perimeter, c.center_offset, c.source_mode, c.is_closed,
+		c.is_interpolated, c.is_actual, c.created_at, c.version,
+		COALESCE(t.code, '') AS traverse_code, COALESCE(t.tunnel_name, '') AS tunnel_name
+		FROM sur_tunnel_section c
+		LEFT JOIN sur_traverse t ON t.id = c.traverse_id AND t.deleted_at IS NULL
+		WHERE c.id = ? AND c.mine_id = ? AND c.deleted_at IS NULL`
+	var row SectionRow
+	if err := r.db.WithContext(ctx).Raw(q, id, mineID).Scan(&row).Error; err != nil {
+		return nil, err
+	}
+	if row.ID == 0 {
+		return nil, ErrNotFound
+	}
+	return &row, nil
+}
+
+// SearchSections 跨导线检索断面（PG-61 的数据源）。
+//
+// 分页参数**不静默回落**：size 越界直接报错。geo 模块那边 size 非法时悄悄改 20，
+// 结果"请求 500 条、拿回 20 条、页面上没有任何提示"——排查过一次，不想再来一次。
+func (r *Repo) SearchSections(ctx context.Context, mineID int64, f SectionFilter) ([]SectionRow, int, error) {
+	where := ` WHERE c.mine_id = ? AND c.deleted_at IS NULL`
+	args := []any{mineID}
+	if f.TraverseID > 0 {
+		where += ` AND c.traverse_id = ?`
+		args = append(args, f.TraverseID)
+	}
+	if kw := strings.TrimSpace(f.Keyword); kw != "" {
+		where += ` AND (c.section_no ILIKE ? OR t.tunnel_name ILIKE ? OR t.code ILIKE ?)`
+		like := "%" + kw + "%"
+		args = append(args, like, like, like)
+	}
+	if f.SectionType != "" {
+		where += ` AND c.section_type = ?`
+		args = append(args, f.SectionType)
+	}
+	if f.IsClosed != nil {
+		where += ` AND c.is_closed = ?`
+		args = append(args, *f.IsClosed)
+	}
+	if f.IsInterpolated != nil {
+		where += ` AND c.is_interpolated = ?`
+		args = append(args, *f.IsInterpolated)
+	}
+
+	var total int
+	countQ := `SELECT count(*) FROM sur_tunnel_section c
+		LEFT JOIN sur_traverse t ON t.id = c.traverse_id AND t.deleted_at IS NULL` + where
+	if err := r.db.WithContext(ctx).Raw(countQ, args...).Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	q := `SELECT c.id, c.tunnel_id, c.traverse_id, c.section_no, c.station, c.section_type,
+		c.params, c.area, c.perimeter, c.center_offset, c.source_mode, c.is_closed,
+		c.is_interpolated, c.is_actual, c.created_at, c.version,
+		COALESCE(t.code, '') AS traverse_code, COALESCE(t.tunnel_name, '') AS tunnel_name
+		FROM sur_tunnel_section c
+		LEFT JOIN sur_traverse t ON t.id = c.traverse_id AND t.deleted_at IS NULL` +
+		where + ` ORDER BY COALESCE(t.tunnel_name, ''), c.station ASC NULLS LAST, c.id ASC
+		LIMIT ? OFFSET ?`
+	args = append(args, f.Limit, f.Offset)
+
+	var rows []SectionRow
+	if err := r.db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	if rows == nil {
+		rows = []SectionRow{}
+	}
+	return rows, total, nil
+}
+
+// UpdateSection 改写断面几何与派生量（API-139）。
+//
+// version 用乐观锁：`AND version = ?` 影响 0 行即并发冲突。断面被两个人同时改时，
+// 后提交的如果直接覆盖，前一个人的中心偏移会无声消失——而图纸上完全看不出来。
+func (r *Repo) UpdateSection(ctx context.Context, tx *gorm.DB, s *TunnelSection, geomWKT string) error {
+	const q = `UPDATE sur_tunnel_section SET
+		section_type = ?, params = ?::jsonb, geom = ST_GeomFromText(?, 0),
+		area = ?, perimeter = ?, center_offset = ?, source_mode = ?,
+		is_closed = ?, is_interpolated = ?, is_actual = ?,
+		updated_at = now(), version = version + 1
+		WHERE id = ? AND mine_id = ? AND deleted_at IS NULL AND version = ?`
+	params := s.Params
+	if len(params) == 0 {
+		params = []byte("{}")
+	}
+	res := r.conn(tx).WithContext(ctx).Exec(q,
+		s.SectionType, string(params), geomWKT,
+		s.Area, s.Perimeter, s.CenterOffset, s.SourceMode,
+		s.IsClosed, s.IsInterpolated, s.IsActual,
+		s.ID, s.MineID, s.Version)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrConflict
+	}
+	return nil
 }

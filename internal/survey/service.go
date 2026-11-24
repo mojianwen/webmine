@@ -309,6 +309,10 @@ func viewOfSection(sec *TunnelSection, b *sectionBuild) SectionView {
 		IsInterpolated: sec.IsInterpolated, IsActual: sec.IsActual,
 		Width: roundTo(b.Width, dimScale), Height: roundTo(b.Height, dimScale),
 		CreatedAt: sec.CreatedAt,
+		// version 必须带出去：前端拿它当下一次改动的乐观锁凭据。漏了这行，
+		// 前端只能回传 0，后端再"贴心地"用库里的版本兜底——乐观锁就变成了
+		// 永远命中，两个人同时改时后一个静默覆盖前一个，而界面上看不出来。
+		Version: sec.Version,
 	}
 }
 
@@ -321,6 +325,7 @@ func viewOfSectionRow(sec *TunnelSection) SectionView {
 	params := decodeParams(sec.Params)
 	w := numOf(params["width"])
 	h := numOf(params["height"])
+	pts := pointsOfParams(params)
 	return SectionView{
 		ID: sec.ID, TunnelID: sec.TunnelID, TraverseID: sec.TraverseID,
 		SectionNo: sec.SectionNo, Station: sec.Station, SectionType: sec.SectionType,
@@ -328,6 +333,27 @@ func viewOfSectionRow(sec *TunnelSection) SectionView {
 		SourceMode: sec.SourceMode, IsClosed: sec.IsClosed,
 		IsInterpolated: sec.IsInterpolated, IsActual: sec.IsActual,
 		Width: w, Height: h, Params: params, CreatedAt: sec.CreatedAt,
+		Version:         sec.Version,
+		Points:          pts,
+		PointsAvailable: pts != nil,
+	}
+}
+
+// viewOfSectionRowEx 由检索行（带导线侧信息）组装视图。
+func viewOfSectionRowEx(r *SectionRow) SectionView {
+	params := decodeParams(r.Params)
+	pts := pointsOfParams(params)
+	return SectionView{
+		ID: r.ID, TunnelID: r.TunnelID, TraverseID: r.TraverseID,
+		SectionNo: r.SectionNo, Station: r.Station, SectionType: r.SectionType,
+		Area: r.Area, Perimeter: r.Perimeter, CenterOffset: r.CenterOffset,
+		SourceMode: r.SourceMode, IsClosed: r.IsClosed,
+		IsInterpolated: r.IsInterpolated, IsActual: r.IsActual,
+		Width: numOf(params["width"]), Height: numOf(params["height"]),
+		Params: params, CreatedAt: r.CreatedAt, Version: r.Version,
+		TraverseCode: r.TraverseCode, TunnelName: r.TunnelName,
+		Points:          pts,
+		PointsAvailable: pts != nil,
 	}
 }
 
