@@ -1,0 +1,22 @@
+-- ============================================================
+-- webMine 0023_survey_sfcgal.up.sql
+-- 启用 SFCGAL：巷道实体蒙皮链路的体积与布尔运算依赖它
+--
+-- 为什么需要这一版：
+--   M5-4 起，ALG-22（实体体积、交叉巷道并集）与 ALG-24（岔口裁剪）都要求
+--   CG_Volume / CG_3DUnion / CG_3DDifference。这些函数不属 PostGIS 核心，
+--   而在 postgis_sfcgal 扩展里。0001 只 CREATE EXTENSION postgis，
+--   于是"迁移跑完了、函数却不存在"——症状是运行时
+--   `函数 st_volume(geometry) 不存在`，而 build 和单测都不会报。
+--
+-- 为什么现在才补：
+--   M0~M4 的算量全部是 2D 平面/三角网积分，用不上三维布尔，所以这个缺口
+--   一直没暴露。等到真正落 ALG-22 才发现，属于"设计文档要求了、迁移漏了"。
+--
+-- 为什么函数名用 CG_ 前缀而不是 ST_：
+--   PostGIS 3.5 起 ST_Volume / ST_3DUnion 被重命名为 CG_*，旧名保留为废弃别名，
+--   调用时只要 `client_min_messages >= warning` 就会往日志里刷
+--   "signature was deprecated"。设计文档写的是 ST_，代码统一用 CG_，等价且不刷警告。
+-- ============================================================
+
+CREATE EXTENSION IF NOT EXISTS postgis_sfcgal;

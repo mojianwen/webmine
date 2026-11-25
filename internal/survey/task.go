@@ -50,4 +50,51 @@ func RegisterTask(s *Service) {
 			URL: url,
 		}, nil
 	}, task.TaskMeta{SameMineTypeLimit: 1, CancelSafe: true})
+
+	registerSolidBuild(s)
+}
+
+// registerSolidBuild 实体生成任务（survey.solid.build）。
+//
+// 并发限 1 的理由和批量导入不同：这里不是抢行锁，是抢 CPU 与 SFCGAL 的进程内存。
+// 三维布尔在万面级已经是秒级到十秒级，两条巷道同时跑不会更快，只会把
+// PostgreSQL 的 work_mem 顶爆然后一起变慢。
+func registerSolidBuild(s *Service) {
+	task.Register(TypeSolidBuild, func(ctx context.Context, t *task.Task, rep task.Reporter) (task.Result, error) {
+		// worker 的 ctx 没有中间件注入的矿山/用户，必须显式还原：
+		// 缺 mine_id 时每条 SQL 都带 0，查出一片空集且不报错。
+		ctx = scope.WithMine(ctx, t.MineID)
+		ctx = scope.WithUser(ctx, t.UserID)
+
+		var p solidTaskParams
+		if err := json.Unmarshal(t.Params, &p); err != nil {
+			return task.Result{}, fmt.Errorf("任务参数非法：%v", err)
+		}
+		if len(p.Items) == 0 {
+			return task.Result{}, fmt.Errorf("任务参数非法：items 为空")
+		}
+
+		res, err := s.ExecuteSolidBuild(ctx, t.MineID, t.UserID, p, func(percent int, stage string) {
+			rep.Report(percent, stage, nil)
+		})
+		if err != nil {
+			return task.Result{}, err
+		}
+
+		// 结果引用指向"当前实体列表"：合并会把两条实体换成一条新的，
+		// 所以这里用 URL 承载 solidIds 而不是指望调用方记得旧 id。
+		url := "/survey/tunnel"
+		if len(res.SolidIDs) > 0 {
+			url = fmt.Sprintf("/survey/tunnel?solidId=%d&count=%d&merged=%v",
+				res.SolidIDs[0], len(res.SolidIDs), res.Merged)
+		}
+		var first *int64
+		if len(res.SolidIDs) > 0 {
+			v := res.SolidIDs[0]
+			first = &v
+		}
+		return task.Result{
+			Kind: "solid", ID: first, IDs: res.SolidIDs, Table: "sur_solid", URL: url,
+		}, nil
+	}, task.TaskMeta{SameMineTypeLimit: 1, CancelSafe: false})
 }

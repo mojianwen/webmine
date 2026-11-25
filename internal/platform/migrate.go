@@ -46,7 +46,8 @@ import (
 //	0020_srf_pointset_csv        点集来源放开 csv（M4 第一批：Excel 另存的最常见形式）
 //	0021_res_block_floor         块段底板高程与来源（B-06：无中段时三维棱柱无处落位）
 //	0022_srf_balance_meta        srf_balance 补 params/is_valid（B-05：无失效标记则旧结果无法作废）
-const RequiredSchemaVersion uint = 22
+//	0023_survey_sfcgal           启用 postgis_sfcgal（M5-4：CG_Volume/CG_3DUnion 否则不存在）
+const RequiredSchemaVersion uint = 23
 
 // newMigrator 构造迁移器（iofs 源，避免 Windows 下 file:// 路径拼接问题）。
 func newMigrator(dir, dsn string) (*migrate.Migrate, error) {

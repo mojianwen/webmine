@@ -329,3 +329,103 @@ export async function interpolateArchApi(
     data: body,
   })
 }
+
+// ===== 巷道实体（M5-4 / PG-62）=====
+
+/**
+ * SolidView 巷道实体视图。
+ *
+ * volume 是 SFCGAL 算的合并后（或单条）真实体积；
+ * volumeBeforeMerge 是"不合并会算多少"，两者之差就是虚拟增量（virtualVolume）。
+ * 这三个数必须同屏展示——现场只信"少算了多少"，不信"合并成功了"。
+ */
+export interface SolidView {
+  id: number
+  code: string
+  traverseId: number | null
+  traverseCode: string
+  tunnelName: string
+  faceCount: number
+  vertexCount: number
+  volume: number | null
+  volumeBeforeMerge: number | null
+  virtualVolume: number | null
+  isClosed: boolean
+  isSelfIntersect: boolean
+  exitCheckPassed: boolean
+  status: 'building' | 'ready' | 'invalid'
+  mergedTraverseIds: number[]
+  mergeRecord?: unknown
+  bbox?: string
+  validatedAt?: string
+  createdAt?: string
+  version: number
+}
+
+export interface SolidListResult {
+  items: SolidView[]
+  total: number
+}
+
+export interface BuildSolidRequest {
+  projectId?: number
+  /** 蒙皮单元。设计文档叫 tunnelIds，这里按实际数据链路用导线 id（见后端文件头说明）。 */
+  traverseIds: number[]
+  /** 每断面统一到的点数；0/不传 = 取各断面最大点数。 */
+  resampleCount?: number
+  mergeCrossing?: boolean
+  checkExits?: boolean
+}
+
+export interface SkippedTraverse {
+  traverseId: number
+  traverseCode: string
+  reason: string
+}
+
+export interface BuildSolidStart {
+  taskId: number
+  solidIds: number[]
+  skipped: SkippedTraverse[]
+  warnings: string[]
+}
+
+/** 提交实体生成（API-142，202 异步）。 */
+export async function buildSolidsApi(
+  mineId: number,
+  body: BuildSolidRequest,
+): Promise<BuildSolidStart> {
+  const res = await request<BuildSolidStart>('/survey/solids', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+  return {
+    taskId: res.taskId,
+    solidIds: res.solidIds ?? [],
+    skipped: res.skipped ?? [],
+    warnings: res.warnings ?? [],
+  }
+}
+
+/** 实体列表。status 为空表示不筛。 */
+export async function listSolidsApi(
+  mineId: number,
+  params: { status?: string; limit?: number; offset?: number } = {},
+): Promise<SolidListResult> {
+  const q = new URLSearchParams()
+  // 空字符串表示"不筛"，不能传 status=（后端会当成非法值）
+  if (params.status) q.set('status', params.status)
+  if (params.limit) q.set('limit', String(params.limit))
+  if (params.offset) q.set('offset', String(params.offset))
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  const res = await request<SolidListResult>(`/survey/solids${suffix}`, {
+    headers: mineHeaders(mineId),
+  })
+  return { items: res.items ?? [], total: res.total ?? 0 }
+}
+
+/** 实体详情。 */
+export async function getSolidApi(mineId: number, id: number): Promise<SolidView> {
+  return request<SolidView>(`/survey/solids/${id}`, { headers: mineHeaders(mineId) })
+}

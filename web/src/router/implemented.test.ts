@@ -57,14 +57,15 @@ describe('implementedPages（真实页面映射）', () => {
     }
   })
 
-  it('M5 已交付的页面已登记（PG-60/PG-61），未交付的 PG-62~64 仍允许回落骨架页', () => {
-    // 已交付：PG-60 测量数据导入、PG-61 巷道断面列表。这条断言的价值在
+  it('M5 已交付的页面已登记（PG-60/61/62），未交付的 PG-63/64 仍允许回落骨架页', () => {
+    // 已交付：PG-60 测量数据导入、PG-61 巷道断面列表、PG-62 巷道实体生成。这条断言的价值在
     // "下一批次完成时忘记登记"——加了页面却没进 implementedPages，用户点开还是
     // 骨架页，而这在类型检查里看不出来。
     expect(implementedPages['survey-import'], 'PG-60 测量数据导入未接入真实页面').toBeTruthy()
     expect(implementedPages['survey-sections'], 'PG-61 巷道断面列表未接入真实页面').toBeTruthy()
+    expect(implementedPages['survey-tunnel'], 'PG-62 巷道实体生成未接入真实页面').toBeTruthy()
     // 反向断言：尚未开发的页面**不应**被登记（登记了就等于把骨架页伪装成功能页）。
-    for (const name of ['survey-tunnel', 'survey-junction', 'survey-grade-line']) {
+    for (const name of ['survey-junction', 'survey-grade-line']) {
       expect(implementedPages[name], `${name} 尚未开发，不应登记到真实页面映射`).toBeUndefined()
     }
   })

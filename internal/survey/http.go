@@ -61,6 +61,16 @@ func Mount(svc *Service) httpx.MountFunc {
 		g.PUT("/survey/sections/:id", mw.RequirePerm("survey:section:update"), h.updateSection)
 		g.POST("/survey/sections/actions/interpolate-arch",
 			mw.RequirePerm("survey:section:update"), h.interpolateArch)
+
+		// M5-4 巷道实体（PG-62）：蒙皮构体 + 交叉巷道布尔并集。
+		//
+		// 权限码取 survey:tunnel:*（E 包）：PG-62 在设计里是 C 档（read/create/
+		// update/delete/run 全给），R-SUR 与 R-IMP 有 run，R-GEO/R-CHIEF/R-MGR 只有 read。
+		// POST 落 run 而不是 update：这是"跑一次计算"，不是"改一条记录"，
+		// 用 update 会让只有读权限的人以为能改写实体。
+		g.GET("/survey/solids", mw.RequirePerm("survey:tunnel:read"), h.listSolids)
+		g.GET("/survey/solids/:id", mw.RequirePerm("survey:tunnel:read"), h.getSolid)
+		g.POST("/survey/solids", mw.RequirePerm("survey:tunnel:run"), h.buildSolid)
 	}
 }
 
@@ -366,4 +376,71 @@ func boolQuery(c *gin.Context, name string) (val bool, present bool, err error) 
 		return false, false, errs.New(errs.CodeBadParam, fmt.Sprintf(
 			"%s 只能是 true 或 false（当前 %q）", name, v))
 	}
+}
+
+// ===== 巷道实体（PG-62）=====
+
+// buildSolid POST /survey/solids（API-142）
+//
+// 202 而不是 200/201：蒙皮 + SFCGAL 布尔在万面级是秒级到十秒级，
+// 同步等会让前端超时、网关 504，而用户点完按钮什么都看不到。
+func (h *handler) buildSolid(c *gin.Context) {
+	var in BuildSolidRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	start, err := h.svc.BuildSolid(c.Request.Context(), httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.accepted(c, start.TaskID, map[string]any{
+		"solidIds": start.SolidIDs,
+		// skipped / warnings 必须回传：跳过是有原因的（断面不足 3、桩号非单调），
+		// 只回一句"已提交"会让用户以为全都建了。
+		"skipped":  start.Skipped,
+		"warnings": start.Warnings,
+	})
+}
+
+// listSolids GET /survey/solids?status=&limit=&offset=
+func (h *handler) listSolids(c *gin.Context) {
+	limit, offset := 20, 0
+	if v := c.Query("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "limit 必须是整数"))
+			return
+		}
+		limit = n
+	}
+	if v := c.Query("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "offset 必须是整数"))
+			return
+		}
+		offset = n
+	}
+	items, total, err := h.svc.ListSolids(c.Request.Context(), httpx.MineIDOf(c), c.Query("status"), limit, offset)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": items, "total": total})
+}
+
+// getSolid GET /survey/solids/:id
+func (h *handler) getSolid(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	v, err := h.svc.GetSolid(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, v)
 }
