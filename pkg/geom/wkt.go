@@ -135,3 +135,61 @@ func truncate(s string, n int) string {
 	}
 	return s[:n] + "…"
 }
+
+// ParsePointZWKT 解析 `POINT Z (x y z)`（也接受 `SRID=0;POINT Z (...)`）。
+//
+// 少了 Z 直接报错而不是补 0：出口点补 0 会掉到海拔 0，在 1000 m 高程的矿山
+// 上等于跑到地心，而后续 ST_3DDWithin 照样能算出一个"没有邻居"的结果——
+// 于是每个真出口都被判成假出口，用户按提示反复画控制线也永远连不上。
+func ParsePointZWKT(s string) ([3]float64, error) {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return [3]float64{}, errors.New("点几何为空")
+	}
+	if i := strings.Index(t, ";"); i > 0 {
+		t = strings.TrimSpace(t[i+1:])
+	}
+	up := strings.ToUpper(t)
+	if !strings.HasPrefix(up, "POINT") {
+		return [3]float64{}, fmt.Errorf("不是点几何：%s", truncate(t, 40))
+	}
+	open, closeAt := strings.Index(t, "("), strings.LastIndex(t, ")")
+	if open < 0 || closeAt <= open {
+		return [3]float64{}, errors.New("点几何缺少括号")
+	}
+	pts, err := parseCoordList3Raw(t[open+1 : closeAt])
+	if err != nil {
+		return [3]float64{}, err
+	}
+	if len(pts) != 1 {
+		return [3]float64{}, fmt.Errorf("点几何应只有 1 个坐标，实得 %d 个", len(pts))
+	}
+	return pts[0], nil
+}
+
+// ParseLineStringZWKT 解析 `LINESTRING Z (x y z, x y z, ...)`。
+func ParseLineStringZWKT(s string) ([][3]float64, error) {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return nil, errors.New("中线为空")
+	}
+	if i := strings.Index(t, ";"); i > 0 {
+		t = strings.TrimSpace(t[i+1:])
+	}
+	up := strings.ToUpper(t)
+	if !strings.HasPrefix(up, "LINESTRING") {
+		return nil, fmt.Errorf("不是中线（LINESTRING）：%s", truncate(t, 40))
+	}
+	open, closeAt := strings.Index(t, "("), strings.LastIndex(t, ")")
+	if open < 0 || closeAt <= open {
+		return nil, errors.New("中线缺少括号")
+	}
+	pts, err := parseCoordList3Raw(t[open+1 : closeAt])
+	if err != nil {
+		return nil, err
+	}
+	if len(pts) < 2 {
+		return nil, errors.New("中线不足 2 点")
+	}
+	return pts, nil
+}

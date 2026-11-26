@@ -20,6 +20,9 @@ const api = vi.hoisted(() => ({
   getSolidApi: vi.fn(),
   getTaskApi: vi.fn(),
   myMinesApi: vi.fn(),
+  listExitsApi: vi.fn(),
+  checkExitsApi: vi.fn(),
+  confirmExitsApi: vi.fn(),
 }))
 
 vi.mock('../api/survey', () => ({
@@ -27,6 +30,9 @@ vi.mock('../api/survey', () => ({
   listSolidsApi: api.listSolidsApi,
   buildSolidsApi: api.buildSolidsApi,
   getSolidApi: api.getSolidApi,
+  listExitsApi: api.listExitsApi,
+  checkExitsApi: api.checkExitsApi,
+  confirmExitsApi: api.confirmExitsApi,
   searchSectionsApi: vi.fn(),
   interpolateArchApi: vi.fn(),
   updateSectionApi: vi.fn(),
@@ -110,8 +116,34 @@ function solid(over: Record<string, unknown> = {}) {
   }
 }
 
-/** 按可见文字找按钮（Vue Test Utils 不支持 Playwright 的 :has-text）。 */
-function buttonByText(wrapper: ReturnType<typeof mount>, text: string) {
+function exitRow(over: Record<string, unknown> = {}) {
+  return {
+    seq: 1,
+    point: { e: -10, n: 0, z: 1000 },
+    isFalseExit: false,
+    status: 'pending',
+    controlObjectId: null,
+    distance: 0.002,
+    angleDeg: 0.4,
+    edgeCount: 24,
+    neighborRef: 'section:K2-NEIGH#2',
+    ...over,
+  }
+}
+
+function exitResult(over: Record<string, unknown> = {}) {
+  return {
+    solidId: 51,
+    exits: [],
+    exitCheckPassed: false,
+    trueCount: 0,
+    falseCount: 0,
+    warnings: [],
+    ...over,
+  }
+}
+
+/** 按可见文字找按钮（Vue Test Utils 不支持 Playwright 的 :has-text）。 */function buttonByText(wrapper: ReturnType<typeof mount>, text: string) {
   const hit = wrapper.findAll('button').find((b) => b.text().includes(text))
   if (!hit) throw new Error('找不到按钮：' + text)
   return hit
@@ -128,6 +160,7 @@ beforeEach(() => {
   api.myMinesApi.mockResolvedValue({ items: [1] })
   api.listTraversesApi.mockResolvedValue([])
   api.listSolidsApi.mockResolvedValue({ items: [], total: 0 })
+  api.listExitsApi.mockResolvedValue(exitResult())
 })
 
 describe('SurveyTunnelPage（PG-62）', () => {
@@ -221,9 +254,12 @@ describe('SurveyTunnelPage（PG-62）', () => {
     expect(api.buildSolidsApi).toHaveBeenCalledTimes(1)
     const body = api.buildSolidsApi.mock.calls[0][1]
     expect(body.traverseIds).toEqual([7])
-    // 合并默认开、出口检查默认关：这两个默认值错了会直接影响算量口径
+    // 合并默认开、出口检查默认开：这两个默认值错了会直接影响算量口径。
+    // 出口检查在 M5-5 实现之前默认关（勾了也只回一句"尚未实现"），E07 接上之后
+    // 默认必须开——不跑检查的实体 exit_check_passed 永远是 false，用户卡在
+    // 岔口裁剪那一步才发现，绕一大圈。
     expect(body.mergeCrossing).toBe(true)
-    expect(body.checkExits).toBe(false)
+    expect(body.checkExits).toBe(true)
   })
 
   it('提交回执里的 warning 要显示出来（不能只回一句"已提交"）', async () => {
@@ -250,5 +286,77 @@ describe('SurveyTunnelPage（PG-62）', () => {
 
     expect(wrapper.text()).toContain('提交回执')
     expect(wrapper.text()).toContain('出口检查（BR-31）尚未在本批实现')
+  })
+
+  it('出口清单把判定依据显示出来（只给"假出口"三个字，用户不知道怎么修）', async () => {
+    api.listSolidsApi.mockResolvedValue({ items: [solid()], total: 1 })
+    api.listExitsApi.mockResolvedValue(
+      exitResult({
+        exits: [
+          exitRow({ seq: 1, isFalseExit: false }),
+          exitRow({
+            seq: 2,
+            isFalseExit: true,
+            distance: 1.87,
+            angleDeg: 12.4,
+            edgeCount: 24,
+            neighborRef: '',
+            reason: '邻域 0.5 m 内没有相邻巷道断面或井筒',
+          }),
+        ],
+        trueCount: 1,
+        falseCount: 1,
+      }),
+    )
+
+    const wrapper = await mountPage()
+    const text = wrapper.text()
+    expect(text).toContain('出口检查')
+    expect(text).toContain('真 1')
+    expect(text).toContain('假 1')
+    // 判定依据必须逐项给出：距离、夹角、边数、找到的邻居
+    expect(text).toContain('距中线 1.870 m')
+    expect(text).toContain('夹角 12.4°')
+    expect(text).toContain('24 条边')
+    expect(text).toContain('section:K2-NEIGH#2')
+    expect(text).toContain('邻域 0.5 m 内没有相邻巷道断面或井筒')
+    // 闸门没开要明说
+    expect(text).toContain('闸门未开')
+  })
+
+  it('假出口不给控制线就点确认按钮是灰的（省掉一次注定被拒的往返）', async () => {
+    api.listSolidsApi.mockResolvedValue({ items: [solid()], total: 1 })
+    api.listExitsApi.mockResolvedValue(
+      exitResult({ exits: [exitRow({ seq: 1, isFalseExit: true })], falseCount: 1 }),
+    )
+
+    const wrapper = await mountPage()
+    // 只有一个出口，watch 会自动选中它
+    const confirmBtn = buttonByText(wrapper, '确认')
+    expect(confirmBtn.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('假出口必须先填控制线对象 ID')
+  })
+
+  it('真出口可以直接确认，确认后闸门打开', async () => {
+    api.listSolidsApi.mockResolvedValue({ items: [solid()], total: 1 })
+    api.listExitsApi.mockResolvedValue(exitResult({ exits: [exitRow({ seq: 1 })], trueCount: 1 }))
+    api.confirmExitsApi.mockResolvedValue(
+      exitResult({
+        exits: [exitRow({ seq: 1, status: 'confirmed' })],
+        exitCheckPassed: true,
+        trueCount: 1,
+      }),
+    )
+
+    const wrapper = await mountPage()
+    await buttonByText(wrapper, '确认').trigger('click')
+    await flushPromises()
+
+    expect(api.confirmExitsApi).toHaveBeenCalledTimes(1)
+    const [, , items] = api.confirmExitsApi.mock.calls[0]
+    expect(items[0].seq).toBe(1)
+    expect(items[0].decision).toBe('confirmed')
+    // 真出口不带控制线：带了后端会去查一个不存在的对象
+    expect(items[0].controlObjectId).toBeUndefined()
   })
 })

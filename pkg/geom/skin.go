@@ -540,10 +540,19 @@ func firstRingBody(body string) (string, error) {
 	return "", errors.New("POLYGON 环括号不配对")
 }
 
-func parseCoordList3(s string) ([][3]float64, error) {
+// parseCoordList3Raw 解析 "x y z, x y z, ..." 的坐标串，**不检查点数**。
+//
+// 之所以拆出 Raw 版本：POINT 只有 1 个坐标、LINESTRING 只有 2 个，
+// 而环至少要 3 个。把"至少 3 点"塞进通用解析器，会让出口点与中线
+// 那两个解析函数永远失败——错误信息还是"环只有 1 个点（至少 3 个）"，
+// 看着像几何数据坏了，实际是解析器用错了。
+func parseCoordList3Raw(s string) ([][3]float64, error) {
 	parts := strings.Split(s, ",")
 	pts := make([][3]float64, 0, len(parts))
 	for _, p := range parts {
+		if strings.TrimSpace(p) == "" {
+			continue
+		}
 		fields := strings.Fields(strings.TrimSpace(p))
 		if len(fields) < 3 {
 			return nil, fmt.Errorf("坐标点缺少 Z 值：%q（断面必须是三维环）", truncate(p, 30))
@@ -557,6 +566,15 @@ func parseCoordList3(s string) ([][3]float64, error) {
 			v[i] = f
 		}
 		pts = append(pts, v)
+	}
+	return pts, nil
+}
+
+// parseCoordList3 解析断面环：在 Raw 之上加"至少 3 点"的约束。
+func parseCoordList3(s string) ([][3]float64, error) {
+	pts, err := parseCoordList3Raw(s)
+	if err != nil {
+		return nil, err
 	}
 	if len(pts) < SkinMinRingPoints {
 		return nil, fmt.Errorf("环只有 %d 个点（至少 %d 个）", len(pts), SkinMinRingPoints)

@@ -61,14 +61,18 @@ type TunnelSolid struct {
 	Volume            *float64
 	VolumeBeforeMerge *float64
 	BBoxWKT           string
-	IsClosed          bool
-	IsSelfIntersect   bool
-	ExitCheckPassed   bool
-	Status            string // building / ready / invalid
-	MergedTunnelIDs   []int64
-	MergeRecordJSON   []byte
-	CreatedBy         int64
-	Version           int
+	// GeomWKT 实体几何（PolyhedralSurfaceZ 的 WKT）。空串表示"本次不更新"，
+	// 由 UpdateSolidResult 写成 NULL——不保留旧值，因为几何和体积必须是同一份，
+	// 留旧几何配新体积会让下一次出口检查算出对不上的开口环。
+	GeomWKT         string
+	IsClosed        bool
+	IsSelfIntersect bool
+	ExitCheckPassed bool
+	Status          string // building / ready / invalid
+	MergedTunnelIDs []int64
+	MergeRecordJSON []byte
+	CreatedBy       int64
+	Version         int
 }
 
 // PrepareSolid 为一条巷道预建实体行（status='building'），返回实体 id。
@@ -117,11 +121,12 @@ func (r *Repo) SupersedeByTraverse(ctx context.Context, tx *gorm.DB, mineID int6
 		mineID, int64ArrayLiteral(traverseIDs)).Error
 }
 
-// UpdateSolidResult 回填实体结果（体积、面数、校验状态）。
+// UpdateSolidResult 回填实体结果（体积、面数、几何、校验状态）。
 func (r *Repo) UpdateSolidResult(ctx context.Context, tx *gorm.DB, s *TunnelSolid) error {
 	const q = `UPDATE sur_solid SET
 		face_count = ?, vertex_count = ?, volume = ?, volume_before_merge = ?,
 		bbox = CASE WHEN ? = '' THEN NULL ELSE ST_GeomFromText(?, 0) END,
+		geom = CASE WHEN ? = '' THEN NULL ELSE ST_GeomFromText(?, 0) END,
 		is_closed = ?, is_self_intersect = ?, exit_check_passed = ?,
 		merged_tunnel_ids = ?, merge_record = ?::jsonb,
 		status = ?, validated_at = now(), updated_at = now(), version = version + 1
@@ -129,6 +134,7 @@ func (r *Repo) UpdateSolidResult(ctx context.Context, tx *gorm.DB, s *TunnelSoli
 	res := r.conn(tx).WithContext(ctx).Exec(q,
 		s.FaceCount, s.VertexCount, s.Volume, s.VolumeBeforeMerge,
 		s.BBoxWKT, s.BBoxWKT,
+		s.GeomWKT, s.GeomWKT,
 		s.IsClosed, s.IsSelfIntersect, s.ExitCheckPassed,
 		int64ArrayLiteral(s.MergedTunnelIDs), mergeRecordOrNull(s.MergeRecordJSON),
 		s.Status, s.ID, s.MineID)
@@ -257,16 +263,24 @@ func (r *Repo) SolidOverlap(ctx context.Context, wktA, wktB string) (interVol fl
 	return out.Overlap, out.Hit, nil
 }
 
-// SolidUnion 两个实体的布尔并集体积。
-func (r *Repo) SolidUnion(ctx context.Context, wktA, wktB string) (float64, error) {
+// SolidUnion 两个实体的布尔并集：体积 + 合并后的几何 WKT。
+//
+// 为什么要把 WKT 一起带回来：M5-5 起 sur_solid.geom 是出口检查与后续布尔裁剪的
+// 唯一输入。合并后的实体如果只落体积不落几何，这条合并实体就永远无法参与
+// ALG-23/ALG-24——而它恰恰是最需要检查的那一类（多条巷道交叉处最容易破面）。
+func (r *Repo) SolidUnion(ctx context.Context, wktA, wktB string) (float64, string, error) {
 	const q = `WITH a AS (SELECT CG_MakeSolid(ST_GeomFromText(?, 0)) AS g),
-		b AS (SELECT CG_MakeSolid(ST_GeomFromText(?, 0)) AS g)
-		SELECT CG_Volume(CG_3DUnion(a.g, b.g)) AS v FROM a, b`
-	var v float64
-	if err := r.db.WithContext(ctx).Raw(q, wktA, wktB).Scan(&v).Error; err != nil {
-		return 0, err
+		b AS (SELECT CG_MakeSolid(ST_GeomFromText(?, 0)) AS g),
+		u AS (SELECT CG_3DUnion(a.g, b.g) AS g FROM a, b)
+		SELECT CG_Volume(u.g) AS v, ST_AsText(u.g) AS wkt FROM u`
+	var out struct {
+		V   float64 `gorm:"column:v"`
+		WKT string  `gorm:"column:wkt"`
 	}
-	return v, nil
+	if err := r.db.WithContext(ctx).Raw(q, wktA, wktB).Scan(&out).Error; err != nil {
+		return 0, "", err
+	}
+	return out.V, out.WKT, nil
 }
 
 // int64ArrayLiteral 生成 pg 数组字面量 '{1,2}'。

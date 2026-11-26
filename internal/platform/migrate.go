@@ -47,7 +47,8 @@ import (
 //	0021_res_block_floor         块段底板高程与来源（B-06：无中段时三维棱柱无处落位）
 //	0022_srf_balance_meta        srf_balance 补 params/is_valid（B-05：无失效标记则旧结果无法作废）
 //	0023_survey_sfcgal           启用 postgis_sfcgal（M5-4：CG_Volume/CG_3DUnion 否则不存在）
-const RequiredSchemaVersion uint = 23
+//	0024_survey_solid_geom       实体几何落库 + 放宽 ck_exit_control + 出口判定阈值（M5-5）
+const RequiredSchemaVersion uint = 24
 
 // newMigrator 构造迁移器（iofs 源，避免 Windows 下 file:// 路径拼接问题）。
 func newMigrator(dir, dsn string) (*migrate.Migrate, error) {

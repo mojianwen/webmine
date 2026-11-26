@@ -71,6 +71,20 @@ func Mount(svc *Service) httpx.MountFunc {
 		g.GET("/survey/solids", mw.RequirePerm("survey:tunnel:read"), h.listSolids)
 		g.GET("/survey/solids/:id", mw.RequirePerm("survey:tunnel:read"), h.getSolid)
 		g.POST("/survey/solids", mw.RequirePerm("survey:tunnel:run"), h.buildSolid)
+		// API-143/144 出口检查：权限沿用 survey:tunnel:*（PG-62 同一个页面）。
+		// 设计文档写的是 survey:solid:read / survey:solid:run，但库里没有
+		// survey:solid 这个基码（0009 只种了 traverse/section/tunnel/junction/
+		// grade/quantity 六个）。照文档挂就等于对所有人永久 403——这是
+		// MEMORY 里记过的那条坑，宁可偏离文档也不挂一个没人有的权限。
+		g.GET("/survey/solids/:id/exits", mw.RequirePerm("survey:tunnel:read"), h.listExits)
+		g.POST("/survey/solids/:id/actions/check-exits", mw.RequirePerm("survey:tunnel:run"), h.checkExits)
+		g.POST("/survey/solids/:id/actions/confirm-exits", mw.RequirePerm("survey:tunnel:run"), h.confirmExits)
+		// 岔口裁剪与计量（PG-63）。survey:junction:* 与 survey:quantity:read
+		// 都是 0009 里真实存在的基码（E 包），R-SUR 有 run，R-GEO/R-CHIEF/
+		// R-MGR 只有 read，R-ADM 一个都没有。
+		g.POST("/survey/junctions/clip", mw.RequirePerm("survey:junction:run"), h.clipJunction)
+		g.GET("/survey/junctions/clips", mw.RequirePerm("survey:junction:read"), h.listClips)
+		g.GET("/survey/quantities", mw.RequirePerm("survey:quantity:read"), h.listQuantities)
 	}
 }
 
@@ -121,6 +135,21 @@ func (h *handler) bindID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
 		h.fail(c, errs.New(errs.CodeBadParam, "路径参数 id 必须是正整数"))
+		return 0, false
+	}
+	return id, true
+}
+
+// bindQueryID 读一个必填的 query 正整数参数。
+//
+// 与 bindID 分开是因为错误提示要指名道姓：前端漏传参数时看到"路径参数 id
+// 必须..."会去查路由，而实际漏的是 query，两个方向查半天。
+func (h *handler) bindQueryID(c *gin.Context, name string) (int64, bool) {
+	raw := c.Query(name)
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		h.fail(c, errs.New(errs.CodeBadParam, fmt.Sprintf(
+			"查询参数 %s 必须是正整数（当前 %q）", name, raw)))
 		return 0, false
 	}
 	return id, true
@@ -443,4 +472,131 @@ func (h *handler) getSolid(c *gin.Context) {
 		return
 	}
 	h.ok(c, v)
+}
+
+// ===== 出口检查（PG-62 / API-143、API-144）=====
+
+// listExits GET /survey/solids/:id/exits（API-143）
+func (h *handler) listExits(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListExits(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// checkExits POST /survey/solids/:id/actions/check-exits
+//
+// 单独一个"重跑检查"的动作，而不是并进 GET：出口检查会**写库**（生成/更新
+// sur_exit_check），放进 GET 会让刷新页面变成一次写操作，浏览器预取、后退
+// 都可能触发它。动作名沿用设计 7.2.7 那一节的 actions/* 约定。
+func (h *handler) checkExits(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.CheckExits(c.Request.Context(),
+		httpx.MineIDOf(c), httpx.UserIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// confirmExits POST /survey/solids/:id/actions/confirm-exits（API-144）
+func (h *handler) confirmExits(c *gin.Context) {
+	id, ok := h.bindID(c)
+	if !ok {
+		return
+	}
+	var in ConfirmExitsRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.ConfirmExits(c.Request.Context(),
+		httpx.MineIDOf(c), httpx.UserIDOf(c), id, in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// ===== 岔口裁剪与计量（PG-63 / API-145、API-146）=====
+
+// clipJunction POST /survey/junctions/clip（API-145）
+//
+// 202 而不是 200：一次裁剪要跑多次 CG_3DDifference，万面级实体是秒级到十秒级。
+//
+// 与设计文档的一处偏离：设计的 202 响应里带 clipIds，本实现只回 taskId 与
+// targetSolidId。原因是不预建 sur_junction_clip 行——预建要在提交阶段就知道
+// 哪几条真会交叠（交叠量得跑 SFCGAL 才知道），猜着建出来的行有一半要用
+// 空体积删掉，而"空体积的裁剪留痕"出现在三列表格里比没有更让人困惑。
+// 前端轮询任务后按 targetSolidId 拉明细，与 M5-4 的实体列表同一套模式。
+func (h *handler) clipJunction(c *gin.Context) {
+	var in ClipRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	start, err := h.svc.ClipJunction(c.Request.Context(),
+		httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.accepted(c, start.TaskID, map[string]any{
+		"targetSolidId":   start.TargetSolidID,
+		"overlapSolidIds": start.OverlapIDs,
+		"warnings":        start.Warnings,
+	})
+}
+
+// listClips GET /survey/junctions/clips?targetSolidId=
+func (h *handler) listClips(c *gin.Context) {
+	id, ok := h.bindQueryID(c, "targetSolidId")
+	if !ok {
+		return
+	}
+	rows, err := h.svc.ListClips(c.Request.Context(), httpx.MineIDOf(c), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": rows})
+}
+
+// listQuantities GET /survey/quantities?period=&limit=&offset=（API-146）
+func (h *handler) listQuantities(c *gin.Context) {
+	limit, offset := 20, 0
+	if v := c.Query("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "limit 必须是整数"))
+			return
+		}
+		limit = n
+	}
+	if v := c.Query("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			h.fail(c, errs.New(errs.CodeBadParam, "offset 必须是整数"))
+			return
+		}
+		offset = n
+	}
+	items, total, err := h.svc.ListQuantities(c.Request.Context(),
+		httpx.MineIDOf(c), c.Query("period"), limit, offset)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": items, "total": total})
 }

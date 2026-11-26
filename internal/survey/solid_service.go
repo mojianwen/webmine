@@ -58,8 +58,11 @@ type BuildSolidRequest struct {
 	ResampleCount int `json:"resampleCount"`
 	// MergeCrossing 是否做交叉巷道布尔并集（BR-30），默认 true。
 	MergeCrossing *bool `json:"mergeCrossing"`
-	// CheckExits 是否做出口检查（BR-31）。M5-4 只落蒙皮与合并，
-	// 出口检查在 E07/ALG-23 那一批实现；传 true 时返回告警而不是静默忽略。
+	// CheckExits 是否做出口检查（BR-31），默认 true。
+	//
+	// M5-4 时这一项只返回告警；M5-5 起真正执行（ALG-23）。默认 true 而不是 false：
+	// 出口检查是计量的前置闸门，关掉它等于让实体"看起来可用但永远不能出量"，
+	// 而这种状态最难排查——用户在 PG-63 点裁剪，得到的是一句 70004。
 	CheckExits *bool `json:"checkExits"`
 }
 
@@ -121,6 +124,7 @@ type solidTaskParams struct {
 	ProjectID     int64            `json:"projectId"`
 	ResampleCount int              `json:"resampleCount"`
 	MergeCrossing bool             `json:"mergeCrossing"`
+	CheckExits    bool             `json:"checkExits"`
 	Items         []solidBuildItem `json:"items"`
 }
 
@@ -148,11 +152,6 @@ func (s *Service) BuildSolid(ctx context.Context, mineID, userID int64, in Build
 	}
 
 	out := &BuildSolidStart{Skipped: []SkippedTraverse{}, Warnings: []string{}}
-	if in.CheckExits != nil && *in.CheckExits {
-		out.Warnings = append(out.Warnings,
-			"出口检查（BR-31）尚未在本批实现：实体照常生成，但 exitCheckPassed 一律为 false，"+
-				"出口确认完成后才能进入岔口裁剪与计量")
-	}
 
 	items := make([]solidBuildItem, 0, len(ids))
 	var projectID int64
@@ -262,6 +261,7 @@ func (s *Service) BuildSolid(ctx context.Context, mineID, userID int64, in Build
 		ProjectID:     projectID,
 		ResampleCount: in.ResampleCount,
 		MergeCrossing: mergeCrossing,
+		CheckExits:    in.CheckExits == nil || *in.CheckExits,
 		Items:         items,
 	}
 	// 幂等键带导线 id 列表：同一批巷道重复点提交不会留下两套实体。
@@ -322,6 +322,29 @@ func (s *Service) ExecuteSolidBuild(
 				return nil, err
 			}
 			res.Warnings = append(res.Warnings, "布尔并集跳过："+err.Error())
+		}
+	}
+
+	// 出口检查放在合并之后：合并会软删原实体，对已删的实体算出口是白算，
+	// 而且合并后的端盖数量与位置都变了（一条巷道的端盖可能被另一条吃掉）。
+	// 这是设计"服务端顺序不可调"里的倒数第二步，顺序错了检查的是不存在的几何。
+	if p.CheckExits {
+		report(90, "出口检查")
+		for _, id := range res.SolidIDs {
+			r, err := s.CheckExits(ctx, mineID, userID, id)
+			if err != nil {
+				// 单条失败不废整批：实体本身是有效成果，只是"还没通过出口检查"，
+				// 闸门会拦住计量。用户可以在 PG-62 单独重跑这条。
+				res.Warnings = append(res.Warnings, fmt.Sprintf(
+					"实体 %d 出口检查失败：%v", id, err))
+				continue
+			}
+			res.Warnings = append(res.Warnings, r.Warnings...)
+			if r.FalseCount > 0 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf(
+					"实体 %d 检出 %d 处假出口/疑似破面：请在 PG-62 出口清单里确认后才能进入计量",
+					id, r.FalseCount))
+			}
 		}
 	}
 
@@ -427,7 +450,10 @@ func (s *Service) buildOne(
 		// 单条实体的 before 就是它自己：真正的"合并前"要等 mergeCrossing 才知道。
 		VolumeBeforeMerge: ptrFloat(roundTo(sfcgalVol, 3)),
 		BBoxWKT:           bboxWKT(skin.Vertices),
-		IsClosed:          true, IsSelfIntersect: false, ExitCheckPassed: false,
+		// 几何必须落库：ALG-23 的出口检查与 ALG-24 的布尔裁剪都从这一列读。
+		// 只落体积不落几何的实体，事后既查不了出口，也裁不了岔口。
+		GeomWKT:  wkt,
+		IsClosed: true, IsSelfIntersect: false, ExitCheckPassed: false,
 		MergedTunnelIDs: []int64{it.TraverseID},
 		MergeRecordJSON: mustJSON(map[string]any{
 			"op": "skin", "by": userID, "at": time.Now().Format(time.RFC3339),
@@ -472,7 +498,7 @@ func (s *Service) mergeCrossing(
 		return nil
 	}
 
-	unionVol, err := s.repo.SolidUnion(ctx, a.wkt, b.wkt)
+	unionVol, unionWKT, err := s.repo.SolidUnion(ctx, a.wkt, b.wkt)
 	if err != nil {
 		return errs.New(errs.CodeSolidBooleanFail, "SFCGAL 布尔并集失败").Wrap(err)
 	}
@@ -494,6 +520,9 @@ func (s *Service) mergeCrossing(
 	newID, err := s.repo.PrepareSolid(ctx, nil, &TunnelSolid{
 		MineID: mineID, Code: fmt.Sprintf("S-%d+%d", a.traverseID, b.traverseID),
 		Status: "building", CreatedBy: userID,
+		// 合并实体同样在建行时就写归属：它涉及两条导线，后续任何一条重建时
+		// 都必须能通过 SupersedeByTraverse 找到它并让它让位。
+		MergedTunnelIDs: []int64{a.traverseID, b.traverseID},
 	})
 	if err != nil {
 		return err
@@ -506,6 +535,7 @@ func (s *Service) mergeCrossing(
 		// volume_before_merge 记的是"不合并会算多少"，虚增量 = before − volume。
 		VolumeBeforeMerge: ptrFloat(roundTo(a.volume+b.volume, 3)),
 		BBoxWKT:           unionBBox(a.skin.Vertices, b.skin.Vertices),
+		GeomWKT:           unionWKT,
 		IsClosed:          true, IsSelfIntersect: false, ExitCheckPassed: false,
 		MergedTunnelIDs: []int64{a.traverseID, b.traverseID},
 		MergeRecordJSON: mustJSON(map[string]any{

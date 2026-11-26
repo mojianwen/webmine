@@ -52,6 +52,7 @@ func RegisterTask(s *Service) {
 	}, task.TaskMeta{SameMineTypeLimit: 1, CancelSafe: true})
 
 	registerSolidBuild(s)
+	registerJunctionClip(s)
 }
 
 // registerSolidBuild 实体生成任务（survey.solid.build）。
@@ -95,6 +96,42 @@ func registerSolidBuild(s *Service) {
 		}
 		return task.Result{
 			Kind: "solid", ID: first, IDs: res.SolidIDs, Table: "sur_solid", URL: url,
+		}, nil
+	}, task.TaskMeta{SameMineTypeLimit: 1, CancelSafe: false})
+}
+
+// registerJunctionClip 岔口裁剪任务（survey.junction.clip）。
+//
+// 并发限 1：一次裁剪要在库里跑多次 CG_3DDifference，每次都会把几何重新三角化。
+// 两条实体同时裁同一个目标（比如用户在两个标签页各点一次）会互相把对方的
+// "裁剪前体积"当成起点，最终体积少掉的不止一份重叠——而两次任务都报成功。
+func registerJunctionClip(s *Service) {
+	task.Register(TypeJunctionClip, func(ctx context.Context, t *task.Task, rep task.Reporter) (task.Result, error) {
+		ctx = scope.WithMine(ctx, t.MineID)
+		ctx = scope.WithUser(ctx, t.UserID)
+
+		var p clipTaskParams
+		if err := json.Unmarshal(t.Params, &p); err != nil {
+			return task.Result{}, fmt.Errorf("任务参数非法：%v", err)
+		}
+		if p.TargetSolidID <= 0 {
+			return task.Result{}, fmt.Errorf("任务参数非法：缺少 targetSolidId（%s）", string(t.Params))
+		}
+
+		res, err := s.ExecuteClip(ctx, t.MineID, t.UserID, p, func(percent int, stage string) {
+			rep.Report(percent, stage, nil)
+		})
+		if err != nil {
+			return task.Result{}, err
+		}
+
+		// 汇总塞 URL：task.Result 没有自定义详情位，而三列体积正是用户点开
+		// 任务时唯一想看的东西。前端从 query 里取，取不到就回退到重新拉明细。
+		url := fmt.Sprintf("/survey/junction?solidId=%d&before=%.3f&clip=%.3f&after=%.3f&clipped=%v",
+			p.TargetSolidID, res.VolumeBefore, res.ClipVolume, res.VolumeAfter, res.IsClipped)
+		id := p.TargetSolidID
+		return task.Result{
+			Kind: "junction", ID: &id, IDs: res.ClipIDs, Table: "sur_junction_clip", URL: url,
 		}, nil
 	}, task.TaskMeta{SameMineTypeLimit: 1, CancelSafe: false})
 }

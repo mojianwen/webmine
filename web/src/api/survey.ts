@@ -429,3 +429,183 @@ export async function listSolidsApi(
 export async function getSolidApi(mineId: number, id: number): Promise<SolidView> {
   return request<SolidView>(`/survey/solids/${id}`, { headers: mineHeaders(mineId) })
 }
+
+// ===== 出口检查（PG-62 面板 / API-143、API-144）=====
+
+/** 出口点（世界坐标）。 */
+export interface ExitPoint {
+  e: number
+  n: number
+  z: number
+}
+
+/**
+ * 出口清单的一行。
+ *
+ * distance / angleDeg / edgeCount 是判定依据，界面必须显示：只给"假出口"
+ * 三个字，用户不知道该去补一段中线还是重画断面。
+ */
+export interface ExitView {
+  seq: number
+  point?: ExitPoint
+  isFalseExit: boolean
+  status: 'pending' | 'confirmed' | 'rejected'
+  controlObjectId: number | null
+  note?: string
+  distance?: number
+  angleDeg?: number
+  edgeCount?: number
+  neighborRef?: string
+  reason?: string
+  confirmedAt?: string
+}
+
+export interface ExitCheckResult {
+  solidId: number
+  exits: ExitView[]
+  /** 闸门：false 时该实体禁止进入岔口裁剪与计量。 */
+  exitCheckPassed: boolean
+  trueCount: number
+  falseCount: number
+  warnings: string[]
+}
+
+export interface ConfirmExitItem {
+  seq: number
+  decision: 'confirmed' | 'rejected'
+  controlObjectId?: number | null
+  note?: string
+}
+
+/** 读出口清单（不写库）。 */
+export async function listExitsApi(mineId: number, solidId: number): Promise<ExitCheckResult> {
+  const res = await request<ExitCheckResult>(`/survey/solids/${solidId}/exits`, {
+    headers: mineHeaders(mineId),
+  })
+  return { ...res, exits: res.exits ?? [], warnings: res.warnings ?? [] }
+}
+
+/**
+ * 重跑出口检查（写库）。
+ *
+ * 单独一个动作而不是并进 GET：检查会生成/更新 sur_exit_check，放进 GET 会让
+ * 刷新页面变成一次写操作，浏览器预取、后退都可能触发它。
+ */
+export async function checkExitsApi(mineId: number, solidId: number): Promise<ExitCheckResult> {
+  const res = await request<ExitCheckResult>(`/survey/solids/${solidId}/actions/check-exits`, {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+  })
+  return { ...res, exits: res.exits ?? [], warnings: res.warnings ?? [] }
+}
+
+/** 确认/驳回出口（API-144）。假出口确认必须带 controlObjectId，驳回必须带 ≥10 字理由。 */
+export async function confirmExitsApi(
+  mineId: number,
+  solidId: number,
+  exits: ConfirmExitItem[],
+): Promise<ExitCheckResult> {
+  const res = await request<ExitCheckResult>(
+    `/survey/solids/${solidId}/actions/confirm-exits`,
+    { method: 'POST', headers: mineHeaders(mineId), data: { exits } },
+  )
+  return { ...res, exits: res.exits ?? [], warnings: res.warnings ?? [] }
+}
+
+// ===== 岔口裁剪与计量（PG-63 / API-145、API-146）=====
+
+export interface ClipRequest {
+  projectId?: number
+  targetSolidId: number
+  /** 留空时后端自动检出所有相交实体。 */
+  overlapSolidIds?: number[]
+  /** 验收期次 YYYY-MM；留空取当月。 */
+  periodName?: string
+  supportType?: string
+  supportQty?: string
+}
+
+export interface ClipStart {
+  taskId: number
+  targetSolidId: number
+  overlapSolidIds: number[]
+  warnings: string[]
+}
+
+/** 提交岔口裁剪（202 异步）。 */
+export async function clipJunctionApi(
+  mineId: number,
+  body: ClipRequest,
+): Promise<ClipStart> {
+  const res = await request<ClipStart>('/survey/junctions/clip', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+  return {
+    taskId: res.taskId,
+    targetSolidId: res.targetSolidId,
+    overlapSolidIds: res.overlapSolidIds ?? [],
+    warnings: res.warnings ?? [],
+  }
+}
+
+/** 一行裁剪留痕：三列同屏（UI-70）。 */
+export interface ClipRow {
+  id: number
+  targetSolidId: number
+  overlapSolidId: number | null
+  overlapCode: string
+  seq: number
+  volumeBefore: number | null
+  clipVolume: number | null
+  /** 生成列（库里 = volume_before − clip_volume），前端不回写。 */
+  volumeAfter: number | null
+  resultFileId?: number | null
+  createdAt?: string
+}
+
+export async function listClipsApi(mineId: number, targetSolidId: number): Promise<ClipRow[]> {
+  const res = await request<{ items: ClipRow[] }>(
+    `/survey/junctions/clips?targetSolidId=${targetSolidId}`,
+    { headers: mineHeaders(mineId) },
+  )
+  return res.items ?? []
+}
+
+/** 验收工程量（含三列汇总）。 */
+export interface QuantityView {
+  id: number
+  period: string
+  volume: number | null
+  isClipped: boolean
+  solidId: number | null
+  solidCode: string
+  tunnelId: number | null
+  tunnelName: string
+  supportType?: string
+  method: string
+  volumeBefore: number | null
+  clipVolume: number | null
+  createdAt?: string
+}
+
+export interface QuantityListResult {
+  items: QuantityView[]
+  total: number
+}
+
+export async function listQuantitiesApi(
+  mineId: number,
+  params: { period?: string; limit?: number; offset?: number } = {},
+): Promise<QuantityListResult> {
+  const q = new URLSearchParams()
+  if (params.period) q.set('period', params.period)
+  if (params.limit) q.set('limit', String(params.limit))
+  if (params.offset) q.set('offset', String(params.offset))
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  const res = await request<QuantityListResult>(`/survey/quantities${suffix}`, {
+    headers: mineHeaders(mineId),
+  })
+  return { items: res.items ?? [], total: res.total ?? 0 }
+}

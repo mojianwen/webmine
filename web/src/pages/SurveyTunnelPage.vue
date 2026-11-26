@@ -15,11 +15,12 @@
  *   - **构体是异步的**，提交后轮询任务。不在前端假装"点一下就出结果"——
  *     SFCGAL 布尔在万面级是秒级到十秒级，同步等只会让页面像卡死。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   Boxes,
   CircleCheck,
   CircleSlash,
+  DoorOpen,
   Layers,
   Play,
   RefreshCw,
@@ -41,8 +42,22 @@ import {
   TableRow,
   toast,
 } from '@mo/components'
-import { buildSolidsApi, listSolidsApi, listTraversesApi } from '../api/survey'
-import type { BuildSolidStart, SolidView, TraverseView } from '../api/survey'
+import {
+  buildSolidsApi,
+  checkExitsApi,
+  confirmExitsApi,
+  listExitsApi,
+  listSolidsApi,
+  listTraversesApi,
+} from '../api/survey'
+import type {
+  BuildSolidStart,
+  ConfirmExitItem,
+  ExitCheckResult,
+  ExitView,
+  SolidView,
+  TraverseView,
+} from '../api/survey'
 import { getTaskApi, type TaskView } from '../api/task'
 import { useMine } from '../composables/useMine'
 import { presentError, type PresentedError } from '../lib/apiError'
@@ -54,7 +69,7 @@ const form = reactive({
   /** 0 = 取各断面最大点数（后端语义：<=0 自动）。 */
   resampleCount: 24,
   mergeCrossing: true,
-  checkExits: false,
+  checkExits: true,
 })
 
 const traverses = ref<TraverseView[]>([])
@@ -191,6 +206,162 @@ function fmt(v: number | null | undefined, digits = 3): string {
   return v.toFixed(digits)
 }
 
+// ===== 出口检查（E07 / ALG-23，本页右下的面板）=====
+
+const exits = ref<ExitCheckResult | null>(null)
+const exitLoading = ref(false)
+const exitError = ref<PresentedError | null>(null)
+const selectedSeq = ref<number | null>(null)
+
+/**
+ * 处置表单。三种输入共用一份，因为一条出口要么确认（要控制线）要么驳回
+ * （要理由），分成两个弹窗会让"先点错再重来"变成两次操作。
+ */
+const act = reactive({
+  controlId: '',
+  e: '',
+  n: '',
+  z: '',
+  note: '',
+})
+
+const selectedExit = computed<ExitView | null>(
+  () => exits.value?.exits.find((x) => x.seq === selectedSeq.value) ?? null,
+)
+
+/** 驳回理由最少字数（设计 9.12.3）。 */
+const rejectNoteMin = 10
+
+/** 驳回理由至少 10 字：前端先判，省一次往返。 */
+const noteTooShort = computed(() => Array.from(act.note.trim()).length < rejectNoteMin)
+
+/** 假出口确认必须有控制线，否则后端直接拒（会连着报三次同一个错）。 */
+const needControl = computed(() => !!selectedExit.value?.isFalseExit)
+
+const canConfirm = computed(
+  () =>
+    !!selectedExit.value &&
+    selectedExit.value.status === 'pending' &&
+    (!needControl.value || act.controlId.trim() !== '') &&
+    !exitLoading.value,
+)
+
+const canReject = computed(
+  () => !!selectedExit.value && selectedExit.value.status === 'pending' && !noteTooShort.value && !exitLoading.value,
+)
+
+function resetAct() {
+  act.controlId = ''
+  act.e = ''
+  act.n = ''
+  act.z = ''
+  act.note = ''
+}
+
+function pickExit(x: ExitView) {
+  selectedSeq.value = x.seq
+  resetAct()
+  // 端点默认填环心：用户要调整就改，不改就是"控制线端点 = 出口点"，
+  // 这是十有八九的情形，空着反而要他自己抄一遍坐标。
+  if (x.point) {
+    act.e = String(x.point.e)
+    act.n = String(x.point.n)
+    act.z = String(x.point.z)
+  }
+}
+
+async function loadExits() {
+  if (!mineId.value || selectedId.value === null) return
+  exitLoading.value = true
+  exitError.value = null
+  try {
+    exits.value = await listExitsApi(mineId.value, selectedId.value)
+    if (!exits.value.exits.some((x) => x.seq === selectedSeq.value)) {
+      selectedSeq.value = exits.value.exits[0]?.seq ?? null
+      resetAct()
+    }
+  } catch (e) {
+    exits.value = null
+    exitError.value = presentError(e, '读取出口清单失败')
+  } finally {
+    exitLoading.value = false
+  }
+}
+
+async function runCheckExits() {
+  if (!mineId.value || selectedId.value === null) return
+  exitLoading.value = true
+  exitError.value = null
+  try {
+    exits.value = await checkExitsApi(mineId.value, selectedId.value)
+    selectedSeq.value = exits.value.exits[0]?.seq ?? null
+    resetAct()
+    await refreshSolids()
+    toast({
+      title: '出口检查完成',
+      description: `检出 ${exits.value.exits.length} 处出口：真 ${exits.value.trueCount}、假 ${exits.value.falseCount}`,
+    })
+  } catch (e) {
+    exitError.value = presentError(e, '出口检查失败')
+  } finally {
+    exitLoading.value = false
+  }
+}
+
+/** 端点写进备注：控制线本身在 gfx_object 里，出口表只记"当时按哪个端点连的"。 */
+function composedNote(): string {
+  const parts: string[] = []
+  const note = act.note.trim()
+  if (note) parts.push(note)
+  if (act.e.trim() || act.n.trim() || act.z.trim()) {
+    parts.push(`控制线端点 E${act.e || '?'} N${act.n || '?'} Z${act.z || '?'}`)
+  }
+  return parts.join('；')
+}
+
+async function submitExit(decision: 'confirmed' | 'rejected') {
+  if (!mineId.value || selectedId.value === null || !selectedExit.value) return
+  const item: ConfirmExitItem = {
+    seq: selectedExit.value.seq,
+    decision,
+    note: composedNote(),
+  }
+  if (decision === 'confirmed' && needControl.value) {
+    item.controlObjectId = Number(act.controlId.trim())
+  }
+  exitLoading.value = true
+  exitError.value = null
+  try {
+    exits.value = await confirmExitsApi(mineId.value, selectedId.value, [item])
+    await refreshSolids()
+    toast({
+      title: decision === 'confirmed' ? '已确认出口' : '已驳回出口',
+      description: exits.value.exitCheckPassed
+        ? '出口检查已通过，该实体可以进入岔口裁剪与计量'
+        : '还有未处置的出口，处置完才能进入计量',
+    })
+  } catch (e) {
+    exitError.value = presentError(e, decision === 'confirmed' ? '确认出口失败' : '驳回出口失败')
+  } finally {
+    exitLoading.value = false
+  }
+}
+
+const EXIT_STATUS_LABEL: Record<string, string> = {
+  pending: '待确认',
+  confirmed: '已确认',
+  rejected: '已驳回',
+}
+
+/** 判定依据的一行摘要。空值不能显示成 0——0 m 和"没量"是两件事。 */
+function basisText(x: ExitView): string {
+  const bits: string[] = []
+  if (x.distance !== undefined) bits.push(`距中线 ${x.distance.toFixed(3)} m`)
+  if (x.angleDeg !== undefined) bits.push(`夹角 ${x.angleDeg.toFixed(1)}°`)
+  if (x.edgeCount !== undefined) bits.push(`${x.edgeCount} 条边`)
+  return bits.length > 0 ? bits.join(' · ') : '—'
+}
+
 /** 虚增占比。有这个小数字，用户才知道合并到底值不值。 */
 function virtualRatio(s: SolidView): string {
   if (!s.virtualVolume || !s.volumeBeforeMerge || s.volumeBeforeMerge <= 0) return ''
@@ -211,6 +382,20 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive'> = 
 
 onMounted(loadBase)
 onBeforeUnmount(stopPoll)
+
+/**
+ * 换实体时把出口清单整块换掉，而不是留着上一条的。
+ *
+ * 留着会让"第 1 号出口"指向上一条实体的环心，用户点了确认，确认的却是另一条
+ * 巷道的出口——而两边都回 200，看不出错了。
+ */
+watch(selectedId, () => {
+  exits.value = null
+  exitError.value = null
+  selectedSeq.value = null
+  resetAct()
+  void loadExits()
+})
 </script>
 
 <template>
@@ -277,9 +462,10 @@ onBeforeUnmount(stopPoll)
         <label class="flex items-start gap-2 text-xs">
           <Switch v-model="form.checkExits" />
           <span>
-            <span class="font-medium">出口检查</span>
-            <span class="block text-[11px] leading-relaxed text-amber-600">
-              本批尚未实现（E07 / ALG-23）。勾选只会返回提示，实体照常生成但不可进入计量。
+            <span class="font-medium">生成后立即做出口检查</span>
+            <span class="block text-[11px] leading-relaxed text-muted-foreground">
+              按 ALG-23 找端盖，判定哪些是真出口、哪些是假出口（没接上相邻巷道）。
+              未通过出口检查的实体禁止进入岔口裁剪与计量。
             </span>
           </span>
         </label>
@@ -396,10 +582,13 @@ onBeforeUnmount(stopPoll)
             <p class="flex items-center gap-1.5" :class="selected.isSelfIntersect ? 'text-destructive' : 'text-muted-foreground'">
               {{ selected.isSelfIntersect ? '检出实体自交（70003）' : '未检出实体自交' }}
             </p>
-            <p class="flex items-start gap-1.5 text-amber-600">
-              <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+            <p class="flex items-start gap-1.5" :class="selected.exitCheckPassed ? 'text-emerald-600' : 'text-amber-600'">
+              <TriangleAlert v-if="!selected.exitCheckPassed" class="mt-0.5 size-3.5 shrink-0" />
+              <CircleCheck v-else class="mt-0.5 size-3.5 shrink-0" />
               <span>
-                {{ selected.exitCheckPassed ? '出口检查已通过' : '出口检查未通过（本批未实现）：确认出口前禁止进入岔口裁剪与计量' }}
+                {{ selected.exitCheckPassed
+                  ? '出口检查已通过，可以进入岔口裁剪与计量'
+                  : '出口检查未通过：出口未全部处置前禁止进入岔口裁剪与计量' }}
               </span>
             </p>
           </div>
@@ -425,6 +614,162 @@ onBeforeUnmount(stopPoll)
             <p v-if="selected.validatedAt" class="text-muted-foreground">校验于 {{ selected.validatedAt }}</p>
           </div>
         </div>
+      </PageSection>
+
+      <!-- 出口检查（E07 / ALG-23）：闸门在这里，处置也在这里 -->
+      <PageSection v-if="selected" class="shrink-0">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <DoorOpen class="size-4 text-muted-foreground" />
+            <h2 class="text-sm font-semibold">出口检查</h2>
+            <span v-if="exits" class="text-xs text-muted-foreground">
+              共 {{ exits.exits.length }} 处 · 真 {{ exits.trueCount }} · 假 {{ exits.falseCount }}
+            </span>
+            <Badge v-if="exits" :variant="exits.exitCheckPassed ? 'default' : 'destructive'">
+              {{ exits.exitCheckPassed ? '闸门已开' : '闸门未开' }}
+            </Badge>
+          </div>
+          <Button variant="ghost" size="sm" :disabled="exitLoading" @click="runCheckExits">
+            <RefreshCw class="mr-1 size-3.5" :class="exitLoading ? 'animate-spin' : ''" />
+            {{ exits ? '重跑检查' : '执行检查' }}
+          </Button>
+        </div>
+
+        <p
+          v-if="exitError"
+          class="mb-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive"
+        >
+          {{ exitError.message }}<span v-if="exitError.code > 0">（错误码 {{ exitError.code }}）</span>
+        </p>
+
+        <ul v-if="exits && exits.warnings.length > 0" class="mb-2 space-y-1 rounded-md border border-amber-300/60 bg-amber-50/60 p-2">
+          <li v-for="(w, i) in exits.warnings" :key="i" class="text-[11px] leading-relaxed text-amber-800">
+            {{ w }}
+          </li>
+        </ul>
+
+        <div v-if="!exits" class="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+          这条实体还没做过出口检查。点右上角「执行检查」按 ALG-23 找端盖并判定真假出口。
+        </div>
+
+        <template v-else>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead class="w-[52px]">序号</TableHead>
+                <TableHead class="w-[180px]">环心 (E, N, Z)</TableHead>
+                <TableHead class="w-[80px]">判定</TableHead>
+                <TableHead>判定依据</TableHead>
+                <TableHead class="w-[150px]">邻接对象</TableHead>
+                <TableHead class="w-[80px]">状态</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow
+                v-for="x in exits.exits"
+                :key="x.seq"
+                class="cursor-pointer"
+                :class="x.seq === selectedSeq ? 'bg-accent' : ''"
+                @click="pickExit(x)"
+              >
+                <TableCell class="font-mono text-xs">{{ x.seq }}</TableCell>
+                <TableCell class="font-mono text-[11px]">
+                  {{ x.point ? `${x.point.e.toFixed(2)}, ${x.point.n.toFixed(2)}, ${x.point.z.toFixed(2)}` : '—' }}
+                </TableCell>
+                <TableCell>
+                  <Badge :variant="x.isFalseExit ? 'destructive' : 'default'">
+                    {{ x.isFalseExit ? '假出口' : '真出口' }}
+                  </Badge>
+                </TableCell>
+                <TableCell class="text-[11px] text-muted-foreground">
+                  <span class="block">{{ basisText(x) }}</span>
+                  <span v-if="x.reason" class="block text-amber-600">{{ x.reason }}</span>
+                </TableCell>
+                <TableCell class="truncate font-mono text-[11px] text-muted-foreground">
+                  {{ x.neighborRef || '—' }}
+                </TableCell>
+                <TableCell class="text-xs">
+                  <span
+                    :class="
+                      x.status === 'confirmed' ? 'text-emerald-600'
+                        : x.status === 'rejected' ? 'text-muted-foreground'
+                          : 'text-amber-600'
+                    "
+                  >
+                    {{ EXIT_STATUS_LABEL[x.status] ?? x.status }}
+                  </span>
+                  <span v-if="x.controlObjectId" class="block text-[10px] text-muted-foreground">
+                    线 #{{ x.controlObjectId }}
+                  </span>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+
+          <!-- 处置区：确认要控制线，驳回要理由 -->
+          <div v-if="selectedExit && selectedExit.status === 'pending'" class="mt-3 space-y-2 rounded-md border p-2.5">
+            <p class="text-xs font-medium">
+              处置第 {{ selectedExit.seq }} 号（{{ selectedExit.isFalseExit ? '假出口：确认时必须指定已有控制线' : '真出口：确认即可' }}）
+            </p>
+            <div v-if="needControl" class="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto]">
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium text-muted-foreground" for="ctrl">控制线对象 ID</label>
+                <Input
+                  id="ctrl"
+                  v-model="act.controlId"
+                  type="text"
+                  inputmode="numeric"
+                  class="h-8"
+                  placeholder="gfx_object 里线要素的 id"
+                />
+              </div>
+              <p class="self-end pb-1 text-[11px] leading-tight text-muted-foreground md:max-w-[220px]">
+                本批不做三维画布：先在图形编辑器里画好控制线，把它的对象 ID 填这里。
+              </p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium text-muted-foreground" for="pe">端点 E</label>
+                <Input id="pe" v-model="act.e" type="text" inputmode="decimal" class="h-8" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium text-muted-foreground" for="pn">端点 N</label>
+                <Input id="pn" v-model="act.n" type="text" inputmode="decimal" class="h-8" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium text-muted-foreground" for="pz">端点 Z</label>
+                <Input id="pz" v-model="act.z" type="text" inputmode="decimal" class="h-8" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[11px] font-medium text-muted-foreground" for="nt">
+                备注 / 驳回理由（驳回必填 ≥ {{ rejectNoteMin }} 字，当前 {{ Array.from(act.note.trim()).length }} 字）
+              </label>
+              <textarea
+                id="nt"
+                v-model="act.note"
+                rows="2"
+                class="w-full rounded-md border bg-background p-2 text-xs outline-none focus:ring-1 focus:ring-ring"
+                placeholder="驳回时写清为什么判定是误判；确认时可留空"
+              ></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <Button size="sm" :disabled="!canConfirm" @click="submitExit('confirmed')">
+                <CircleCheck class="mr-1 size-3.5" />确认
+              </Button>
+              <Button size="sm" variant="outline" :disabled="!canReject" @click="submitExit('rejected')">
+                <CircleSlash class="mr-1 size-3.5" />驳回
+              </Button>
+              <span v-if="needControl && act.controlId.trim() === ''" class="text-[11px] text-amber-600">
+                假出口必须先填控制线对象 ID
+              </span>
+            </div>
+          </div>
+
+          <p v-else-if="selectedExit" class="mt-2 text-[11px] text-muted-foreground">
+            第 {{ selectedExit.seq }} 号已{{ EXIT_STATUS_LABEL[selectedExit.status] }}，无需再处置。
+          </p>
+        </template>
       </PageSection>
     </div>
   </div>
