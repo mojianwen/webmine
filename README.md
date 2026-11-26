@@ -7,7 +7,7 @@
 | 层 | 技术 | 说明 |
 |---|---|---|
 | 后端 | Go 1.22 + Gin v1.10 + JWT | 模块化单体，单向依赖 |
-| 数据 | PostgreSQL 16 + GORM v2 | 基础表结构 + 认证数据持久化（PostGIS 待接入） |
+| 数据 | PostgreSQL 16 + PostGIS 3.6 + GORM v2 | 2D 算量（M0~M4）走 `ST_*`；三维实体体积/布尔（M5-4 起）走 `CG_*`（需 `postgis_sfcgal`） |
 | 密码 | argon2id | `golang.org/x/crypto/argon2` |
 | 前端 | Vue 3 + Vite + TS + Tailwind v4 + reka-ui | 组件库迁移自原 @mo 组件库 |
 
@@ -84,6 +84,8 @@ webMine-platform/
 | 0010 | `0010_m1_seed` | M1 种子（坐标系/高程基准/图层/单位方案） | — |
 | 0011 | `0011_geo_topgrade_fixed` | 放开 `ck_top_method`，补 `fixed`（固定阈值法） | — |
 | 0012 | `0012_res_segment_overlap_valid` | 矿段排他约束改为只约束 `status='valid'`（历史段不挡重新圈矿） | — |
+| 0013–0022 | `migrations/` 目录 | M3 后段与 M4 增量：计算链公式/断面细分/两法对比版本/储量权限/跳段/岩性导入/测量来源/点集 CSV/块段底板/土方平衡元数据 | — |
+| 0023 | `0023_survey_sfcgal` | 启用 `postgis_sfcgal`（M5-4 的 `CG_Volume`/`CG_3DUnion` 依赖；此前只有 0001 的 `postgis`，2D 算量用不上所以一直没暴露） | — |
 
 合计 **80 张业务表**，与设计 4.2 表清单逐条对齐（脚本对账通过）。
 
@@ -192,6 +194,23 @@ powershell -ExecutionPolicy Bypass -File scripts\ci-check.ps1
 
 
 ## 快速开始
+
+> **数据库前置：PostgreSQL 16 必须带 PostGIS 与 SFCGAL 两个扩展组件。**
+>
+> | 扩展 | 谁需要 | 缺了会怎样 |
+> |---|---|---|
+> | `postgis` | M0 起所有几何算量 | 迁移 0001 就失败 |
+> | `postgis_sfcgal` | M5-4 起巷道实体体积/布尔并集 | 迁移 0023 失败 → 服务强校验不通过，**启动即退出，只在 `webmine.err.log` 留一行** |
+>
+> Windows 用 StackBuilder 装 PostgreSQL 时，"Spatial Extensions → PostGIS"里的 **SFCGAL** 是独立勾选项，
+> 默认不一定选中；Linux 走 `postgresql-16-postgis-3-sfcgal` 包。
+>
+> 装完自检（两条都要有输出，第二条要返回 `postgis_sfcgal`）：
+>
+> ```bash
+> psql -U postgres -d webmine -c "select extname, extversion from pg_extension where extname like 'postgis%';"
+> psql -U postgres -d webmine -c "select count(*) from pg_proc where proname='cg_volume';"   -- 期望 1
+> ```
 
 ```bash
 # 0. 配置（首次）
