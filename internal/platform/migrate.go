@@ -48,7 +48,8 @@ import (
 //	0022_srf_balance_meta        srf_balance 补 params/is_valid（B-05：无失效标记则旧结果无法作废）
 //	0023_survey_sfcgal           启用 postgis_sfcgal（M5-4：CG_Volume/CG_3DUnion 否则不存在）
 //	0024_survey_solid_geom       实体几何落库 + 放宽 ck_exit_control + 出口判定阈值（M5-5）
-const RequiredSchemaVersion uint = 24
+//	0025_survey_grade_line       巷道派生来源列 + 腰线列宽/注释/坡向白名单（M5-6）
+const RequiredSchemaVersion uint = 25
 
 // newMigrator 构造迁移器（iofs 源，避免 Windows 下 file:// 路径拼接问题）。
 func newMigrator(dir, dsn string) (*migrate.Migrate, error) {

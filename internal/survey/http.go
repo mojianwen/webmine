@@ -85,6 +85,20 @@ func Mount(svc *Service) httpx.MountFunc {
 		g.POST("/survey/junctions/clip", mw.RequirePerm("survey:junction:run"), h.clipJunction)
 		g.GET("/survey/junctions/clips", mw.RequirePerm("survey:junction:read"), h.listClips)
 		g.GET("/survey/quantities", mw.RequirePerm("survey:quantity:read"), h.listQuantities)
+
+		// 巷道（M5-6 补，设计未列接口）。腰线、出图、按巷道分组的计量都要巷道主体，
+		// 而 sur_grade_line.tunnel_id 是 NOT NULL 外键——没有它腰线写不进去。
+		// 权限沿 survey:tunnel:*：这张表本来就是 PG-62 那一屏的主体。
+		g.GET("/survey/tunnels", mw.RequirePerm("survey:tunnel:read"), h.listTunnels)
+		g.POST("/survey/tunnels", mw.RequirePerm("survey:tunnel:run"), h.deriveTunnels)
+
+		// 腰线（API-141）。survey:grade:* 是 0009 里真实存在的 E 包基码，
+		// R-SUR / R-IMP 有 run，R-GEO / R-CHIEF / R-MGR 只有 read。
+		//
+		// 同一路径的 GET 与 POST 在 gin 里是两棵树，不冲突；但 /survey/grade-lines
+		// 与 /survey/tunnels 都是静态段，同层没有 :param，也不会撞注册 panic。
+		g.GET("/survey/grade-lines", mw.RequirePerm("survey:grade:read"), h.listGradeLines)
+		g.POST("/survey/grade-lines", mw.RequirePerm("survey:grade:run"), h.buildGradeLine)
 	}
 }
 
@@ -599,4 +613,79 @@ func (h *handler) listQuantities(c *gin.Context) {
 		return
 	}
 	h.ok(c, map[string]any{"items": items, "total": total})
+}
+
+// ===== 巷道与腰线（PG-64 / M5-6）=====
+
+// listTunnels GET /survey/tunnels
+//
+// 这个接口设计里没有，但 PG-64 的左栏必须有它：用户要先选一条巷道才能生成腰线，
+// 而设计把"选巷道"当成下拉框，却没给能列出巷道的接口（与 M4 补点集接口同一类问题）。
+func (h *handler) listTunnels(c *gin.Context) {
+	items, err := h.svc.ListTunnels(c.Request.Context(), httpx.MineIDOf(c), c.Query("keyword"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": items, "total": len(items)})
+}
+
+// deriveTunnels POST /survey/tunnels
+//
+// 幂等：同一条导线再派一次只会更新中线与名称，不会产生第二条巷道。
+// 回 200 而不是 201：多数调用是"补一次"，重复调用是正常操作，用 201 会让
+// 前端以为每次都新建了一条。
+func (h *handler) deriveTunnels(c *gin.Context) {
+	var in DeriveTunnelsRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.DeriveTunnels(c.Request.Context(),
+		httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// buildGradeLine POST /survey/grade-lines（API-141）
+//
+// 同步而不是 202：ALG-25 是 O(n)，一条巷道几百个测站点在毫秒级完成，
+// 走异步只会让用户多点一次"刷新任务"。
+func (h *handler) buildGradeLine(c *gin.Context) {
+	var in GradeBuildRequest
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.fail(c, errs.New(errs.CodeBadParam, "请求体不是合法 JSON").Wrap(err))
+		return
+	}
+	res, err := h.svc.BuildGradeLine(c.Request.Context(),
+		httpx.MineIDOf(c), httpx.UserIDOf(c), in)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, res)
+}
+
+// listGradeLines GET /survey/grade-lines?tunnelId=
+//
+// tunnelId 可省（返回全矿腰线）：PG-64 打开时还不知道用户会选哪条巷道，
+// 先拉一份概览比"空列表 + 让他先点一下"更可用。
+func (h *handler) listGradeLines(c *gin.Context) {
+	var tunnelID int64
+	if v := c.Query("tunnelId"); v != "" {
+		id, ok := h.bindQueryID(c, "tunnelId")
+		if !ok {
+			return
+		}
+		tunnelID = id
+	}
+	items, err := h.svc.ListGradeLines(c.Request.Context(), httpx.MineIDOf(c), tunnelID)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.ok(c, map[string]any{"items": items, "total": len(items)})
 }

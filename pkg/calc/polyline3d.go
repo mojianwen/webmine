@@ -85,6 +85,75 @@ func InterpolatePoint3(pts []Point3, dist float64) (pos, tangent Point3, clamped
 	return last, Point3{Z: 1}, false, nil
 }
 
+// ProjectOnPolyline3 把点投影到三维折线上：返回**沿折线的里程**与到折线的垂距。
+//
+// 用途：腰线的每个测站点都要折算成"沿中线的里程"，才能算坡度（ALG-25 步骤 1）。
+// 不能拿测点序号当里程——导线点之间的间距由现场决定，5 m 与 50 m 在同一条导线里
+// 都可能出现，按序号算坡度会把短段的坡度放大十倍。
+//
+// 逐段取最近点（三维距离），返回该点所在段的累计弧长 + 段内偏移。
+// 折线退化（点数 < 2 或总长为 0）报错：此时任何投影结果都是假的。
+func ProjectOnPolyline3(pts []Point3, p Point3) (dist, offset float64, err error) {
+	if len(pts) < 2 {
+		return 0, 0, fmt.Errorf("%w: 折线至少需要 2 个点（当前 %d）", ErrSectionParam, len(pts))
+	}
+	best := math.Inf(1)
+	acc := 0.0
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		de, dn, dz := b.E-a.E, b.N-a.N, b.Z-a.Z
+		segLen2 := de*de + dn*dn + dz*dz
+		if segLen2 <= 1e-18 {
+			continue
+		}
+		segLen := math.Sqrt(segLen2)
+		t := ((p.E-a.E)*de + (p.N-a.N)*dn + (p.Z-a.Z)*dz) / segLen2
+		if t < 0 {
+			t = 0
+		}
+		if t > 1 {
+			t = 1
+		}
+		proj := Point3{E: a.E + de*t, N: a.N + dn*t, Z: a.Z + dz*t}
+		d := dist3(proj, p)
+		if d < best {
+			best = d
+			dist = acc + t*segLen
+			offset = d
+		}
+		acc += segLen
+	}
+	if math.IsInf(best, 1) {
+		return 0, 0, fmt.Errorf("%w: 折线总长为 0（测点全部重合）", ErrSectionParam)
+	}
+	return dist, offset, nil
+}
+
+// LineStringZWKT 把三维点列写成 LINESTRING Z(...) 文本。
+//
+// 不用 %v 拼：%v 对 float64 走 %g，坐标 4530123.456 会写成 4.530123456e+06。
+// PostGIS 读得懂，但项目日志、审计前的"变更前后值"全是科学计数法，人工对账时
+// 极难核对（M4 的 B04 就因为这个排查过一轮）。这里统一走最短无损定点表示。
+func LineStringZWKT(pts []Point3) (string, error) {
+	if len(pts) < 2 {
+		return "", fmt.Errorf("%w: 折线至少需要 2 个点（当前 %d）", ErrSectionParam, len(pts))
+	}
+	var b []byte
+	b = append(b, "LINESTRING Z("...)
+	for i, p := range pts {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = appendFloat(b, p.E)
+		b = append(b, ' ')
+		b = appendFloat(b, p.N)
+		b = append(b, ' ')
+		b = appendFloat(b, p.Z)
+	}
+	b = append(b, ')')
+	return string(b), nil
+}
+
 // MaxPlaneTiltDeg 允许用"竖直断面"建模的最大切线倾角（度）。
 //
 // 为什么要有上限：支距法把断面内的 V（上下）直接映射到世界 Z，前提是断面近似**竖直**。

@@ -82,6 +82,11 @@ func setupMine(t *testing.T, db *gorm.DB) int64 {
 		// sur_solid 的 mine_id 没有外键到 sys_mine（DDL 只给了索引），
 		// 不显式删就会每跑一次测试留一批孤儿实体行，而且没有任何报错。
 		db.Exec(`DELETE FROM sur_solid WHERE mine_id = ?`, mineID)
+		// 腰线（M5-6 起会插）：sur_grade_line.tunnel_id 是 CASCADE，删巷道会带走它们，
+		// 但 sur_grade_line.mine_id 本身没有外键——先显式删一遍，避免以后有人改了
+		// tunnel 的外键行为时静默留孤儿行（srf_balance 就是这么留的）。
+		db.Exec(`DELETE FROM sur_grade_line WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM sur_tunnel WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM sur_tunnel_section WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM sur_offset_record WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM sur_station WHERE mine_id = ?`, mineID)

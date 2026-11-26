@@ -609,3 +609,155 @@ export async function listQuantitiesApi(
   })
   return { items: res.items ?? [], total: res.total ?? 0 }
 }
+
+// ===== 巷道（M5-6 补：腰线、出图、按巷道分组的计量都要它）=====
+
+export interface TunnelView {
+  id: number
+  tunnelNo: string
+  name: string
+  tunnelType: string
+  tunnelTypeName: string
+  levelId: number | null
+  length: number | null
+  traverseId: number | null
+  stationCount: number
+  sectionCount: number
+  gradeLineCount: number
+  createdAt: string
+}
+
+export async function listTunnelsApi(mineId: number, keyword = ''): Promise<TunnelView[]> {
+  const suffix = keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''
+  const res = await request<{ items: TunnelView[] }>(`/survey/tunnels${suffix}`, {
+    headers: mineHeaders(mineId),
+  })
+  return res.items ?? []
+}
+
+/** 从导线派生巷道（幂等：同一条导线再派生只会更新中线与名称）。 */
+export async function deriveTunnelsApi(
+  mineId: number,
+  traverseIds: number[],
+): Promise<{ tunnelIds: number[]; tunnels: TunnelView[]; warnings: string[] }> {
+  const res = await request<{ tunnelIds: number[]; tunnels: TunnelView[]; warnings: string[] }>(
+    '/survey/tunnels',
+    { method: 'POST', headers: mineHeaders(mineId), data: { traverseIds } },
+  )
+  return {
+    tunnelIds: res.tunnelIds ?? [],
+    tunnels: res.tunnels ?? [],
+    warnings: res.warnings ?? [],
+  }
+}
+
+// ===== 腰线（PG-64 / API-141）=====
+
+export interface GradeBuildRequest {
+  tunnelId?: number
+  traverseId?: number
+  code?: string
+  extendStart?: number
+  extendEnd?: number
+  densifyDist?: number
+  maxSlope?: number
+  tolResidual?: number
+  datum?: 'roof' | 'floor' | 'center'
+  zOffset?: number
+  ackNonMonotonic?: boolean
+}
+
+export interface GradeSegmentView {
+  index: number
+  l0: number
+  l1: number
+  z0: number
+  z1: number
+  /** 小数（0.005 = 5‰）。 */
+  slope: number
+  permille: number
+  percent: number
+  overLimit: boolean
+}
+
+export interface GradeStationPoint {
+  seq: number
+  stationNo: string
+  l: number
+  z: number
+  offset: number
+  zSource: string
+}
+
+export interface GradeProfilePoint {
+  l: number
+  z: number
+  slope: number
+  extended: boolean
+}
+
+export interface GradeIssueView {
+  kind: string
+  index: number
+  message: string
+  blocking: boolean
+}
+
+export interface GradeView {
+  id: number
+  tunnelId: number
+  tunnelNo: string
+  tunnelName: string
+  code: string
+  length: number
+  pointCount: number
+  extendStart: number
+  extendEnd: number
+  densifyDist: number
+  avgSlope: number
+  maxSlope: number
+  avgSlopePermille: number
+  maxSlopePermille: number
+  slopeDirection: string
+  isMonotonic: boolean
+  segments: GradeSegmentView[]
+  points: GradeStationPoint[]
+  profile: GradeProfilePoint[]
+  residuals: number[]
+  kinks: number[]
+  maxResidual: number
+  maxKink: number
+  issues: GradeIssueView[]
+  warnings: string[]
+  datum: string
+  zOffset: number
+  centerline?: string
+  createdAt?: string
+  version: number
+}
+
+export async function buildGradeLineApi(mineId: number, body: GradeBuildRequest): Promise<GradeView> {
+  const res = await request<GradeView>('/survey/grade-lines', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+  return {
+    ...res,
+    segments: res.segments ?? [],
+    points: res.points ?? [],
+    profile: res.profile ?? [],
+    residuals: res.residuals ?? [],
+    kinks: res.kinks ?? [],
+    issues: res.issues ?? [],
+    warnings: res.warnings ?? [],
+  }
+}
+
+export async function listGradeLinesApi(mineId: number, tunnelId?: number): Promise<GradeView[]> {
+  const suffix = tunnelId ? `?tunnelId=${tunnelId}` : ''
+  const res = await request<{ items: GradeView[] }>(`/survey/grade-lines${suffix}`, {
+    headers: mineHeaders(mineId),
+  })
+  return res.items ?? []
+}
