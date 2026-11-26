@@ -176,7 +176,14 @@ func (s *authService) Refresh(ctx context.Context, refreshToken string) (*TokenP
 	if user.TokenVersion != c.TokenVer {
 		return nil, &errs.Error{Code: errs.CodeTokenRevoked, Msg: "权限已变更，请重新登录"}
 	}
-	if user.PasswordChangedAt != nil && c.IssuedAt != nil && c.IssuedAt.Time.Before(*user.PasswordChangedAt) {
+	// iat 是 JWT 的**整秒**时间戳，而 password_changed_at 是 now() 的微秒值。
+	// 直接 Before 比较会把"同一秒内签发"的 token 判成"早于改密"：
+	// 新建账号（password_changed_at 默认 now()）当场登录、改密后立刻重登，
+	// 都会在同一秒内发生 → 拿到的 token 第一个请求就 20003。
+	// 判据改成"按月秒对齐后再比"，既保留"改密后旧 token 立即失效"的语义，
+	// 也不会误杀同一秒签发的新 token。
+	if user.PasswordChangedAt != nil && c.IssuedAt != nil &&
+		c.IssuedAt.Time.Before(user.PasswordChangedAt.Truncate(time.Second)) {
 		return nil, &errs.Error{Code: errs.CodeTokenRevoked, Msg: "密码已修改，请重新登录"}
 	}
 	// 单端登录 + 单次使用：库里的 jti 必须与本次提交的一致
@@ -307,7 +314,14 @@ func (s *authService) Verify(ctx context.Context, accessToken string) (*AuthUser
 	if user.TokenVersion != c.TokenVer {
 		return nil, &errs.Error{Code: errs.CodeTokenRevoked, Msg: "权限已变更，请重新登录"}
 	}
-	if user.PasswordChangedAt != nil && c.IssuedAt != nil && c.IssuedAt.Time.Before(*user.PasswordChangedAt) {
+	// iat 是 JWT 的**整秒**时间戳，而 password_changed_at 是 now() 的微秒值。
+	// 直接 Before 比较会把"同一秒内签发"的 token 判成"早于改密"：
+	// 新建账号（password_changed_at 默认 now()）当场登录、改密后立刻重登，
+	// 都会在同一秒内发生 → 拿到的 token 第一个请求就 20003。
+	// 判据改成"按月秒对齐后再比"，既保留"改密后旧 token 立即失效"的语义，
+	// 也不会误杀同一秒签发的新 token。
+	if user.PasswordChangedAt != nil && c.IssuedAt != nil &&
+		c.IssuedAt.Time.Before(user.PasswordChangedAt.Truncate(time.Second)) {
 		return nil, &errs.Error{Code: errs.CodeTokenRevoked, Msg: "密码已修改，请重新登录"}
 	}
 

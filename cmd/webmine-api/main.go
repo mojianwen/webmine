@@ -98,6 +98,10 @@ func run() error {
 	taskRepo := task.NewRepo(db)
 	taskService := task.NewService(taskRepo)
 
+	// M7-1 用户/角色/矿山授权（PG-16）。租户取默认值：一期单租户部署，
+	// 与登录用的是同一个兜底（defaultTenant=1），两处不一致会出现"能登录但看不到用户"。
+	adminService := platform.NewAdminService(platform.NewAdminRepo(db), 0)
+
 	// 崩溃恢复：单实例语义下，库里残留的 running 都是上次进程遗留，全部回落 queued
 	if n, err := taskService.Recover(context.Background()); err != nil {
 		return fmt.Errorf("回收残留任务失败: %w", err)
@@ -165,6 +169,7 @@ func run() error {
 	r := httpx.Router(httpx.Deps{
 		Auth:   authService,
 		Task:   taskService,
+		Admin:  httpx.NewAdminHandler(adminService),
 		Health: httpx.NewHealthHandler(db, cfg.App.Env, platform.RequiredSchemaVersion),
 		Files:  httpx.NewFileHandler(fileSvc, authService, cfg.Storage.MaxBodyMB, cfg.Storage.SignTTLSec),
 		Modules: []httpx.MountFunc{

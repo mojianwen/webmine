@@ -1,5 +1,6 @@
 // 业务 API（示例：登录 + 数据监测）
 import { request } from './request'
+import type { MineOption } from './admin'
 
 export interface LoginResult {
   tokens: { accessToken: string; refreshToken: string; expiresIn: number }
@@ -48,7 +49,12 @@ export function changePasswordApi(oldPassword: string, newPassword: string) {
   })
 }
 
-/** 当前用户被授权的矿山 ID 列表（矿山切换器） */
+/**
+ * 当前用户被授权的矿山（矿山切换器数据源）。
+ *
+ * items 是矿山对象；旧后端只回裸 ID 数组，所以类型上允许 `number`，
+ * 由 useMine 统一归一化——前后端版本错配时不能连矿山上下文都拿不到。
+ */
 export function myMinesApi() {
-  return request<{ items: number[] }>('/auth/mines')
+  return request<{ items: Array<MineOption | number>; ids?: number[] }>('/auth/mines')
 }

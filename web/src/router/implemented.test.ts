@@ -78,10 +78,14 @@ describe('implementedPages（真实页面映射）', () => {
     expect(implementedPages['output-reports'], 'PG-71 报表预览导出未接入真实页面').toBeTruthy()
   })
 
+  it('M7-1 用户与角色页已登记（PG-16）', () => {
+    // PG-16 承载账号、角色权限矩阵、矿山授权三件事。这条断言防的是
+    // "接口全通、菜单点开还是骨架页"——M4 那次就是这么漏掉四个页面的。
+    expect(implementedPages['settings-users'], 'PG-16 用户与角色未接入真实页面').toBeTruthy()
+  })
+
   it('未交付的页面不登记（骨架页不许伪装成功能页）', () => {
-    // 反向断言：M7 的平台页还没开工，登记了就等于把骨架页说成已交付。
-    for (const name of ['settings-users', 'settings-audit']) {
-      expect(implementedPages[name], `${name} 尚未开发，不应登记到真实页面映射`).toBeUndefined()
-    }
+    // 反向断言：PG-17 审计检索属 M7-2，登记了就等于把骨架页说成已交付。
+    expect(implementedPages['settings-audit'], 'settings-audit 尚未开发，不应登记').toBeUndefined()
   })
 })

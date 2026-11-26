@@ -4,8 +4,9 @@
 -- 为什么用 SQL 而不走接口：设计里「用户管理」页（PG-48/49）还没有实现，
 -- 后端也没有 /users 接口，账号只能直接落库。
 --
--- 密码统一继承 admin 的哈希（默认 Admin@123456），改过 admin 密码时随之改变。
--- 跑法：
+-- 登录密码统一继承 admin 的哈希（admin 的登录密码默认 Admin@123456），改过 admin 密码时随之改变。
+-- 跑法（注意 PGPASSWORD 是**数据库** postgres 用户的密码，不是登录密码，本机为 123456；
+--   旧文档里写的 123456 是登录密码的一部分，拿它连库会认证失败）：
 --   $env:PGPASSWORD='123456'; $env:PGCLIENTENCODING='UTF8'
 --   psql -h localhost -U postgres -d webmine -f scripts/qa/01_accounts.sql
 -- ============================================================================

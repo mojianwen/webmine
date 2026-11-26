@@ -45,7 +45,15 @@ const (
 	// 设计 6.8.3 要求所有状态机统一走这一个码，不再各处分设；
 	// 它与 40005（数据集版本锁定）不同：那是"输入被冻结"，这是"状态变了"。
 	CodeStateConflict = 10005
-	CodeInternal      = 10999 // 内部错误（panic 兜底）
+	// CodeUserDup 用户名已被占用（同租户内唯一）。HTTP 409。
+	//
+	// 不复用 40001（CodeCodeDup）：那是"钻孔号/块段号重复"，前端会引导用户去改
+	// 业务编号；用户名重复要引导去登录页核对工号，两条完全不同的补救路径。
+	CodeUserDup = 10006
+	// CodeLastAdmin 该操作会让系统失去管理入口（停用自己 / 摘掉最后一条管理权限）。
+	// HTTP 409：不是参数错，是"当前数据状态下不允许"。
+	CodeLastAdmin = 10007
+	CodeInternal  = 10999 // 内部错误（panic 兜底）
 )
 
 // 20xxx 认证与权限
@@ -259,6 +267,12 @@ func HTTPStatus(code int) int {
 		// 给 409 而不是 400——前端据此提示「刷新后重试」，
 		// 400 会被读成"你参数填错了"，而实际是别人先动了这一行。
 		if code == CodeStateConflict {
+			return http.StatusConflict
+		}
+		// 10006/10007：都是"当前数据状态下不允许这么改"——用户名被人占了、
+		// 这么改会让系统没人能管理。给 409 让前端提示"换个名字 / 先给别人授权"，
+		// 400 会被读成"你表单填错了"，而表单一点问题都没有。
+		if code == CodeUserDup || code == CodeLastAdmin {
 			return http.StatusConflict
 		}
 		return http.StatusBadRequest

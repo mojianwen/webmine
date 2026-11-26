@@ -23,6 +23,8 @@ type MountFunc func(r *gin.Engine, mw *Middleware)
 type Deps struct {
 	Auth platform.AuthService
 	Task *task.Service
+	// Admin M7-1 用户/角色/矿山授权（PG-16）。为 nil 时不注册这组路由。
+	Admin *AdminHandler
 	// Health 探活与库版本自检（/healthz）。
 	Health *HealthHandler
 	// Files 文件上传下载（7.5）。
@@ -62,9 +64,16 @@ func Router(d Deps) *gin.Engine {
 		authed.Use(mw.RequireAuth())
 		{
 			authed.GET("/auth/me", authHandler.Me)
-			authed.GET("/auth/mines", authHandler.MyMines)
 			authed.POST("/auth/logout", authHandler.Logout)
 			authed.POST("/auth/change-password", authHandler.ChangePassword)
+			// 矿山列表由平台管理服务提供（返回矿山对象而非裸 ID），
+			// 前端切换器要显示"南坪金矿 / CGCS2000 3度带"，只给 ID 它还得再查一轮。
+			if d.Admin != nil {
+				authed.GET("/auth/mines", d.Admin.MyMines)
+			} else {
+				authed.GET("/auth/mines", authHandler.MyMines)
+			}
+			mountAdmin(authed, mw, d.Admin)
 		}
 
 		// 需鉴权 + 矿山隔离 + 权限码：业务接口按此三层叠加
