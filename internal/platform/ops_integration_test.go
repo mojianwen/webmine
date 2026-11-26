@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -245,6 +246,32 @@ func TestIntegrationOpsSettingLock(t *testing.T) {
 	}
 	if !target.Editable {
 		t.Fatal("geo.maxImportRows 应可编辑")
+	}
+
+	// db.schema_version 要展示库里真实的迁移版本，而不是 0009 种下的死副本（9）。
+	// 参数页是运维判断"这套库配不配得上这个二进制"的入口，显示一个永远不动的数字，
+	// 会让刚从 9 升到 28 的人以为升级没生效。
+	var schemaView *platform.SettingView
+	for gi := range list.Groups {
+		for i := range list.Groups[gi].Items {
+			if list.Groups[gi].Items[i].Key == "db.schema_version" {
+				schemaView = &list.Groups[gi].Items[i]
+			}
+		}
+	}
+	if schemaView == nil {
+		t.Fatal("参数里缺 db.schema_version")
+	}
+	gotVer, convErr := strconv.Atoi(strings.Trim(string(schemaView.Value), `"`))
+	if convErr != nil {
+		t.Fatalf("db.schema_version 应是数字，实际 %s", string(schemaView.Value))
+	}
+	if gotVer < int(platform.RequiredSchemaVersion) {
+		t.Fatalf("db.schema_version 应 ≥ 代码要求 %d，实际 %d（是不是又读了种子值？）",
+			platform.RequiredSchemaVersion, gotVer)
+	}
+	if schemaView.Editable {
+		t.Fatal("db.schema_version 必须只读")
 	}
 
 	// 用当前版本号改 → 成功且版本 +1。

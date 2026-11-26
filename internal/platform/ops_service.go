@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -309,6 +310,24 @@ func (s *opsService) Settings(ctx context.Context, mineID int64) (*SettingsResul
 	list, err := s.repo.ListSettings(ctx, mineID)
 	if err != nil {
 		return nil, asInternal(err)
+	}
+
+	// db.schema_version 用库里真实的迁移版本覆盖。
+	//
+	// sys_setting 那一行是 0009 种下的死副本（值 "9"），之后每一版迁移都不会去改它，
+	// 于是参数页会一直显示 9、而 /healthz 显示 28。参数页恰恰是运维判断"这套库配不配
+	// 得上这个二进制"的入口，展示一个永远不动的数字比不展示更糟。
+	//
+	// 覆盖失败不报错：读不到 schema_migrations 时其它参数仍然是可用的，
+	// 为了一个展示值把整页打回 500 不划算（真实版本 /healthz 一直有）。
+	if v, verr := s.repo.SchemaVersion(ctx); verr == nil {
+		for i := range list {
+			if list[i].Key != "db.schema_version" {
+				continue
+			}
+			list[i].Value = json.RawMessage(strconv.FormatUint(uint64(v), 10))
+			list[i].Note = "实际迁移版本（实时读 schema_migrations；表内种子值仅为占位）"
+		}
 	}
 
 	buckets := make(map[string][]SettingView, len(settingGroupOrder))

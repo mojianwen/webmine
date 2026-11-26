@@ -49,6 +49,11 @@ type opsRepo interface {
 	UpdateSetting(ctx context.Context, mineID int64, key string, value []byte, version int, operatorID int64) (int64, error)
 	InsertMineSetting(ctx context.Context, mineID int64, key, valueType string, value []byte, note string, operatorID int64) error
 
+	// SchemaVersion 库里**真实**的迁移版本（读 schema_migrations，不是读 sys_setting）。
+	// sys_setting 里的 db.schema_version 是 0009 种下的死副本，之后每版迁移都不会去改它，
+	// 参数页直接展示那行等于告诉运维"库还停在 9"。
+	SchemaVersion(ctx context.Context) (uint, error)
+
 	UserNameByID(ctx context.Context, userID int64) string
 	// MineIDsOfUser 用户被授权的矿山 ID（审计可见范围用）。
 	MineIDsOfUser(ctx context.Context, userID int64) ([]int64, error)
@@ -419,6 +424,22 @@ func (r *gormOpsRepo) ListSettings(ctx context.Context, mineID int64) ([]Setting
 		out = append(out, merged[k])
 	}
 	return out, nil
+}
+
+// SchemaVersion 库里真实的迁移版本。读 schema_migrations 而不是 sys_setting：
+// 后者那行是 0009 种下的死副本，之后每版迁移都不去改它，照它展示等于
+// 告诉运维"库还停在 9"，而实际已经 28 了。
+func (r *gormOpsRepo) SchemaVersion(ctx context.Context) (uint, error) {
+	var rows []struct {
+		Version uint `gorm:"column:version"`
+	}
+	if err := r.db.WithContext(ctx).Raw(`SELECT version FROM schema_migrations LIMIT 1`).Scan(&rows).Error; err != nil {
+		return 0, err
+	}
+	if len(rows) == 0 {
+		return 0, nil // 没迁移过：0 表示"空库"，与 MigrateVersion 口径一致
+	}
+	return rows[0].Version, nil
 }
 
 func (r *gormOpsRepo) SettingByKey(ctx context.Context, mineID int64, key string) (*SettingView, error) {
