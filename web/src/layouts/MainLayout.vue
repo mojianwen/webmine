@@ -26,6 +26,7 @@ import { menuGroups, visibleMenuGroups } from '../config/menus'
 import { hasPermission, logout, roleLabel, useSession } from '../stores/session'
 import { useTheme } from '../stores/theme'
 import MineSwitcher from '../components/MineSwitcher.vue'
+import NotificationCenter from '../components/NotificationCenter.vue'
 import { useMine } from '../composables/useMine'
 
 const router = useRouter()
@@ -82,7 +83,12 @@ async function handleLogout() {
             </p>
           </div>
         </div>
-        <MineSwitcher />
+        <div class="flex items-center gap-2">
+          <div class="min-w-0 flex-1"><MineSwitcher /></div>
+          <!-- 通知中心：铃铛与矿山切换器同行。放侧栏而不是右上角，
+               是因为这一版布局内容区通栏铺满，没有顶栏可挂。 -->
+          <NotificationCenter />
+        </div>
       </div>
     </template>
 

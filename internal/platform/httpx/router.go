@@ -25,6 +25,8 @@ type Deps struct {
 	Task *task.Service
 	// Admin M7-1 用户/角色/矿山授权（PG-16）。为 nil 时不注册这组路由。
 	Admin *AdminHandler
+	// Ops M7-2 审计/通知/字典/参数（PG-17、PG-05、PG-80）。为 nil 时不注册这组路由。
+	Ops *OpsHandler
 	// Health 探活与库版本自检（/healthz）。
 	Health *HealthHandler
 	// Files 文件上传下载（7.5）。
@@ -74,6 +76,7 @@ func Router(d Deps) *gin.Engine {
 				authed.GET("/auth/mines", authHandler.MyMines)
 			}
 			mountAdmin(authed, mw, d.Admin)
+			mountOps(authed, mw, d.Ops)
 		}
 
 		// 需鉴权 + 矿山隔离 + 权限码：业务接口按此三层叠加

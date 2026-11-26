@@ -7,11 +7,11 @@ describe('menuGroups（从路由派生）', () => {
     expect(menuGroups.map((group) => group.label)).toEqual(routeGroups.map((group) => group.label))
   })
 
-  it('菜单项总数 = 50 条路由 - 登录页 - 3 条隐藏项（PG-11 弹窗、PG-22/PG-52 带 id）= 46', () => {
+  it('菜单项总数 = 51 条路由 - 登录页 - 3 条隐藏项（PG-11 弹窗、PG-22/PG-52 带 id）= 47', () => {
     const hiddenCount = appRoutes.filter((route) => route.hidden).length
     expect(menuItemCount).toBe(appRoutes.length - 1 - hiddenCount)
     expect(hiddenCount).toBe(3)
-    expect(menuItemCount).toBe(46)
+    expect(menuItemCount).toBe(47)
   })
 
   it('隐藏路由不进菜单，但仍在路由清单里（老链接不能失效）', () => {
@@ -58,9 +58,9 @@ describe('visibleMenuGroups', () => {
     expect(groups[0].items.map((item) => item.title)).toEqual(['任务中心'])
   })
 
-  it('有全部权限时保留全部 46 项', () => {
+  it('有全部权限时保留全部 47 项', () => {
     const groups = visibleMenuGroups(menuGroups, () => true)
-    expect(groups.flatMap((group) => group.items)).toHaveLength(46)
+    expect(groups.flatMap((group) => group.items)).toHaveLength(47)
   })
 
   it('一项都不可见时整组丢弃（现在没有无权限码的菜单项）', () => {

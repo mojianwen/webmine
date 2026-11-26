@@ -51,6 +51,13 @@ func newAdminFixture(t *testing.T, db *sql.DB) *adminFixture {
 		VALUES (1, 'T-ADM-TEST', 'M7 测试租户') ON CONFLICT (id) DO NOTHING`); err != nil {
 		t.Fatalf("准备测试租户失败：%v", err)
 	}
+	// 必须把 IDENTITY 序列推到 max(id)+1：OVERRIDING SYSTEM VALUE 插入**不会**推进序列，
+	// 于是别的测试包（project）插新租户时 nextval 又给出 1，直接撞主键 23505。
+	// 这个坑只在"platform 先跑、project 后跑"的顺序下暴露，单跑任一包都看不出来。
+	if _, err := db.Exec(`SELECT setval(pg_get_serial_sequence('sys_tenant', 'id'),
+		GREATEST((SELECT COALESCE(MAX(id), 0) FROM sys_tenant), 1))`); err != nil {
+		t.Fatalf("推进租户序列失败：%v", err)
+	}
 
 	var mineID int64
 	err := db.QueryRow(`
@@ -132,7 +139,7 @@ func mustGorm(t *testing.T) *gorm.DB {
 // TestIntegrationAdminUserListAndCreate 用户列表 + 新建 + 重复名。
 func TestIntegrationAdminUserListAndCreate(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 
@@ -197,7 +204,7 @@ func TestIntegrationAdminUserListAndCreate(t *testing.T) {
 // TestIntegrationAdminUpdateUserGuards 自锁保护 + 乐观锁 + 重置密码踢会话。
 func TestIntegrationAdminUpdateUserGuards(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 
@@ -258,7 +265,7 @@ func TestIntegrationAdminUpdateUserGuards(t *testing.T) {
 // 只能改库。测试结束后把 R-ADM 的权限按原样写回。
 func TestIntegrationAdminRolePermGuard(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 
@@ -316,7 +323,7 @@ func TestIntegrationAdminRolePermGuard(t *testing.T) {
 // TestIntegrationAdminMembers 矿山授权：加、列、重复、撤自己、撤别人。
 func TestIntegrationAdminMembers(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 
@@ -358,7 +365,7 @@ func TestIntegrationAdminMembers(t *testing.T) {
 // TestIntegrationAdminMineSummary 矿山列表带三个摘要名（切换器要显示"CGCS2000 3度带"）。
 func TestIntegrationAdminMineSummary(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 
@@ -407,7 +414,7 @@ func TestIntegrationAdminMineSummary(t *testing.T) {
 // 判据已改成"按秒对齐后再比"（auth.go 的两处 Verify）。
 func TestIntegrationNewUserTokenUsableImmediately(t *testing.T) {
 	db := openExistingDB(t, testDSN(t))
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	f := newAdminFixture(t, db)
 	ctx := context.Background()
 

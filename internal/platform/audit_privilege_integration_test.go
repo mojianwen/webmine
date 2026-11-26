@@ -78,7 +78,7 @@ func dropProbeRole(db *sql.DB) {
 func TestIntegrationAuditAppendOnly(t *testing.T) {
 	dsn := testDSN(t)
 	db := openExistingDB(t, dsn)
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 
 	dropProbeRole(db)
 	if _, err := db.Exec(`CREATE ROLE ` + auditProbeRole + ` NOLOGIN`); err != nil {

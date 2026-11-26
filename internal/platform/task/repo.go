@@ -334,6 +334,52 @@ func (r *Repo) pick(tx *gorm.DB) *gorm.DB {
 	return r.db
 }
 
+// NotifyTerminal 任务终结时给提交人写一条站内通知（PG-05 通知中心的唯一数据来源）。
+//
+// 三条约束来自 sys_notification 的 DDL，写错就是 22001 / 23514：
+//   - title ≤ 128、body ≤ 500（**按字符不按字节**，中文一个字 3 字节，按字节截会把字砍半个）；
+//   - category 走白名单（task/approval/alert/system）；
+//   - mine_id NOT NULL —— 任务一定有矿，这里不会为空。
+//
+// 为什么由任务层写而不是各业务模块写：导出、算量、出图、圈矿都会提交任务，
+// 每个模块自己写通知，就会出现"报表导出有通知、出图没有"这种半成品观感。
+func (r *Repo) NotifyTerminal(ctx context.Context, t *Task, ok bool, detail string) error {
+	if t == nil || t.UserID <= 0 || t.MineID <= 0 {
+		return nil
+	}
+	// 先截**主体**再拼后缀，不能拼完再截：
+	// 一次 200 字的任务标题截到 128 后，" 执行失败"会被整个吃掉，
+	// 通知变成一串"长长长长…"，用户看不出这条是成功还是失败。
+	// 118 + " 执行失败"(5) = 123 ≤ 128，留 5 个字给后缀永远够。
+	const titleBudget = 118
+	suffix, body := " 已完成", "可在任务中心查看结果"
+	if !ok {
+		suffix = " 执行失败"
+		body = "任务重试后仍未成功：" + clipRunes(detail, 400)
+	}
+	title := clipRunes(t.Title, titleBudget) + suffix
+	return r.db.WithContext(ctx).Exec(`
+		INSERT INTO sys_notification
+		(mine_id, user_id, category, title, body, link_route, biz_type, biz_id)
+		VALUES (?, ?, 'task', ?, ?, ?, 'task', ?)`,
+		t.MineID, t.UserID, title, clipRunes(body, 500), "/tasks", t.ID).Error
+}
+
+// clipRunes 按字符截断（不按字节）。
+//
+// 按字节截中文会切出半个 UTF-8 序列，PG 直接报 22021 invalid byte sequence，
+// 而这条 INSERT 在任务终结路径上——一次截断失败会让"任务明明成功了却没通知"。
+func clipRunes(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	rs := []rune(s)
+	if len(rs) <= n {
+		return s
+	}
+	return string(rs[:n])
+}
+
 func jsonOrNull(v any) any {
 	if v == nil {
 		return nil

@@ -54,11 +54,36 @@ var packModule = map[string]string{
 }
 
 // packBaseCount 每个能力包的 :read 基码条数（设计 3.4.1「一期约 70 条」的分解：
-// A7 + B11 + C8 + D3 + E6 + F3 + P7 = 45 个基码，再按档位展开）。
+// A7 + B11 + C8 + D3 + E6 + F3 + P9 = 47 个基码，再按档位展开）。
 //
 // 单独断言条数，是为了抓"整条基码都不见了"：少了基码，按档位展开的期望值
 // 也会跟着少，集合比对就成了两边一起错的假绿灯。
-var packBaseCount = map[string]int{"A": 7, "B": 11, "C": 8, "D": 3, "E": 6, "F": 3, "P": 7}
+//
+// P 从 7 变 9 是 0028 补的 platform:notice:read / platform:dict:read：
+// 设计 3.4.1 的接口清单里一直有这两个码（API-018/019/020 的权限码列），
+// 是 0009 的种子漏了它们——漏的表现是"挂上通知与字典路由即对所有人永久 403"。
+var packBaseCount = map[string]int{"A": 7, "B": 11, "C": 8, "D": 3, "E": 6, "F": 3, "P": 9}
+
+// readOnlyBases 天生只有 :read 一档的基码。
+//
+// 通知（看自己的通知、标已读）与受控词表（岩性/孔别/元素）都不存在
+// create/update/delete/run 这些动作，设计 3.4.1 也只给了 :read。
+// 若按"档位展开"一视同仁，R-ADM 的 P=C 档会推出 platform:notice:create 这类
+// **设计里根本没有的码**，于是比对结果永远是 missing——而缺的那个码不该存在。
+var readOnlyBases = map[string]bool{
+	"platform:notice:read": true,
+	"platform:dict:read":   true,
+}
+
+// exclusiveBases 不参与档位展开、必须逐角色显式授权的基码。
+//
+// platform:audit:read 在 0009 里被写进了 perms(P) 基础只读，于是 P=R 档展开时
+// 授给了所有角色——但设计 3.4.1 明确只给 R-ADM / R-CHIEF。0028 把它摘了回来。
+// 摘回来之后它就不再是"P 包自动展开"的一部分，只能靠 extraGrants 逐条登记，
+// 否则这张对账表会认为"所有角色的 P 包都缺 audit:read"而全线报红。
+var exclusiveBases = map[string]bool{
+	"platform:audit:read": true,
+}
 
 // extraGrants 四档展开表覆盖不到的显式授权，必须逐条在此登记（含出处），
 // 相当于"与矩阵的偏差台账"：没登记的多一条就红，登记了却没授也会红。
@@ -68,7 +93,10 @@ var packBaseCount = map[string]int{"A": 7, "B": 11, "C": 8, "D": 3, "E": 6, "F":
 // 落在 read/create/update/delete/run 之外的码。
 var extraGrants = map[string]map[string]string{
 	// archive 不在 C=read/create/update/delete/run 的展开表里，0010 第⑧节单独授给 R-ADM。
-	"R-ADM": {"project:project:archive": "0010 ⑧：归档是 API-040 独有动作，四档展开覆盖不到"},
+	"R-ADM": {
+		"project:project:archive": "0010 ⑧：归档是 API-040 独有动作，四档展开覆盖不到",
+		"platform:audit:read":     "3.4.1 权限码清单：审计检索 → 仅 R-ADM、R-CHIEF（0028 从 P 包基础只读摘出）",
+	},
 	// 3.4.1 权限码清单：res:reserve:export（导出储量成果）→ R-GEO、R-CHIEF
 	"R-GEO": {
 		"res:reserve:export":   "3.4.1 权限码清单：导出储量成果 → R-GEO、R-CHIEF",
@@ -84,6 +112,8 @@ var extraGrants = map[string]map[string]string{
 		"res:reserve:export": "3.4.1 权限码清单：导出储量成果 → R-GEO、R-CHIEF",
 		// 0016：发布同理，给总工（与 res:reserve:approve 同持，审批完才能发布）。
 		"res:reserve:publish": "0016：发布是 API-123 独有动作，四档展开覆盖不到",
+		// 矿长要看本矿的变更留痕，但看不到别矿与平台级（服务层按 mine 收窄）。
+		"platform:audit:read": "3.4.1 权限码清单：审计检索 → 仅 R-ADM、R-CHIEF（0028 从 P 包基础只读摘出）",
 	},
 	"R-SUR": {
 		"platform:task:create": "3.4.1 权限码清单：提交任务 → R-GEO/R-SUR/R-IMP（P 包只给只读）",
@@ -118,7 +148,15 @@ func compareRole(role string, basesByPack map[string]map[string]bool, actual map
 	for pack, level := range levels {
 		for _, base := range sortedKeys(basesByPack[pack]) {
 			parts, _ := splitPermCode(base)
-			for _, action := range expandLevel(level) {
+			if exclusiveBases[base] {
+				// 显式授权的基码不由档位推导，交给 extraGrants
+				continue
+			}
+			actions := expandLevel(level)
+			if len(actions) > 0 && readOnlyBases[base] {
+				actions = []string{"read"}
+			}
+			for _, action := range actions {
 				expected[parts.module+":"+parts.resource+":"+action] = true
 			}
 		}
@@ -141,7 +179,7 @@ func compareRole(role string, basesByPack map[string]map[string]bool, actual map
 func TestIntegrationRolePermissionMatrix(t *testing.T) {
 	dsn := testDSN(t)
 	db := openExistingDB(t, dsn)
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 
 	actual := loadRolePermissions(t, db)
 

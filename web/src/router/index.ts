@@ -21,6 +21,18 @@ const APP_NAME = '综合管控平台'
  */
 const auxRoutes: RouteRecordRaw[] = [
   {
+    // 设计 3.1：PG-80 是 /settings/* 的页签容器与兜底重定向。
+    // 落到哪个页签取决于这个人能看什么：管理员看账号，矿长看审计，
+    // 其余能进设置的看参数。写死跳 users 会让矿长一进设置就撞 403。
+    path: 'settings',
+    name: 'settings-home',
+    redirect: () => {
+      if (hasPermission('platform:user:read')) return '/settings/users'
+      if (hasPermission('platform:audit:read')) return '/settings/audit'
+      return '/settings/params'
+    },
+  },
+  {
     path: '403',
     name: 'forbidden',
     component: ErrorPage,

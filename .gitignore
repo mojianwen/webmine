@@ -5,6 +5,8 @@ node_modules/
 web/dist/
 dist/
 *.exe
+# Windows 下 go build 覆盖运行中的 exe 会改名成 foo.exe~，39 MB，别入库
+*.exe~
 
 # 日志
 *.log

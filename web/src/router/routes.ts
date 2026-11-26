@@ -326,6 +326,14 @@ export const appRoutes: AppRoute[] = [
     title: '矿体展示', permission: 'res:block:read',
     description: '矿体按品位着色，与地形、钻孔同场景套合（对外展示用，只读）。',
   },
+  {
+    // PG-80 在设计里是「/settings/* 的页签容器，本身无独立路由」。
+    // 用户与角色、审计日志已各自成页，剩下"参数"这一块没有落脚点，
+    // 于是把 PG-80 落成 /settings/params —— 否则参数只能改库，运维永远调不了阈值。
+    id: 51, pg: 'PG-80', path: '/settings/params', name: 'settings-params', module: 'M7', skeleton: 'A',
+    title: '系统参数', permission: 'platform:setting:read',
+    description: '阈值、开关与默认值的集中维护入口（带乐观锁与只读保护）。',
+  },
 ]
 
 /** 侧边栏分组（菜单从路由派生，label 即分组名）。 */
@@ -343,7 +351,7 @@ export const routeGroups: RouteGroup[] = [
   { label: '表面模型', module: 'M4', routeIds: [33, 34, 36, 37, 38, 35] },
   { label: '井下测量', module: 'M5', routeIds: [39, 40, 41, 42, 43] },
   { label: '成图出表', module: 'M6', routeIds: [44, 45, 46, 47] },
-  { label: '系统管理', module: 'M7', routeIds: [48, 49] },
+  { label: '系统管理', module: 'M7', routeIds: [48, 49, 51] },
 ]
 
 /** 按 id 取路由。 */

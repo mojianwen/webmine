@@ -102,6 +102,9 @@ func run() error {
 	// 与登录用的是同一个兜底（defaultTenant=1），两处不一致会出现"能登录但看不到用户"。
 	adminService := platform.NewAdminService(platform.NewAdminRepo(db), 0)
 
+	// M7-2 审计/通知/字典/参数（PG-17、PG-05、PG-80）。
+	opsService := platform.NewOpsService(platform.NewOpsRepo(db))
+
 	// 崩溃恢复：单实例语义下，库里残留的 running 都是上次进程遗留，全部回落 queued
 	if n, err := taskService.Recover(context.Background()); err != nil {
 		return fmt.Errorf("回收残留任务失败: %w", err)
@@ -170,6 +173,7 @@ func run() error {
 		Auth:   authService,
 		Task:   taskService,
 		Admin:  httpx.NewAdminHandler(adminService),
+		Ops:    httpx.NewOpsHandler(opsService),
 		Health: httpx.NewHealthHandler(db, cfg.App.Env, platform.RequiredSchemaVersion),
 		Files:  httpx.NewFileHandler(fileSvc, authService, cfg.Storage.MaxBodyMB, cfg.Storage.SignTTLSec),
 		Modules: []httpx.MountFunc{

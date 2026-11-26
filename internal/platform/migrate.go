@@ -51,7 +51,8 @@ import (
 //	0025_survey_grade_line       巷道派生来源列 + 腰线列宽/注释/坡向白名单（M5-6）
 //	0026_output_drawing_export   出图导出权限 output:drawing:export 授 R-SUR（M6）
 //	0027_output_report_export    报表导出权限 output:report:export 授 R-GEO（M6-2）
-const RequiredSchemaVersion uint = 27
+//	0028_platform_ops            sys_setting.version + 审计三索引 + notice/dict 权限码（M7-2）
+const RequiredSchemaVersion uint = 28
 
 // newMigrator 构造迁移器（iofs 源，避免 Windows 下 file:// 路径拼接问题）。
 func newMigrator(dir, dsn string) (*migrate.Migrate, error) {

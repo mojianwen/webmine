@@ -4,33 +4,38 @@ import { describe, expect, it } from 'vitest'
 import { appRoutes, permissionAliases, resolvePermission, routeById, routeGroups } from './routes'
 
 /**
- * 50 条路由对账单测（M0 验收判据③；设计 49 条 + 追加 PG-72）。
+ * 51 条路由对账单测（M0 验收判据③；设计 49 条 + 追加 PG-72、PG-80）。
  *
  * 两件事必须同时成立，否则判据不过：
  *   ① 条数、编号、path、name 与设计 3.1.1 逐条一致（这里用"结构性断言"锁死，
  *      设计表变更时先改 routes.ts 再改这里的期望值，形成强制复核）；
  *   ② 每条路由的权限码在后端权限集里真实存在。
  *
- * ② 的校验方式：从 0009_seed.up.sql 里抽出「基码（module:resource）+ 动作」两侧集合，
+ * ② 的校验方式：从迁移里抽出「基码（module:resource）+ 动作」两侧集合，
  * 再校验每条路由的权限码三段式能被拆成「已知基码 + 已知动作」。
  * 这样不必模拟种子的角色×能力包矩阵，却足够挡住历史上真实发生过的两类错误：
  *   - 基码根本不存在：monitor:view（无 monitor 资源）、project:read（少一段）
  *   - 动作不存在：platform:role:write（种子只有 read/create/update/delete/run，没有 write）
+ *
+ * 为什么读两个迁移文件而不是只读 0009：权限码是按批补的（0028 补了
+ * platform:notice:read 与 platform:dict:read），只看种子文件会让"后补的码"
+ * 处于无覆盖状态——而那两个码恰好对应通知与字典两个页面。
  */
-const seedPath = (() => {
-  // vitest 的 root 是 web/，单测也可能从仓库根被调用，两个候选路径都试一遍。
-  // 不能用 import.meta.url：jsdom 环境里它是 http://localhost 而不是 file://。
-  const candidates = [
-    resolve(process.cwd(), '..', 'migrations', '0009_seed.up.sql'),
-    resolve(process.cwd(), 'migrations', '0009_seed.up.sql'),
-  ]
-  const found = candidates.find((p) => existsSync(p))
-  if (!found) {
-    throw new Error(`找不到 0009_seed.up.sql，已尝试：${candidates.join(' | ')}（cwd=${process.cwd()}）`)
-  }
-  return found
-})()
-const seed = readFileSync(seedPath, 'utf8')
+const seed = ['0009_seed.up.sql', '0028_platform_ops.up.sql']
+  .map((name) => {
+    // vitest 的 root 是 web/，单测也可能从仓库根被调用，两个候选路径都试一遍。
+    // 不能用 import.meta.url：jsdom 环境里它是 http://localhost 而不是 file://。
+    const candidates = [
+      resolve(process.cwd(), '..', 'migrations', name),
+      resolve(process.cwd(), 'migrations', name),
+    ]
+    const found = candidates.find((p) => existsSync(p))
+    if (!found) {
+      throw new Error(`找不到 ${name}（cwd=${process.cwd()}，试过 ${candidates.join(' | ')}）`)
+    }
+    return readFileSync(found, 'utf8')
+  })
+  .join('\n')
 
 /** 种子中出现过的全部基码（module:resource） */
 const seedResources = new Set<string>()
@@ -56,18 +61,18 @@ function parsePermission(code: string): { resource: string; action: string } | n
 }
 
 describe('路由清单（设计 3.1.1）', () => {
-  it('恰好 50 条（设计 49 + 追加 PG-72），id 从 1 连续到 50', () => {
-    expect(appRoutes).toHaveLength(50)
-    expect(appRoutes.map((r) => r.id)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1))
+  it('恰好 51 条（设计 49 + 追加 PG-72、PG-80），id 从 1 连续到 51', () => {
+    expect(appRoutes).toHaveLength(51)
+    expect(appRoutes.map((r) => r.id)).toEqual(Array.from({ length: 51 }, (_, i) => i + 1))
   })
 
   it('path / name / pg 全局唯一', () => {
     const paths = appRoutes.map((r) => r.path)
     const names = appRoutes.map((r) => r.name)
     const pgs = appRoutes.map((r) => r.pg)
-    expect(new Set(paths).size).toBe(50)
-    expect(new Set(names).size).toBe(50)
-    expect(new Set(pgs).size).toBe(50)
+    expect(new Set(paths).size).toBe(51)
+    expect(new Set(names).size).toBe(51)
+    expect(new Set(pgs).size).toBe(51)
   })
 
   it('页面编号与骨架类型合法', () => {
@@ -78,7 +83,7 @@ describe('路由清单（设计 3.1.1）', () => {
     }
   })
 
-  it('只有登录页无权限码，其余 49 条全部必填', () => {
+  it('只有登录页无权限码，其余 50 条全部必填', () => {
     const noPerm = appRoutes.filter((r) => !r.permission)
     expect(noPerm.map((r) => r.path)).toEqual(['/login'])
   })
@@ -86,8 +91,9 @@ describe('路由清单（设计 3.1.1）', () => {
 
 describe('权限码与后端权限集一致', () => {
   it('种子解析到了预期的基码与动作集合', () => {
-    // 45 个基码：A7 + B11 + C8 + D3 + E6 + F3 + P7
-    expect(seedResources.size).toBe(45)
+    // 47 个基码：A7 + B11 + C8 + D3 + E6 + F3 + P9
+    // （P 从 7 到 9 是 0028 补的 platform:notice:read / platform:dict:read）
+    expect(seedResources.size).toBe(47)
     // 档位展开贡献 5 个（read/create/update/delete/run），
     // 三段式码额外补上 approve（储量审批）与 export（储量导出）
     expect([...seedActions].sort()).toEqual([
@@ -162,8 +168,8 @@ describe('隐藏路由（保留直达、退出菜单）', () => {
     expect(routeById(12)?.permission).toBe('geo:hole:read')
   })
 
-  it('隐藏不影响对账：仍是 50 条、id 连续', () => {
-    expect(appRoutes).toHaveLength(50)
+  it('隐藏不影响对账：仍是 51 条、id 连续', () => {
+    expect(appRoutes).toHaveLength(51)
     expect(appRoutes.filter((r) => r.hidden).length).toBeLessThanOrEqual(3)
   })
 })

@@ -74,6 +74,8 @@ export const implementedPages: Record<string, RouteRecordRaw['component']> = {
   'drawing-preview': () => import('../pages/DrawingPreviewPage.vue'),
   'output-templates': () => import('../pages/ReportTemplatePage.vue'),
   'output-reports': () => import('../pages/ReportPreviewPage.vue'),
-  // M7 平台（PG-16 用户与角色）。PG-17 审计检索属 M7-2，仍回落骨架页。
+  // M7 平台（PG-16 用户与角色 / PG-17 审计日志 / PG-80 系统参数）
   'settings-users': () => import('../pages/UserRolePage.vue'),
+  'settings-audit': () => import('../pages/AuditLogPage.vue'),
+  'settings-params': () => import('../pages/SettingsPage.vue'),
 }

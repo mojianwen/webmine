@@ -121,7 +121,7 @@ func TestMigrateUpDown(t *testing.T) {
 	dsn := testDSN(t)
 	dir := migrationsDir(t)
 	db := openDB(t, dsn)
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 
 	// ① 空库 up：版本必须等于代码要求，且表数量达到设计规模（判据①：建 80 表）
 	version, changed, err := platform.MigrateUp(dir, dsn)

@@ -149,11 +149,28 @@ func (p *Pool) run(parent context.Context, t *Task) {
 		} else {
 			_ = p.repo.MarkDead(context.WithoutCancel(parent), t.ID, code, detail)
 			log.Printf("[task] 任务 %d 超过重试次数，进入死信：%v", t.ID, err)
+			// 只在进死信时通知：重试中的失败不通知，否则一次网络抖动会响三遍铃。
+			p.notify(parent, t, false, detail)
 		}
 	default:
 		if e := p.repo.MarkSucceeded(context.WithoutCancel(parent), t.ID, &res); e != nil {
 			log.Printf("[task] 任务 %d 置成功失败：%v", t.ID, e)
+		} else {
+			p.notify(parent, t, true, "")
 		}
+	}
+}
+
+// notify 写终结通知（尽力而为）。
+//
+// 通知写失败只记日志：任务状态已经落库，用户刷新任务中心照样能看到结果。
+// 反过来，如果为了"通知失败"把 successful 回滚成 failed，用户会看到
+// "任务失败"却怎么也重跑不出问题——那比少一条通知糟得多。
+//
+// 用 WithoutCancel：进程正在退出时也要把通知写下去，否则那次执行既没有结果也没有告知。
+func (p *Pool) notify(parent context.Context, t *Task, ok bool, detail string) {
+	if err := p.repo.NotifyTerminal(context.WithoutCancel(parent), t, ok, detail); err != nil {
+		log.Printf("[task] 任务 %d 写通知失败：%v", t.ID, err)
 	}
 }
 

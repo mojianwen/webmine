@@ -84,8 +84,18 @@ describe('implementedPages（真实页面映射）', () => {
     expect(implementedPages['settings-users'], 'PG-16 用户与角色未接入真实页面').toBeTruthy()
   })
 
-  it('未交付的页面不登记（骨架页不许伪装成功能页）', () => {
-    // 反向断言：PG-17 审计检索属 M7-2，登记了就等于把骨架页说成已交付。
-    expect(implementedPages['settings-audit'], 'settings-audit 尚未开发，不应登记').toBeUndefined()
+  it('M7-2 审计与参数页已登记（PG-17、PG-80）', () => {
+    expect(implementedPages['settings-audit'], 'PG-17 审计日志未接入真实页面').toBeTruthy()
+    expect(implementedPages['settings-params'], 'PG-80 系统参数未接入真实页面').toBeTruthy()
+  })
+
+  it('M7 三个页面全部接入：系统管理分组里不该再有骨架页', () => {
+    // M7 收口断言：分组里每条都挂真实组件，才允许报"平台模块完成"。
+    // 登录页也挂在 M7 模块下（PG-01），它走独立组件、不进 implementedPages，排除掉。
+    const m7 = appRoutes.filter((r) => r.module === 'M7' && r.path !== '/login')
+    expect(m7.length).toBeGreaterThanOrEqual(3)
+    for (const r of m7) {
+      expect(implementedPages[r.name], `${r.pg} ${r.title} 未接入真实页面`).toBeTruthy()
+    }
   })
 })
