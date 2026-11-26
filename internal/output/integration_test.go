@@ -87,8 +87,12 @@ func setupMine(t *testing.T, db *gorm.DB) (mineID, userID int64) {
 		t.Fatalf("造用户失败：%v", err)
 	}
 	t.Cleanup(func() {
+		// rpt_export.template_id 是 RESTRICT 外键：先删记录再删模板。
+		db.Exec(`DELETE FROM rpt_export WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM rpt_template WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM drw_drawing WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM drw_frame WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM sur_quantity WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM sys_file WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM geo_check_issue WHERE mine_id = ?`, mineID)
 		db.Exec(`DELETE FROM geo_check_batch WHERE mine_id = ?`, mineID)

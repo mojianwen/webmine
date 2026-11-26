@@ -76,6 +76,9 @@ var extraGrants = map[string]map[string]string{
 		// 0016：提交审批不属于四档展开的五个动作，必须显式授。
 		// 这一条漏了，API-121 对任何角色都是永久 403。
 		"res:reserve:submit": "0016：提交审批是 API-121 独有动作，四档展开覆盖不到",
+		// 0027：出报表是 API-155 独有动作，四档展开覆盖不到。
+		// 与 output:drawing:export（授 R-SUR）分开：出表是地质的产出，出图是测量的产出。
+		"output:report:export": "3.4.1 权限码清单：出报表 → R-GEO（储量表由地质技术员签发）",
 	},
 	"R-CHIEF": {
 		"res:reserve:export": "3.4.1 权限码清单：导出储量成果 → R-GEO、R-CHIEF",

@@ -68,13 +68,19 @@ describe('implementedPages（真实页面映射）', () => {
     expect(implementedPages['survey-grade-line'], 'PG-64 腰线生成未接入真实页面').toBeTruthy()
   })
 
-  it('M6 出图两页已登记（PG-65/66），报表两页仍允许回落骨架页', () => {
+  it('M6 四页已登记（PG-65/66 出图、PG-70/71 报表）', () => {
     expect(implementedPages['drawing-config'], 'PG-65 出图配置未接入真实页面').toBeTruthy()
     expect(implementedPages['drawing-preview'], 'PG-66 图纸预览未接入真实页面').toBeTruthy()
-    // 反向断言：尚未开发的页面**不应**被登记（登记了就等于把骨架页伪装成功能页）。
-    // PG-70 报表模板映射 / PG-71 报表预览导出属另一条产品线（数据源、模板映射、
-    // 水印、审批状态全不一样），不在 M6-1 批次内。
-    for (const name of ['output-templates', 'output-reports']) {
+    // M6-2：报表两页。它们与出图同批但不同产品线（xlsx 模板回填 vs DXF 装配），
+    // 这条断言防的是"加了页面却忘了登记"——那时候用户点开还是骨架页，
+    // 而类型检查、构建都发现不了。
+    expect(implementedPages['output-templates'], 'PG-70 报表模板映射未接入真实页面').toBeTruthy()
+    expect(implementedPages['output-reports'], 'PG-71 报表预览导出未接入真实页面').toBeTruthy()
+  })
+
+  it('未交付的页面不登记（骨架页不许伪装成功能页）', () => {
+    // 反向断言：M7 的平台页还没开工，登记了就等于把骨架页说成已交付。
+    for (const name of ['settings-users', 'settings-audit']) {
       expect(implementedPages[name], `${name} 尚未开发，不应登记到真实页面映射`).toBeUndefined()
     }
   })

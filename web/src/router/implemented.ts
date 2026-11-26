@@ -68,7 +68,10 @@ export const implementedPages: Record<string, RouteRecordRaw['component']> = {
   'survey-tunnel': () => import('../pages/SurveyTunnelPage.vue'),
   'survey-junction': () => import('../pages/SurveyJunctionPage.vue'),
   'survey-grade-line': () => import('../pages/SurveyGradeLinePage.vue'),
-  // M6 出图（PG-65/66）。PG-70/71 报表是另一条产品线，仍在骨架页。
+  // M6 出图（PG-65/66）与报表（PG-70/71）。两条产品线同批交付，域不同：
+  // 出图交 CAD（DXF），报表交客户 xlsx 表样回填后的 Excel。
   'drawing-config': () => import('../pages/DrawingConfigPage.vue'),
   'drawing-preview': () => import('../pages/DrawingPreviewPage.vue'),
+  'output-templates': () => import('../pages/ReportTemplatePage.vue'),
+  'output-reports': () => import('../pages/ReportPreviewPage.vue'),
 }

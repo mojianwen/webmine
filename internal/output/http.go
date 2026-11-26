@@ -41,6 +41,9 @@ func Mount(svc *Service) httpx.MountFunc {
 
 		// 导出（API-150，202 异步）
 		g.POST("/output/drawings/:id/actions/export", mw.RequirePerm("output:drawing:export"), h.export)
+
+		// 报表（API-152~156）：与出图同包不同域，路由挂在同一组下。
+		h.mountReports(g, mw)
 	}
 }
 

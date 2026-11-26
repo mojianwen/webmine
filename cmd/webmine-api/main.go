@@ -154,12 +154,13 @@ func run() error {
 		WithConfig(survey.Config{MaxImportRows: cfg.Geo.MaxImportRows})
 	survey.RegisterTask(surveyService)
 
-	// M6 报表与出图：图框 + 出图准备 + 预览 + DXF 导出（异步 output.drawing）。
-	// 文件服务写 DXF 产物，任务服务跑导出；图幅/比例上限用默认 30 s（设计 10.x）。
+	// M6 报表与出图：图框 + 出图准备 + 预览 + DXF 导出（异步 output.drawing），
+	// 报表模板 + 预览 + xlsx 导出（异步 output.report）。两条产品线同一包，任务分开注册。
 	outputService := output.NewService(output.NewRepo(db)).
 		WithFiles(fileSvc).
 		WithTask(taskService)
 	output.RegisterTask(outputService)
+	output.RegisterReportTask(outputService)
 
 	r := httpx.Router(httpx.Deps{
 		Auth:   authService,

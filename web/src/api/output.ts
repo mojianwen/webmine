@@ -309,3 +309,243 @@ export const elementSpecs: ElementSpec[] = [
 export function elementLabel(type: string): string {
   return elementSpecs.find((s) => s.type === type)?.label ?? type
 }
+
+// ===== 报表（M6-2：API-152~156）=====
+
+/**
+ * 报表与出图共用 F 包权限（output:report:*），但产品线不同：
+ * 出图交的是 CAD 文件，报表交的是客户 xlsx 表样回填后的 Excel。
+ *
+ * 三处口径与出图不同，别照抄：
+ *   - **预览是同步的**（POST /output/reports/preview），不落库、不打水印；
+ *   - **导出每次都是新任务**（nonce），连点两次会给两份文件——设计明确允许；
+ *   - **未审批不是错误**（BR-14），返回里带 watermark 提示，照常能导。
+ */
+
+/** 一个可选字段。required=true 的列缺了就不许保存模板（80001）。 */
+export interface ReportField {
+  key: string
+  label: string
+  /** text / numeric / int。numeric 含非数字字符时导出会被 80002 拒。 */
+  kind: string
+  decimals: number
+  required: boolean
+  /** 汇总小计是否累加。品位/体重/合格率是强度量，这里恒为 false。 */
+  summable: boolean
+}
+
+export interface ReportDataSource {
+  code: string
+  label: string
+  fields: ReportField[]
+  unit: string
+}
+
+export interface ReportColumn {
+  cell: string
+  col: number
+  field: string
+  label: string
+  kind: string
+}
+
+export interface SummaryDim {
+  by: string
+  label: string
+}
+
+export interface ReportTemplate {
+  id: number
+  code: string
+  name: string
+  dataSource: string
+  dataSourceLabel: string
+  fileId: number | null
+  sheetName: string
+  /** 单元格地址 → 字段键，例如 {"D5":"blockNo"}。 */
+  mapping: Record<string, string>
+  summaryDims: SummaryDim[]
+  /** 字段名 → 单元格地址，例如 {"mineName":"A1"}。 */
+  headerFields: Record<string, string>
+  isDefault: boolean
+  version: number
+  /** 随矿山自动补种的内置模板（STD-*）。 */
+  builtin: boolean
+  /** 必需列里还没映射的字段键。保存时后端会拒，这里只用于提示。 */
+  missingFields: string[]
+  rowStart: number
+  columnCount: number
+  columns: ReportColumn[]
+  updatedAt: string
+}
+
+export interface ReportTemplatePayload {
+  id?: number
+  code: string
+  name: string
+  dataSource: string
+  fileId?: number | null
+  sheetName?: string
+  mapping: Record<string, string>
+  summaryDims?: SummaryDim[]
+  headerFields?: Record<string, string>
+  isDefault?: boolean
+  /** 新建传 0 / 不传；更新传读到的版本号（乐观锁）。 */
+  version?: number
+}
+
+export interface TemplateListResult {
+  items: ReportTemplate[]
+  dataSources: ReportDataSource[]
+  dimensions: SummaryDim[]
+}
+
+export async function listTemplatesApi(mineId: number): Promise<TemplateListResult> {
+  const res = await request<TemplateListResult>('/output/templates', {
+    headers: mineHeaders(mineId),
+  })
+  return {
+    items: (res.items ?? []).map((t) => ({
+      ...t,
+      mapping: t.mapping ?? {},
+      headerFields: t.headerFields ?? {},
+      summaryDims: t.summaryDims ?? [],
+      missingFields: t.missingFields ?? [],
+      columns: t.columns ?? [],
+    })),
+    dataSources: res.dataSources ?? [],
+    dimensions: res.dimensions ?? [],
+  }
+}
+
+/** 保存模板。缺必需列时后端 80001 拒绝（保存即校验，不等导出）。 */
+export async function saveTemplateApi(
+  mineId: number,
+  body: ReportTemplatePayload,
+): Promise<ReportTemplate> {
+  return request<ReportTemplate>('/output/templates', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+}
+
+export async function deleteTemplateApi(mineId: number, id: number): Promise<void> {
+  await request(`/output/templates/${id}`, {
+    method: 'DELETE',
+    headers: mineHeaders(mineId),
+  })
+}
+
+export interface ReportQuery {
+  templateId?: number
+  dataSource?: string
+  projectId?: number | null
+  reserveVersionId?: number | null
+  calcChainId?: number | null
+  datasetId?: number | null
+  element?: string
+  filters?: Record<string, unknown>
+  maxRows?: number
+}
+
+export interface ReportPreview {
+  templateId: number
+  templateName: string
+  dataSource: string
+  headers: string[]
+  rows: string[][]
+  totalRows: number
+  truncated: boolean
+  /** 由后端 units.FooterText 生成，前端不许自己拼。 */
+  footerText: string
+  /** 非空 = 导出会打草稿水印（成果版本未发布）。 */
+  watermark: string
+  element: string
+  rowStart: number
+  templateFileId: number | null
+  missingFields: string[]
+  checks: CheckView[]
+  reserveTitle: string
+  versionInfo: Record<string, unknown>
+}
+
+export async function previewReportApi(
+  mineId: number,
+  body: ReportQuery,
+): Promise<ReportPreview> {
+  const res = await request<ReportPreview>('/output/reports/preview', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: body,
+  })
+  return {
+    ...res,
+    headers: res.headers ?? [],
+    rows: res.rows ?? [],
+    missingFields: res.missingFields ?? [],
+    checks: res.checks ?? [],
+    versionInfo: res.versionInfo ?? {},
+  }
+}
+
+export interface ReportExportStart {
+  taskId: number
+  exportId: number
+}
+
+/**
+ * 提交导出（202）。
+ *
+ * nonce：设计 7.3.35 里这是**唯一**允许绕开幂等复用的任务类型，
+ * 所以每次调用都生成新的——"连点两次得到两份文件"是有意为之，不是缺陷。
+ */
+export async function exportReportApi(
+  mineId: number,
+  body: ReportQuery & { fileName?: string },
+): Promise<ReportExportStart> {
+  return request<ReportExportStart>('/output/reports', {
+    method: 'POST',
+    headers: mineHeaders(mineId),
+    data: { ...body, nonce: makeNonce() },
+  })
+}
+
+export interface ReportExportRecord {
+  id: number
+  templateId: number
+  templateName: string
+  dataSource: string
+  fileId: number | null
+  fileName: string
+  withWatermark: boolean
+  footerText: string
+  versionSnapshot: Record<string, unknown>
+  reserveVersionId: number | null
+  createdAt: string
+  createdBy: number
+}
+
+export async function getReportExportApi(
+  mineId: number,
+  id: number,
+): Promise<ReportExportRecord> {
+  return request<ReportExportRecord>(`/output/reports/${id}`, {
+    headers: mineHeaders(mineId),
+  })
+}
+
+export async function listReportExportsApi(
+  mineId: number,
+  limit = 10,
+): Promise<ReportExportRecord[]> {
+  const res = await request<{ items: ReportExportRecord[] }>(`/output/reports?limit=${limit}`, {
+    headers: mineHeaders(mineId),
+  })
+  return res.items ?? []
+}
+
+/** nonce 只需"每次调用不同"，不用密码学强度。 */
+function makeNonce(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}

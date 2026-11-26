@@ -152,7 +152,8 @@ const TYPE_LABELS: Record<string, string> = {
   // 这里原本写的是 output.drawing.export，任务中心会把类型名原样显示成一串英文码，
   // 用户只看到 "output.drawing" 却也认不出来是出图。
   'output.drawing': '出图导出',
-  'output.report.export': '报表导出',
+  // 后端常量：internal/output/report_task.go 的 TypeOutputReport = "output.report"。
+  'output.report': '报表导出',
 }
 
 export function typeLabel(type: string): string {
