@@ -62,10 +62,13 @@ export const implementedPages: Record<string, RouteRecordRaw['component']> = {
   'surface-volume': () => import('../pages/SurfaceVolumePage.vue'),
   'surface-volume-layers': () => import('../pages/SurfaceLayerConfigPage.vue'),
   'surface-balance': () => import('../pages/SurfaceBalancePage.vue'),
-  // M5 地下测量（PG-60/61/62/63/64 已接入；PG-65/66 出图在 M6 批次）
+  // M5 地下测量（PG-60~64 已接入）
   'survey-import': () => import('../pages/SurveyImportPage.vue'),
   'survey-sections': () => import('../pages/SurveySectionsPage.vue'),
   'survey-tunnel': () => import('../pages/SurveyTunnelPage.vue'),
   'survey-junction': () => import('../pages/SurveyJunctionPage.vue'),
   'survey-grade-line': () => import('../pages/SurveyGradeLinePage.vue'),
+  // M6 出图（PG-65/66）。PG-70/71 报表是另一条产品线，仍在骨架页。
+  'drawing-config': () => import('../pages/DrawingConfigPage.vue'),
+  'drawing-preview': () => import('../pages/DrawingPreviewPage.vue'),
 }

@@ -9,6 +9,7 @@ import { ApiError } from '../api/request'
 import { errorHintOf, type ErrorHint } from './project'
 import { geoErrorHintOf } from './geo'
 import { reserveErrorHintOf } from './reserve'
+import { outputErrorHintOf } from './output'
 
 export interface PresentedError {
   /** 直接可显示的一句话（优先后端 message） */
@@ -37,8 +38,8 @@ export function presentError(e: unknown, fallback = '操作失败，请稍后重
 }
 
 /**
- * 合并三段错误码的提示：30xxx（项目/坐标系）+ 40xxx（地质数据）+ 50xxx（圈矿与储量），
- * 外加通用的 10004（接口不存在，属"前后端版本不一致"，不是业务错误）。
+ * 合并四段错误码的提示：30xxx（项目/坐标系）+ 40xxx（地质数据）+ 50xxx（圈矿与储量）
+ * + 80xxx（出图），外加通用的 10004（接口不存在，属"前后端版本不一致"，不是业务错误）。
  * 返回类型统一为 ErrorHint（GeoErrorHint / ReserveErrorHint 结构一致）。
  */
 function hintOf(code: number): ErrorHint | undefined {
@@ -56,6 +57,9 @@ function hintOf(code: number): ErrorHint | undefined {
   if (geo) return geo
   const reserve = reserveErrorHintOf(code)
   if (reserve) return reserve
+  // 80xxx 出图段：80001/80003/80004/80005 共用一套"去哪儿改什么"的指引
+  const output = outputErrorHintOf(code)
+  if (output) return output
   return undefined
 }
 
@@ -64,4 +68,15 @@ export function toastText(e: unknown, fallback = '操作失败'): string {
   const p = presentError(e, fallback)
   if (p.hint) return `${p.hint.title}：${p.message}`
   return p.message
+}
+
+/**
+ * 仅按业务码取提示。
+ *
+ * 场景：异步任务失败时，code 来自任务记录（sys_task.error_code），手上没有
+ * ApiError 实例，也就走不了 presentError。但 80003「体检未通过」这类提示
+ * 同样必须给出来——否则用户只看到一句"任务失败"，不知道该去改什么。
+ */
+export function hintForCode(code: number): ErrorHint | undefined {
+  return hintOf(code)
 }

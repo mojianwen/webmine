@@ -57,7 +57,7 @@ describe('implementedPages（真实页面映射）', () => {
     }
   })
 
-  it('M5 已交付的页面已登记（PG-60~64），出图两页仍允许回落骨架页', () => {
+  it('M5 已交付的页面已登记（PG-60~64）', () => {
     // 已交付：PG-60 测量数据导入、PG-61 巷道断面列表、PG-62 巷道实体生成、
     // PG-63 岔口裁剪算量、PG-64 腰线生成。这条断言的价值在"下一批次完成时忘记登记"——
     // 加了页面却没进 implementedPages，用户点开还是骨架页，而这在类型检查里看不出来。
@@ -66,9 +66,15 @@ describe('implementedPages（真实页面映射）', () => {
     expect(implementedPages['survey-tunnel'], 'PG-62 巷道实体生成未接入真实页面').toBeTruthy()
     expect(implementedPages['survey-junction'], 'PG-63 岔口裁剪算量未接入真实页面').toBeTruthy()
     expect(implementedPages['survey-grade-line'], 'PG-64 腰线生成未接入真实页面').toBeTruthy()
+  })
+
+  it('M6 出图两页已登记（PG-65/66），报表两页仍允许回落骨架页', () => {
+    expect(implementedPages['drawing-config'], 'PG-65 出图配置未接入真实页面').toBeTruthy()
+    expect(implementedPages['drawing-preview'], 'PG-66 图纸预览未接入真实页面').toBeTruthy()
     // 反向断言：尚未开发的页面**不应**被登记（登记了就等于把骨架页伪装成功能页）。
-    // PG-65/66 属 M6 出图批次，现在还是骨架页。
-    for (const name of ['drawing-config', 'drawing-preview']) {
+    // PG-70 报表模板映射 / PG-71 报表预览导出属另一条产品线（数据源、模板映射、
+    // 水印、审批状态全不一样），不在 M6-1 批次内。
+    for (const name of ['output-templates', 'output-reports']) {
       expect(implementedPages[name], `${name} 尚未开发，不应登记到真实页面映射`).toBeUndefined()
     }
   })

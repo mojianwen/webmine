@@ -218,9 +218,17 @@ const (
 
 // 80xxx 报表出图
 const (
-	CodeTplMissingCol = 80001 // 模板缺必需列
+	CodeTplMissingCol = 80001 // 模板缺必需列 / 图框缺图签字段映射
 	CodeColAsText     = 80002 // 数值列被识别为文本
 	CodeExportNotPass = 80003 // 出图前体检未通过
+	// 80004：图幅 + 比例装不下这批要素（设计 7.3.32）。
+	// 定 400 而非 409：409 的语义是"改状态后可重试"，而"图幅装不下"只能改参数
+	// （换大图幅或改小比例），是输入不对。
+	CodeFrameUnsupported = 80004
+	// 80005：DXF 生成超时（> 30 s，设计 7.3.33 定 504，全表唯一一处）。
+	// 严格说 504 指网关超时、本系统没有反向代理；但这里是"上游耗时太长"的语义，
+	// 前端据此提示"任务可重试"而不是"服务挂了"，比 500 更有指向性。
+	CodeDrawTimeout = 80005
 )
 
 // 90xxx 任务与文件
@@ -336,6 +344,15 @@ func HTTPStatus(code int) int {
 	// 60xxx 已经踩过同一个坑（见上面那段注释），这里整段显式给 400。
 	case code >= 70000 && code < 71000:
 		return http.StatusBadRequest
+	// 80xxx 报表出图（M6）：80001/80002/80004 是"输入/模板不对"→400；
+	// 80003 是"先把体检问题处理掉"→409（改的是数据状态，不是参数）；
+	// 80005 是唯一一处 504（任务耗时超上限，可重试）。
+	case code == CodeTplMissingCol, code == CodeColAsText, code == CodeFrameUnsupported:
+		return http.StatusBadRequest // 400
+	case code == CodeExportNotPass:
+		return http.StatusConflict // 409
+	case code == CodeDrawTimeout:
+		return http.StatusGatewayTimeout // 504
 	// 90xxx 任务与文件：按设计附录 A.9 逐条映射，不能一律 503
 	case code == CodeTaskNotFound:
 		return http.StatusNotFound // 404

@@ -24,6 +24,7 @@ import (
 	"github.com/daoyuntech/webmine/internal/geo"
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
 	"github.com/daoyuntech/webmine/internal/kernel/response"
+	"github.com/daoyuntech/webmine/internal/output"
 	"github.com/daoyuntech/webmine/internal/platform"
 	"github.com/daoyuntech/webmine/internal/platform/file"
 	"github.com/daoyuntech/webmine/internal/platform/httpx"
@@ -153,6 +154,13 @@ func run() error {
 		WithConfig(survey.Config{MaxImportRows: cfg.Geo.MaxImportRows})
 	survey.RegisterTask(surveyService)
 
+	// M6 报表与出图：图框 + 出图准备 + 预览 + DXF 导出（异步 output.drawing）。
+	// 文件服务写 DXF 产物，任务服务跑导出；图幅/比例上限用默认 30 s（设计 10.x）。
+	outputService := output.NewService(output.NewRepo(db)).
+		WithFiles(fileSvc).
+		WithTask(taskService)
+	output.RegisterTask(outputService)
+
 	r := httpx.Router(httpx.Deps{
 		Auth:   authService,
 		Task:   taskService,
@@ -161,6 +169,7 @@ func run() error {
 		Modules: []httpx.MountFunc{
 			project.Mount(projectService), geo.Mount(geoService), reserve.Mount(reserveService),
 			surface.Mount(surfaceService), survey.Mount(surveyService),
+			output.Mount(outputService),
 		},
 		DevMode: cfg.App.Env == "dev",
 	})

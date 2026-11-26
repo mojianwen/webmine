@@ -82,7 +82,12 @@ var extraGrants = map[string]map[string]string{
 		// 0016：发布同理，给总工（与 res:reserve:approve 同持，审批完才能发布）。
 		"res:reserve:publish": "0016：发布是 API-123 独有动作，四档展开覆盖不到",
 	},
-	"R-SUR": {"platform:task:create": "3.4.1 权限码清单：提交任务 → R-GEO/R-SUR/R-IMP（P 包只给只读）"},
+	"R-SUR": {
+		"platform:task:create": "3.4.1 权限码清单：提交任务 → R-GEO/R-SUR/R-IMP（P 包只给只读）",
+		// 0026：出 DXF 是 API-150 独有动作，四档展开覆盖不到。
+		// 这一条漏了，导出接口对任何角色都是永久 403。
+		"output:drawing:export": "3.4.1 权限码清单：出 DXF → R-SUR（仅测量主管可签发图纸）",
+	},
 	"R-IMP": {"platform:task:create": "3.4.1 权限码清单：提交任务 → R-GEO/R-SUR/R-IMP（P 包只给只读）"},
 }
 

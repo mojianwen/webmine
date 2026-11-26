@@ -21,9 +21,12 @@ package dxf
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 // Point 三维点。X=东坐标(E)，Y=北坐标(N)，Z=高程。
@@ -53,11 +56,37 @@ type Writer struct {
 	nEnt     int
 	min, max Point
 	hasBound bool
+	codePage string
 }
 
 // NewWriter 建一个空文件。
 func NewWriter() *Writer {
 	return &Writer{declared: make(map[string]bool, 8)}
+}
+
+// CodePageGBK 中文代码页。R12 用 $DWGCODEPAGE 声明，文件字节按 GBK 编码。
+const CodePageGBK = "ANSI_936"
+
+// SetCodePage 指定文字代码页。空字符串 = 纯 ASCII（非 ASCII 字符降级成 '?'）。
+//
+// 为什么需要 GBK：M4 的等高线标注全是英文缩写（ELEV./SECTION），可以纯 ASCII；
+// 但出图的图签九项里有矿名、图名、中段、审核人，全是中文，转成拼音就不是工程图了。
+// R12 + $DWGCODEPAGE=ANSI_936 + GBK 字节是国内 CAD（中望/浩辰/AutoCAD 中文版）
+// 三十年来的通行做法，代价是纯英文 CAD 打开中文会显示成乱码——所有国产图纸都这样。
+//
+// 实现上只在 Bytes() 出口转一次码：几何与数值全是 ASCII，整体转与逐字段转等价，
+// 而整体转不会漏掉任何一处文字（Layer 表、TEXT、以后加的 MTEXT 都在里面）。
+func (w *Writer) SetCodePage(cp string) { w.codePage = cp }
+
+// gbk 当前是否走 GBK 代码页。
+func (w *Writer) gbk() bool { return w.codePage == CodePageGBK }
+
+// txt 按代码页处理一段文字。ASCII 模式下把非 ASCII 换成 '?'（长度保留、看得出降级）。
+func (w *Writer) txt(s string) string {
+	if w.gbk() {
+		return s
+	}
+	return asciiOnly(s)
 }
 
 // AddLayer 声明图层。重复声明同名图层会被忽略（后加的不会覆盖先加的）。
@@ -140,7 +169,7 @@ func (w *Writer) Text(layer string, at Point, height float64, content string, ro
 	w.num(20, at.Y)
 	w.num(30, at.Z)
 	w.num(40, height)
-	w.str(1, asciiOnly(content))
+	w.str(1, w.txt(content))
 	if rotationDeg != 0 {
 		w.num(50, rotationDeg)
 	}
@@ -166,6 +195,11 @@ func (w *Writer) Bytes() ([]byte, error) {
 	// ---- HEADER ----
 	b.WriteString("0\nSECTION\n2\nHEADER\n")
 	writeVar(&b, "$ACADVER", 1, "AC1009")
+	if w.codePage != "" {
+		// 代码页必须与文件字节的实际编码一致：声明了 ANSI_936 却写 UTF-8，
+		// 中文会变成"锟斤拷"；不声明而写 GBK，CAD 按 ANSI_1252 解释同样乱码。
+		writeVar(&b, "$DWGCODEPAGE", 3, w.codePage)
+	}
 	writeVarPts(&b, "$INSBASE", Point{})
 	writeVarPts(&b, "$EXTMIN", w.min)
 	writeVarPts(&b, "$EXTMAX", w.max)
@@ -176,7 +210,7 @@ func (w *Writer) Bytes() ([]byte, error) {
 	// ---- TABLES ----
 	b.WriteString("0\nSECTION\n2\nTABLES\n")
 	writeLTypeTable(&b)
-	writeLayerTable(&b, w.layers)
+	writeLayerTable(&b, w.layers, w.txt)
 	b.WriteString("0\nENDSEC\n")
 
 	// ---- BLOCKS（空段：部分 CAD 缺这一段会提示文件不完整）----
@@ -188,7 +222,18 @@ func (w *Writer) Bytes() ([]byte, error) {
 	b.WriteString("0\nENDSEC\n")
 
 	b.WriteString("0\nEOF\n")
-	return []byte(b.String()), nil
+	out := b.String()
+	if !w.gbk() {
+		return []byte(out), nil
+	}
+	// GBK 编码：拆成两条错误分支说明白——这个函数只返回 error 不给 detail，
+	// 上层（出图任务）拿到"no such codepage"会以为是文件写失败。
+	enc := simplifiedchinese.GBK.NewEncoder()
+	raw, err := enc.Bytes([]byte(out))
+	if err != nil {
+		return nil, fmt.Errorf("DXF 按 GBK 编码失败：%w（图签里有 GBK 无法表示的字符？）", err)
+	}
+	return raw, nil
 }
 
 // ensureLayer 实体引用了未声明的图层时补一个默认色图层。
@@ -292,7 +337,7 @@ func writeLTypeTable(b *strings.Builder) {
 	b.WriteString("0\nENDTAB\n")
 }
 
-func writeLayerTable(b *strings.Builder, layers []Layer) {
+func writeLayerTable(b *strings.Builder, layers []Layer, txt func(string) string) {
 	// 0 层必须存在：很多 CAD 假定实体默认层 0 可写
 	b.WriteString("0\nTABLE\n2\nLAYER\n70\n")
 	b.WriteString(strconv.Itoa(len(layers) + 1))
@@ -300,7 +345,7 @@ func writeLayerTable(b *strings.Builder, layers []Layer) {
 	b.WriteString("0\nLAYER\n2\n0\n70\n0\n62\n7\n6\n" + LineContinuous + "\n")
 	for _, l := range layers {
 		b.WriteString("0\nLAYER\n2\n")
-		b.WriteString(asciiOnly(l.Name))
+		b.WriteString(txt(l.Name))
 		b.WriteString("\n70\n0\n62\n")
 		b.WriteString(strconv.Itoa(l.Color))
 		b.WriteString("\n6\n")

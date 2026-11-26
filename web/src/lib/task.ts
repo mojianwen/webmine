@@ -148,7 +148,10 @@ const TYPE_LABELS: Record<string, string> = {
   'surface.dtm.build': 'DTM 构建',
   'surface.volume.calc': '体积计算',
   'survey.tunnel.build': '巷道实体生成',
-  'output.drawing.export': '出图导出',
+  // 与后端常量逐字一致：internal/output/task.go 的 TypeOutputDrawing = "output.drawing"。
+  // 这里原本写的是 output.drawing.export，任务中心会把类型名原样显示成一串英文码，
+  // 用户只看到 "output.drawing" 却也认不出来是出图。
+  'output.drawing': '出图导出',
   'output.report.export': '报表导出',
 }
 

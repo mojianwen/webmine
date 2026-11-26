@@ -110,6 +110,27 @@ WHERE o.mine_id = (SELECT id FROM sys_mine WHERE code = 'DEMO')
   AND NOT EXISTS (
     SELECT 1 FROM prj_code_rule x WHERE x.mine_id = q.id AND x.rule_type = o.rule_type AND x.deleted_at IS NULL);
 
+-- 2.6.5 中段
+-- 出图（PG-65 的中段下拉、按中段过滤几何）、腰线、按中段报量全靠它。
+-- 为什么单独补一条兜底：演示矿山自己也可能一个中段都没有，那样 QA 矿山就没有中段可选，
+-- 出图配置页的下拉框是空的、「出图准备」永远是灰的——用户只会以为功能没做完
+-- （与 M4「补点集接口」、M6「补种图框」是同一类"空下拉框"问题）。
+INSERT INTO prj_level (mine_id, code, name, elevation, level_type, sort_no, is_active, created_by, version)
+SELECT q.id, o.code, o.name, o.elevation, o.level_type, o.sort_no, true, 0, 1
+FROM prj_level o
+CROSS JOIN (SELECT id FROM sys_mine WHERE code = 'QA') q
+WHERE o.mine_id = (SELECT id FROM sys_mine WHERE code = 'DEMO')
+  AND o.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM prj_level x WHERE x.mine_id = q.id AND x.code = o.code AND x.deleted_at IS NULL);
+
+-- 兜底：DEMO 也没有中段时，至少给 QA 一个 500 中段
+INSERT INTO prj_level (mine_id, code, name, elevation, level_type, sort_no, is_active, created_by, version)
+SELECT q.id, '500', '500 中段', 500, 'level', 500, true, 0, 1
+FROM (SELECT id FROM sys_mine WHERE code = 'QA') q
+WHERE NOT EXISTS (
+  SELECT 1 FROM prj_level x WHERE x.mine_id = q.id AND x.deleted_at IS NULL);
+
 -- 2.7 回指矿山默认配置
 -- 按「本矿山 is_current」查，不建 old_id→new_id 映射表。
 -- 理由：映射表只在第一次执行时能命中；第二次执行时指针已经是副本 id，
@@ -138,6 +159,7 @@ COMMIT;
 -- 回执：两座矿山的关键配置必须都在
 SELECT m.code AS mine, m.name, m.current_crs_id, c.code AS crs,
        (SELECT count(*) FROM prj_layer       l WHERE l.mine_id = m.id AND l.deleted_at IS NULL) AS layers,
+       (SELECT count(*) FROM prj_level       v WHERE v.mine_id = m.id AND v.deleted_at IS NULL) AS levels,
        (SELECT count(*) FROM prj_unit_factor f WHERE f.mine_id = m.id)                        AS unit_factors,
        (SELECT count(*) FROM sys_mine_member mm WHERE mm.mine_id = m.id AND mm.deleted_at IS NULL) AS members
 FROM sys_mine m

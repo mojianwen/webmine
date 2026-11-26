@@ -289,3 +289,51 @@ func TestFmtF(t *testing.T) {
 		}
 	}
 }
+
+// TestCodePageGBK 图签中文必须原样写进 DXF。
+//
+// 这条测的不是"能不能编码"，而是"编码与声明是否一致"：声明了 ANSI_936 却写 UTF-8
+// 字节，CAD 里中文会变成乱码，而文件本身照样能被打开——属于肉眼才能发现的一类错。
+func TestCodePageGBK(t *testing.T) {
+	w := NewWriter()
+	w.SetCodePage(CodePageGBK)
+	w.AddLayer(Layer{Name: "TK-TITLE", Color: 7})
+	w.Text("TK-TITLE", Point{X: 10, Y: 10}, 3.5, "红旗铁矿 -50 中段平面图", 0)
+
+	raw, err := w.Bytes()
+	if err != nil {
+		t.Fatalf("Bytes: %v", err)
+	}
+	if !strings.Contains(string(raw), "$DWGCODEPAGE") || !strings.Contains(string(raw), "ANSI_936") {
+		t.Error("缺少 $DWGCODEPAGE=ANSI_936 声明：CAD 会按 ANSI_1252 解释 GBK 字节")
+	}
+	// 中文必须按 GBK 字节出现，且不能残留 '?' 降级。
+	want := []byte{0xBA, 0xEC, 0xC6, 0xEC} // "红旗"
+	if !strings.Contains(string(raw), string(want)) {
+		t.Error("没有找到「红旗」的 GBK 字节 BA EC C6 EC：文字没有真正转码")
+	}
+	if strings.Contains(string(raw), "????") {
+		t.Error("出现了 '?' 降级：GBK 模式下不应再走 asciiOnly")
+	}
+	// 数值与结构必须仍是 ASCII，否则 CAD 连文件头都读不了。
+	if strings.Contains(string(raw), "$ACADVER") == false {
+		t.Error("HEADER 变量缺失")
+	}
+}
+
+// TestCodePageASCIIFallback ASCII 模式（M4 等高线在用的口径）保持原行为：
+// 中文降级成 '?'，长度保留，便于一眼看出哪里被降级。
+func TestCodePageASCIIFallback(t *testing.T) {
+	w := NewWriter()
+	w.Text("0", Point{}, 2.5, "中段 50", 0)
+	raw, err := w.Bytes()
+	if err != nil {
+		t.Fatalf("Bytes: %v", err)
+	}
+	if strings.Contains(string(raw), "$DWGCODEPAGE") {
+		t.Error("未设置代码页时不应写 $DWGCODEPAGE")
+	}
+	if !strings.Contains(string(raw), "?? 50") {
+		t.Errorf("ASCII 模式下中文应降级为 '??'，实得 %q", string(raw))
+	}
+}
