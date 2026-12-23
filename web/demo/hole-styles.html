@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>钻孔三维总览 · 三套视觉方案</title>
+    <style>
+      /* ============================================================
+         页面外壳：中立灰底，让三套方案的"界面语言"自己说话
+         （A 暖砂、B 深空、C 白纸），外壳不参与任何一套的风格
+         ============================================================ */
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background: #eef1f6;
+        color: #0f172a;
+        font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        padding-bottom: 40px;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace; }
+
+      header.top { padding: 26px 24px 14px; }
+      .crumb { font-size: 11.5px; letter-spacing: .12em; color: #7c8aa0; text-transform: uppercase; }
+      .crumb b { color: #2563eb; font-weight: 600; }
+      h1 { margin: 8px 0 6px; font-size: 25px; letter-spacing: -.2px; }
+      h1 em { font-style: normal; color: #2563eb; }
+      .lede { margin: 0; max-width: 980px; font-size: 13px; line-height: 1.85; color: #55637a; }
+      .lede code { background: #e2e8f2; border-radius: 4px; padding: 1px 5px; font-size: 12px; color: #334155; }
+
+      /* ---- 工具条 ---- */
+      .bar {
+        position: sticky; top: 0; z-index: 20;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 10px; padding: 10px 24px; margin: 0 0 14px;
+        background: rgba(238, 241, 246, .86); backdrop-filter: blur(10px);
+        border-top: 1px solid #e2e8f2; border-bottom: 1px solid #dfe6f0;
+      }
+      .seg { display: inline-flex; padding: 3px; gap: 2px; background: #fff; border: 1px solid #dbe3ee; border-radius: 9px; }
+      .seg button {
+        appearance: none; border: 0; background: transparent; cursor: pointer;
+        padding: 6px 11px; border-radius: 6px; font-size: 12px; color: #475569;
+        font-family: inherit; transition: background .15s, color .15s;
+      }
+      .seg button:hover { background: #f1f5f9; }
+      .seg button.on { background: #0f172a; color: #fff; }
+      .bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .chk {
+        display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #475569;
+        background: #fff; border: 1px solid #dbe3ee; border-radius: 8px; padding: 6px 9px; cursor: pointer;
+        user-select: none;
+      }
+      .chk input { accent-color: #0f172a; margin: 0; }
+      .ghost {
+        appearance: none; cursor: pointer; font-family: inherit; font-size: 12px; color: #334155;
+        background: #fff; border: 1px solid #dbe3ee; border-radius: 8px; padding: 6px 11px;
+      }
+      .ghost:hover { background: #f1f5f9; }
+
+      /* ---- 三卡布局 ---- */
+      .stage { display: grid; gap: 16px; padding: 0 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+      .stage.solo { grid-template-columns: minmax(0, 1fr); max-width: 1240px; }
+      .stage.solo .card[hidden] { display: none; }
+
+      .card {
+        border-radius: 15px; overflow: hidden; border: 1px solid #dbe3ee;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -18px rgba(15, 23, 42, .35);
+        display: flex; flex-direction: column; min-width: 0;
+      }
+      .card-hd { padding: 14px 15px 12px; }
+      .hd-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .badge {
+        font-size: 10.5px; font-weight: 700; letter-spacing: .1em; padding: 3px 8px; border-radius: 999px;
+      }
+      .card-hd h2 { margin: 0; font-size: 15px; letter-spacing: -.1px; }
+      .kind { font-size: 11px; opacity: .65; }
+      .card-hd p { margin: 8px 0 0; font-size: 12px; line-height: 1.75; opacity: .82; }
+      .focus { margin: 9px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+      .focus li { font-size: 10.5px; padding: 2px 7px; border-radius: 5px; opacity: .9; }
+
+      .vp { position: relative; height: 348px; overflow: hidden; }
+      .stage.solo .vp { height: min(60vh, 600px); }
+      .host { position: absolute; inset: 0; }
+      .host canvas { display: block; }
+      .vp-hint {
+        position: absolute; inset: 0; display: grid; place-items: center;
+        font-size: 12px; pointer-events: none;
+      }
+
+      .card-ft { padding: 10px 15px 12px; font-size: 11.5px; line-height: 1.7; display: flex; gap: 6px; }
+      .card-ft b { font-weight: 700; flex-shrink: 0; }
+
+      /* HUD 通用骨架（配色由各方案覆盖） */
+      .hud { position: absolute; pointer-events: none; }
+      .hud-stats { left: 10px; top: 10px; display: grid; grid-template-columns: auto auto; gap: 4px; }
+      .st { padding: 3px 7px; border-radius: 6px; line-height: 1.15; }
+      .st b { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; }
+      .st span { display: block; font-size: 9.5px; opacity: .7; margin-top: 1px; white-space: nowrap; }
+      .hud-legend { left: 10px; bottom: 9px; display: flex; flex-wrap: wrap; gap: 3px 9px; max-width: 76%; font-size: 9.5px; }
+      .hud-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+      .hud-sel { right: 9px; bottom: 9px; max-width: 58%; padding: 5px 8px; border-radius: 7px; font-size: 10.5px; line-height: 1.5; }
+      .hud-sel b { font-size: 11.5px; letter-spacing: .02em; }
+      .hud-tip { right: 9px; top: 10px; font-size: 9.5px; opacity: .55; text-align: right; line-height: 1.5; }
+
+      /* ============================================================
+         方案 A · 写实工程风（暖砂 + 钢件 + 软阴影）
+         ============================================================ */
+      .card[data-style="A"] { background: #fbf8f1; border-color: #e5dcc8; }
+      .card[data-style="A"] .card-hd { border-bottom: 1px solid #ece3d1; color: #40382b; }
+      .card[data-style="A"] .badge { background: #b87333; color: #fffdf7; }
+      .card[data-style="A"] .focus li { background: #f1e8d6; color: #6b5a3e; }
+      .card[data-style="A"] .card-ft { background: #f6f1e5; border-top: 1px solid #ece3d1; color: #6b5a3e; }
+      .card[data-style="A"] .vp {
+        background: radial-gradient(120% 100% at 28% 4%, #f4efe3 0%, #e2dac8 46%, #c9c0ac 100%);
+      }
+      .card[data-style="A"] .st { background: rgba(255, 253, 247, .82); border: 1px solid rgba(140, 122, 90, .22); color: #4a4132; }
+      .card[data-style="A"] .hud-legend { color: #6b5f4a; }
+      .card[data-style="A"] .hud-sel { background: rgba(255, 253, 247, .9); border: 1px solid rgba(140, 122, 90, .28); color: #4a4132; }
+      .card[data-style="A"] .hud-tip { color: #6b5f4a; }
+
+      /* ============================================================
+         方案 B · 科技可视化风（深空 + 青蓝辉光 + 全息 HUD）
+         ============================================================ */
+      .card[data-style="B"] { background: #050b15; border-color: #12293f; box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 34px -18px rgba(34, 211, 238, .35); }
+      .card[data-style="B"] .card-hd { border-bottom: 1px solid rgba(34, 211, 238, .16); color: #cfe9ff; }
+      .card[data-style="B"] .badge { background: rgba(34, 211, 238, .14); color: #67e8f9; border: 1px solid rgba(34, 211, 238, .45); }
+      .card[data-style="B"] .card-hd h2 { color: #eaf7ff; text-shadow: 0 0 18px rgba(34, 211, 238, .45); }
+      .card[data-style="B"] .focus li { background: rgba(34, 211, 238, .1); color: #7dd3fc; }
+      .card[data-style="B"] .card-ft { background: #070f1c; border-top: 1px solid rgba(34, 211, 238, .14); color: #7d9cba; }
+      .card[data-style="B"] .vp {
+        background:
+          radial-gradient(78% 62% at 50% 8%, rgba(14, 116, 144, .3) 0%, rgba(4, 10, 20, 0) 62%),
+          radial-gradient(120% 100% at 50% 110%, #061322 0%, #040810 58%, #02060c 100%);
+      }
+      .card[data-style="B"] .st {
+        background: rgba(8, 26, 44, .62); border: 1px solid rgba(34, 211, 238, .26); color: #a5f3fc;
+        font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+        box-shadow: inset 0 0 12px rgba(34, 211, 238, .12);
+      }
+      .card[data-style="B"] .st span { color: #5f8ba8; }
+      .card[data-style="B"] .hud-legend { color: #7fa8c4; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+      .card[data-style="B"] .hud-sel {
+        background: rgba(6, 22, 38, .74); border: 1px solid rgba(34, 211, 238, .34); color: #a5f3fc;
+        box-shadow: 0 0 22px -6px rgba(34, 211, 238, .5);
+      }
+      .card[data-style="B"] .hud-tip { color: #4b7a97; }
+
+      /* ============================================================
+         方案 C · 简洁专业风（白纸 + 细线 + 工程制图符号）
+         ============================================================ */
+      .card[data-style="C"] { background: #fff; border-color: #e3e8ef; }
+      .card[data-style="C"] .card-hd { border-bottom: 1px solid #edf1f6; color: #14181f; }
+      .card[data-style="C"] .badge { background: #0f172a; color: #fff; }
+      .card[data-style="C"] .focus li { background: #f1f5f9; color: #475569; }
+      .card[data-style="C"] .card-ft { background: #fafbfd; border-top: 1px solid #edf1f6; color: #64748b; }
+      .card[data-style="C"] .vp { background: linear-gradient(#ffffff 0%, #f7f9fc 100%); }
+      .card[data-style="C"] .st { background: rgba(255, 255, 255, .9); border: 1px solid #e5eaf1; color: #0f172a; }
+      .card[data-style="C"] .st b { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+      .card[data-style="C"] .hud-legend { color: #64748b; }
+      .card[data-style="C"] .hud-sel { background: #fff; border: 1px solid #e2e8f0; color: #1e293b; box-shadow: 0 4px 12px -6px rgba(15, 23, 42, .25); }
+      .card[data-style="C"] .hud-sel b { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+      .card[data-style="C"] .hud-tip { color: #94a3b8; }
+
+      /* ---- 对比表 ---- */
+      .specs { padding: 26px 24px 0; }
+      .specs h3 { margin: 0 0 4px; font-size: 15px; }
+      .specs p.note { margin: 0 0 12px; font-size: 12px; color: #64748b; }
+      table.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+      table.cmp th, table.cmp td { padding: 10px 13px; text-align: left; vertical-align: top; border-bottom: 1px solid #eef2f7; line-height: 1.7; }
+      table.cmp thead th { background: #f6f8fb; color: #334155; font-size: 12px; letter-spacing: .04em; }
+      table.cmp td:first-child, table.cmp th:first-child { width: 116px; color: #64748b; background: #fbfcfe; font-weight: 500; }
+      table.cmp tbody tr:last-child td { border-bottom: 0; }
+      table.cmp .ca { color: #8a5a2b; }
+      table.cmp .cb { color: #0e7490; }
+      table.cmp .cc { color: #1e40af; }
+      .footer-note { padding: 16px 24px 0; font-size: 11.5px; line-height: 1.9; color: #7c8aa0; }
+
+      @media (max-width: 1180px) {
+        .stage { grid-template-columns: minmax(0, 1fr); }
+        .stage.solo .vp, .vp { height: min(58vh, 460px); }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="crumb">地质数据 / <b>钻孔总览</b> / 三维视图 · 视觉方案选型</div>
+      <h1>钻孔三维总览 · <em>三套视觉方案</em></h1>
+      <p class="lede">
+        三套方案跑的是<strong>同一份真实数据</strong>（DEMO 库 42 孔 / 总进尺 12,296.6 m / 跨度 555×610 m /
+        孔口标高 256–319 m / 倾角 −84°~−89.5°），也共用<strong>同一套交互</strong>（拖拽旋转、滚轮缩放、点选钻孔、孔号开关、孔深刻度、视角预设）。
+        只替换视觉层：材质与色彩、光影与阴影、孔深表达、关键点标注、界面语言。<br />
+        并排对比时<strong>三块视口的相机是联动的</strong>：转一个，另外两个跟着转，方便同一角度直接比。
+      </p>
+    </header>
+
+    <div class="bar">
+      <div class="seg" data-group="layout">
+        <button data-layout="compare" class="on">并排对比</button>
+        <button data-layout="A">只看 A</button>
+        <button data-layout="B">只看 B</button>
+        <button data-layout="C">只看 C</button>
+      </div>
+      <div class="bar-right">
+        <div class="seg" data-group="view">
+          <button data-view="iso" class="on">轴测</button>
+          <button data-view="top">俯视</button>
+          <button data-view="front">正视</button>
+        </div>
+        <label class="chk"><input type="checkbox" data-toggle="labels" />孔号</label>
+        <label class="chk"><input type="checkbox" data-toggle="ticks" checked />孔深刻度</label>
+        <label class="chk"><input type="checkbox" data-toggle="ruler" checked />标高标尺</label>
+        <label class="chk"><input type="checkbox" data-toggle="spin" />自转</label>
+        <button class="ghost" data-action="reset">复位视角</button>
+      </div>
+    </div>
+
+    <main class="stage compare" id="stage">
+      <article class="card" data-style="A">
+        <div class="card-hd">
+          <div class="hd-row">
+            <span class="badge">方案 A</span>
+            <h2>写实工程风</h2>
+            <span class="kind">实物沙盘</span>
+          </div>
+          <p>暖砂色承影面 + 金属钻杆：孔口有套管、孔底有钻头，主光打出软阴影，杆身随深度压暗。远看像一具摆在桌上的矿区实物模型。</p>
+          <ul class="focus">
+            <li>金属度 / 粗糙度</li><li>孔口套管</li><li>孔底钻头</li><li>软阴影</li><li>深度压暗</li>
+          </ul>
+        </div>
+        <div class="vp"><div class="host"></div></div>
+        <div class="card-ft"><b>适用</b><div>向矿领导 / 甲方汇报、验收截图、静态配图。明暗稳，投影和打印都不掉色。</div></div>
+      </article>
+
+      <article class="card" data-style="B">
+        <div class="card-hd">
+          <div class="hd-row">
+            <span class="badge">方案 B</span>
+            <h2>科技可视化风</h2>
+            <span class="kind">全息指挥屏</span>
+          </div>
+          <p>深空底 + 青蓝辉光：孔身由孔口亮青渐变到孔底深蓝，孔口光晕、孔底棱晶、全息靶环与线框容器，右侧一根发光标高尺。</p>
+          <ul class="focus">
+            <li>发光分层</li><li>深度渐变</li><li>靶环 / 光尺</li><li>荧光标注</li><li>线框容器</li>
+          </ul>
+        </div>
+        <div class="vp"><div class="host"></div></div>
+        <div class="card-ft"><b>适用</b><div>大屏监控、展厅 / 投标演示视频。远距离与投影仪前的辨识度最高。</div></div>
+      </article>
+
+      <article class="card" data-style="C">
+        <div class="card-hd">
+          <div class="hd-row">
+            <span class="badge">方案 C</span>
+            <h2>简洁专业风</h2>
+            <span class="kind">工程制图</span>
+          </div>
+          <p>白底细线、留白克制：孔口画成制图符号，每 50 m 一道孔深刻度，左侧标高标尺；选中孔加粗变黑并拉出投影虚线，与表格、图纸同一套语言。</p>
+          <ul class="focus">
+            <li>细线</li><li>制图符号</li><li>刻度读深</li><li>标高标尺</li><li>投影虚线</li>
+          </ul>
+        </div>
+        <div class="vp"><div class="host"></div></div>
+        <div class="card-ft"><b>适用</b><div>日常作业长时间盯屏、白底打印与报表插图、与 CAD 出图配套。</div></div>
+      </article>
+    </main>
+
+    <section class="specs">
+      <h3>三套方案对照</h3>
+      <p class="note">同一份数据、同一套几何口径（孔底 = 孔口 + 方位/倾角 + 孔深 直线推算），差别只在渲染与信息组织。</p>
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th class="ca">A · 写实工程风</th>
+            <th class="cb">B · 科技可视化风</th>
+            <th class="cc">C · 简洁专业风</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>材质与色彩</td>
+            <td>PBR 金属：钻杆 金属度 0.8 / 粗糙度 0.36，套管暗钢 + 铜环；暖砂低饱和</td>
+            <td>纯自发光：核心青色 + 外层辉光壳，颜色即深度（孔口 #67e8f9 → 孔底 #1d4ed8）</td>
+            <td>无材质概念：平涂 2 px 细线，直孔蓝 / 斜孔紫 / 异常红 / 选中黑</td>
+          </tr>
+          <tr>
+            <td>光影与阴影</td>
+            <td>半球光 + 主光 + 补光，主光投 2048² 软阴影到承影面（ShadowMaterial）</td>
+            <td>不打光，用叠加发光 + 地面靶环光晕造体积；暗底自带聚焦</td>
+            <td>不打光，靠线宽与明度分层（选中 2.6 px / 其余 1.6 px 且降透明）</td>
+          </tr>
+          <tr>
+            <td>地层 / 孔深</td>
+            <td>杆身越深越暗（顶点色），每 50 m 一道铜色刻度环，孔底钻头收尖</td>
+            <td>整根随深度渐变 + 地面标高光尺 + 50 m 刻度环（叠加发光）</td>
+            <td>50 m 短刻度（像卷尺），左侧标高标尺，孔底画实心点，与图纸读数一致</td>
+          </tr>
+          <tr>
+            <td>轨迹 / 关键点</td>
+            <td>孔口套管环 + 孔底钻头，选中孔换黄铜材质并浮出孔号牌</td>
+            <td>孔口光晕环 + 孔底棱晶（八面体），选中孔白热化 + 面板读数</td>
+            <td>孔口空心圆 + 孔底实心点；选中孔拉一条投影虚线到孔底标高，标 ΔZ</td>
+          </tr>
+          <tr>
+            <td>界面语言</td>
+            <td>暖白卡片、黄铜徽标、细褐分隔线，像一份装订好的工程报告</td>
+            <td>深色玻璃面板、等宽数字、青色描边与内发光，像指挥中心 HUD</td>
+            <td>白纸卡片、1 px 冷灰边、等宽数字、无装饰，像一张打印出来的图表</td>
+          </tr>
+          <tr>
+            <td>性能开销</td>
+            <td>较高：开阴影贴图 + PBR 光照，弱显卡（软件渲染）需降级</td>
+            <td>中等偏低：全 basic + 叠加，无阴影；sprites 略多</td>
+            <td>最低：全 basic、无光照无阴影，几十个 draw call</td>
+          </tr>
+          <tr>
+            <td>主要风险</td>
+            <td>强光下细杆对比偏弱；深底主题里这张卡会显得"不合群"</td>
+            <td>暗底打印失真；辉光过强会糊掉密集孔区的细节</td>
+            <td>立体感弱，展板演示不够"炫"，对非专业观众不友好</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="footer-note">
+      注：三套样张均<strong>未改动任何现有代码</strong>，是独立的视觉实验页；选定方案后，落到
+      <code>src/three/hole-overview.ts</code>（几何与材质）+ <code>HoleOverview3D.vue</code>（HUD 与面板）即完成替换，
+      数据接口、测量逻辑、离群过滤、屏幕恒定粗细等既有约定全部保留。
+    </p>
+
+    <script type="module" src="./hole-styles.ts"></script>
+  </body>
+</html>

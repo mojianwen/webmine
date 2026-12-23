@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案A · 深空工业 HUD 风 — webMine 门户 Demo</title>
+<style>
+  /* ============ 方案A：深空工业 HUD ============
+     参考流派：Grafana / 矿山综合管控大屏 / Sci-Fi HUD
+     关键词：深空 navy、青色霓虹、切角卡片、网格底纹、扫描线、发光描边 */
+
+  :root {
+    --bg: #070d18;
+    --bg-panel: #0b1526;
+    --bg-panel-2: #0e1a2f;
+    --line: #1c2c4a;
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0, 212, 255, .12);
+    --text: #dbe7f5;
+    --text-dim: #7c92b4;
+    --amber: #fbbf24;
+    --green: #34d399;
+    --red: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ---- 背景网格 + 辉光 ---- */
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,212,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,.045) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 40%, transparent 100%);
+  }
+  .bg-glow {
+    position: fixed; z-index: 0; pointer-events: none;
+    width: 720px; height: 360px; left: 50%; top: -180px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(0,212,255,.14), transparent);
+    filter: blur(30px);
+  }
+
+  .page { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 0 28px 40px; }
+
+  /* ---- 顶部状态栏 ---- */
+  .topbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 20px; margin: 18px 0 26px;
+    background: linear-gradient(90deg, rgba(0,212,255,.08), rgba(11,21,38,.9) 30%, rgba(11,21,38,.9));
+    border: 1px solid var(--line);
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    background: var(--cyan-dim); border: 1px solid rgba(0,212,255,.5);
+    color: var(--cyan); font-weight: 700; font-size: 15px;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 2px; }
+  .brand-name em { font-style: normal; color: var(--cyan); }
+  .topbar-spacer { flex: 1; }
+  .top-status { display: flex; gap: 18px; font-size: 12px; color: var(--text-dim); }
+  .top-status b { color: var(--text); font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .clock { font-variant-numeric: tabular-nums; color: var(--cyan); font-weight: 600; }
+
+  /* ---- 切角卡片通用 ---- */
+  .panel {
+    position: relative;
+    background: linear-gradient(160deg, var(--bg-panel-2), var(--bg-panel));
+    border: 1px solid var(--line);
+    padding: 22px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .panel::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,212,255,.06), transparent 32%);
+  }
+  .panel-title {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 700; letter-spacing: 3px; color: var(--text);
+    margin-bottom: 18px;
+  }
+  .panel-title::before {
+    content: ""; width: 4px; height: 16px; background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+  .panel-title small { margin-left: auto; font-weight: 400; letter-spacing: 0; font-size: 12px; color: var(--text-dim); }
+
+  /* ---- Hero：问候 + HUD 指标 ---- */
+  .hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .hero-main { padding: 30px 26px; }
+  .hero-greet { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+  .hero-greet span { color: var(--cyan); text-shadow: 0 0 18px rgba(0,212,255,.6); }
+  .hero-date { margin-top: 10px; font-size: 13px; color: var(--text-dim); letter-spacing: 1px; }
+  .hero-actions { margin-top: 26px; display: flex; gap: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 22px; font-size: 13px; font-weight: 600; letter-spacing: 2px;
+    cursor: pointer; border: 1px solid transparent;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    transition: all .2s;
+  }
+  .btn-primary { background: var(--cyan); color: #05131d; box-shadow: 0 0 24px rgba(0,212,255,.35); }
+  .btn-primary:hover { box-shadow: 0 0 40px rgba(0,212,255,.6); transform: translateY(-1px); }
+  .btn-ghost { background: transparent; border-color: rgba(0,212,255,.4); color: var(--cyan); }
+  .btn-ghost:hover { background: var(--cyan-dim); }
+
+  .hero-stats { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
+  .stat {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 20px;
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, var(--bg-panel-2), var(--bg-panel));
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+  .stat-num { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cyan); text-shadow: 0 0 16px rgba(0,212,255,.5); }
+  .stat-num.warn { color: var(--amber); text-shadow: 0 0 16px rgba(251,191,36,.4); }
+  .stat-label { font-size: 12px; color: var(--text-dim); letter-spacing: 2px; }
+  .stat-trend { margin-left: auto; font-size: 11px; padding: 3px 8px; border: 1px solid rgba(52,211,153,.4); color: var(--green); }
+  .stat-trend.up-warn { border-color: rgba(251,191,36,.4); color: var(--amber); }
+
+  /* ---- 模块入口 ---- */
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .app {
+    position: relative; padding: 20px; cursor: pointer;
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, var(--bg-panel-2), var(--bg-panel));
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    transition: transform .2s, border-color .2s, box-shadow .2s;
+    overflow: hidden;
+  }
+  .app:hover { transform: translateY(-3px); border-color: rgba(0,212,255,.6); box-shadow: 0 8px 30px rgba(0,212,255,.15); }
+  .app:hover .app-icon { background: var(--cyan); color: #05131d; box-shadow: 0 0 20px rgba(0,212,255,.5); }
+  .app-icon {
+    width: 42px; height: 42px; display: grid; place-items: center;
+    background: var(--cyan-dim); border: 1px solid rgba(0,212,255,.35);
+    color: var(--cyan); font-size: 19px; transition: all .2s;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .app-name { margin-top: 14px; font-size: 15px; font-weight: 700; letter-spacing: 2px; }
+  .app-desc { margin-top: 6px; font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+  .app-arrow { position: absolute; right: 14px; top: 16px; color: var(--cyan); opacity: 0; transition: opacity .2s; font-size: 14px; }
+  .app:hover .app-arrow { opacity: 1; }
+  .app-badge {
+    position: absolute; right: 0; bottom: 0; font-size: 10px; letter-spacing: 1px;
+    padding: 2px 8px; background: rgba(0,212,255,.15); border-left: 1px solid rgba(0,212,255,.35); border-top: 1px solid rgba(0,212,255,.35);
+    color: var(--cyan);
+  }
+
+  /* ---- 底部两栏：公告 + 快捷 ---- */
+  .bottom { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-top: 20px; }
+  .notice-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; margin-bottom: 8px;
+    border: 1px solid rgba(28,44,74,.6); border-left: 3px solid var(--cyan);
+    background: rgba(14,26,47,.5);
+    transition: background .2s;
+  }
+  .notice-item:hover { background: rgba(0,212,255,.07); }
+  .notice-item.warn { border-left-color: var(--amber); }
+  .notice-tag { flex-shrink: 0; font-size: 10px; letter-spacing: 1px; padding: 2px 8px; border: 1px solid rgba(0,212,255,.4); color: var(--cyan); }
+  .notice-item.warn .notice-tag { border-color: rgba(251,191,36,.4); color: var(--amber); }
+  .notice-title { font-size: 13px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notice-date { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .link-chip {
+    padding: 8px 16px; font-size: 12px; letter-spacing: 1px;
+    border: 1px solid var(--line); color: var(--text-dim); cursor: pointer;
+    transition: all .2s;
+  }
+  .link-chip:hover { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+
+  .demo-note {
+    margin-top: 28px; padding: 14px 18px; font-size: 12px; color: var(--text-dim);
+    border: 1px dashed rgba(124,146,180,.4); line-height: 1.8;
+  }
+  .demo-note b { color: var(--cyan); }
+</style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <div class="page">
+    <!-- 顶部状态栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">⛏</div>
+        <div class="brand-name">webMine <em>·</em> 地测采智能管控平台</div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="top-status">
+        <span><span class="dot"></span>系统运行正常</span>
+        <span>矿山：<b>南坪铁矿</b> ▾</span>
+        <span>角色：<b>地质工程师</b></span>
+        <span class="clock">13:45:55</span>
+      </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="panel hero-main">
+        <div class="hero-greet">下午好，<span>莫工</span></div>
+        <div class="hero-date">2026年11月28日 星期六 · 数据已同步至 13:40 · 祝安全生产</div>
+        <div class="hero-actions">
+          <button class="btn btn-primary">▸ 进入任务中心</button>
+          <button class="btn btn-ghost">系统管理</button>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <div><div class="stat-num">128</div><div class="stat-label">在线监测点</div></div>
+          <span class="stat-trend">▲ 99.2%</span>
+        </div>
+        <div class="stat">
+          <div><div class="stat-num warn">3</div><div class="stat-label">待处理预警</div></div>
+          <span class="stat-trend up-warn">▲ 需处置</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 应用入口 -->
+    <section class="panel">
+      <div class="panel-title">应用入口 <small>MODULE ACCESS</small></div>
+      <div class="apps">
+        <div class="app">
+          <div class="app-icon">⛰</div>
+          <div class="app-name">地质管理</div>
+          <div class="app-desc">钻孔编录 · 品质圈定 · 剖面对比</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">GEO</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">📐</div>
+          <div class="app-name">测量管理</div>
+          <div class="app-desc">导线计算 · 支距 · 断面验收</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">SUR</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">💎</div>
+          <div class="app-name">储量管理</div>
+          <div class="app-desc">块段划分 · 体积计算 · 对比报表</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">RES</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">▽</div>
+          <div class="app-name">表面模型</div>
+          <div class="app-desc">DTM 建模 · 土方平衡</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">SRF</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">🗺</div>
+          <div class="app-name">出图中心</div>
+          <div class="app-desc">平面图 · 剖面图 · DXF 导出</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">DRW</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">📊</div>
+          <div class="app-name">报表中心</div>
+          <div class="app-desc">储量报表 · 模板回填 · 导出</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">RPT</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">⏱</div>
+          <div class="app-name">任务中心</div>
+          <div class="app-desc">异步计算 · 进度跟踪</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">TSK</div>
+        </div>
+        <div class="app">
+          <div class="app-icon">⚙</div>
+          <div class="app-name">系统设置</div>
+          <div class="app-desc">用户角色 · 审计日志</div>
+          <div class="app-arrow">➤</div>
+          <div class="app-badge">SYS</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部两栏 -->
+    <section class="bottom">
+      <div class="panel">
+        <div class="panel-title">通知公告 <small>NOTIFICATIONS</small></div>
+        <div class="notice-item">
+          <span class="notice-tag">公告</span>
+          <span class="notice-title">平台 v2.6 版本发布：储量块段划分支持三维预览</span>
+          <span class="notice-date">2026-11-27</span>
+        </div>
+        <div class="notice-item warn">
+          <span class="notice-tag">预警</span>
+          <span class="notice-title">南坪铁矿 +120m 中段 3 处监测点数据超阈值，请及时处置</span>
+          <span class="notice-date">2026-11-28</span>
+        </div>
+        <div class="notice-item">
+          <span class="notice-tag">公告</span>
+          <span class="notice-title">12月1日起执行新的报表模板回填规范，详见文档中心</span>
+          <span class="notice-date">2026-11-25</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">快捷链接 <small>QUICK LINKS</small></div>
+        <div class="links">
+          <span class="link-chip">📄 操作手册</span>
+          <span class="link-chip">📖 规程库</span>
+          <span class="link-chip">🎬 培训视频</span>
+          <span class="link-chip">💬 反馈建议</span>
+          <span class="link-chip">🔗 3Dmine 客户端</span>
+          <span class="link-chip">📥 数据字典</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="demo-note">
+      <b>方案 A · 深空工业 HUD 风</b> —— 参考流派：Grafana / 矿山管控大屏 / Sci-Fi HUD。特征：深空底 + 网格纹理、青色霓虹发光、切角（斜切）卡片、六边形图标、HUD 状态栏、数据用大号等宽数字 + 发光。优点是科技感最直接、与矿山行业大屏审美一致；代价是信息密度偏高，长时间办公阅读的柔和度不如浅色方案。
+    </div>
+  </div>
+</body>
+</html>

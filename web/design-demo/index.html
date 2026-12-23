@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>webMine 门户 UI 改版方案对比</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    background: #0d1526; color: #e6edf7; padding: 36px 40px 60px;
+  }
+  h1 { font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+  h1 em { font-style: normal; color: #00d4ff; }
+  .sub { margin-top: 8px; font-size: 13px; color: #8fa3bf; line-height: 1.8; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 28px; }
+  .col { background: #121b2e; border: 1px solid #1e2a44; border-radius: 14px; overflow: hidden; }
+  .frame {
+    position: relative; width: 100%; aspect-ratio: 16 / 10.5; overflow: hidden;
+    background: #000; cursor: pointer;
+  }
+  .frame iframe {
+    width: 1440px; height: 945px; border: 0; transform-origin: 0 0; pointer-events: none;
+  }
+  .frame::after {
+    content: "点击查看大图 ↗";
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: rgba(7,13,24,.55); color: #00d4ff; font-size: 15px; letter-spacing: 3px;
+    opacity: 0; transition: opacity .2s;
+  }
+  .frame:hover::after { opacity: 1; }
+  .info { padding: 18px 20px 20px; }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; margin-bottom: 10px; }
+  .tag-a { background: rgba(0,212,255,.12); color: #00d4ff; border: 1px solid rgba(0,212,255,.3); }
+  .tag-b { background: rgba(99,102,241,.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,.3); }
+  .tag-c { background: rgba(251,191,36,.1); color: #fbbf24; border: 1px solid rgba(251,191,36,.3); }
+  .name { font-size: 17px; font-weight: 700; }
+  .ref { margin-top: 4px; font-size: 12px; color: #8fa3bf; }
+  .desc { margin-top: 10px; font-size: 12.5px; line-height: 1.8; color: #c3d0e2; }
+  .score { margin-top: 12px; display: grid; gap: 5px; font-size: 11.5px; }
+  .score-row { display: flex; align-items: center; gap: 8px; color: #8fa3bf; }
+  .score-row b { width: 62px; font-weight: 500; flex-shrink: 0; }
+  .bar { flex: 1; height: 4px; background: rgba(143,163,191,.15); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  table.cmp { width: 100%; margin-top: 34px; border-collapse: collapse; font-size: 13px; }
+  table.cmp th, table.cmp td { padding: 11px 14px; text-align: left; border: 1px solid #1e2a44; line-height: 1.7; }
+  table.cmp th { background: #16223a; color: #00d4ff; font-weight: 600; letter-spacing: 1px; }
+  table.cmp td:first-child { color: #8fa3bf; width: 130px; }
+  .foot { margin-top: 26px; font-size: 12.5px; color: #8fa3bf; line-height: 2; }
+</style>
+</head>
+<body>
+  <h1>webMine 门户 UI 改版 · <em>三种方案对比</em></h1>
+  <p class="sub">三个 demo 均为纯 HTML/CSS 静态稿（零依赖、双击即开），仅做视觉方案选型用，未改动任何现有代码。悬停卡片点击可打开完整效果。</p>
+
+  <div class="grid">
+    <div class="col">
+      <a class="frame" href="demo-a-dark-industrial.html" target="_blank"><iframe src="demo-a-dark-industrial.html" scrolling="no" tabindex="-1"></iframe></a>
+      <div class="info">
+        <span class="tag tag-a">方案 A</span>
+        <div class="name">深空工业 HUD 风</div>
+        <div class="ref">参考流派：Grafana / 矿山管控大屏 / Sci-Fi HUD</div>
+        <div class="desc">深空 navy + 青色霓虹发光、切角卡片、网格底纹、六边形图标、HUD 状态栏。科技感最直接，与矿山行业大屏审美一致。</div>
+        <div class="score">
+          <div class="score-row"><b>科技感</b><div class="bar"><i style="width:92%;background:#00d4ff"></i></div></div>
+          <div class="score-row"><b>高级感</b><div class="bar"><i style="width:80%;background:#00d4ff"></i></div></div>
+          <div class="score-row"><b>办公舒适度</b><div class="bar"><i style="width:62%;background:#00d4ff"></i></div></div>
+          <div class="score-row"><b>改造工作量</b><div class="bar"><i style="width:45%;background:#34d399"></i></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <a class="frame" href="demo-b-light-aurora.html" target="_blank"><iframe src="demo-b-light-aurora.html" scrolling="no" tabindex="-1"></iframe></a>
+      <div class="info">
+        <span class="tag tag-b">方案 B</span>
+        <div class="name">极光玻璃 SaaS 风</div>
+        <div class="ref">参考流派：Linear / Vercel / Stripe Dashboard</div>
+        <div class="desc">浅色底 + 极光光斑、磨砂玻璃卡片、细边框、渐变主按钮、大标题式问候。高级感靠排版与光效，日常办公最舒服，客户演示也不跌份。</div>
+        <div class="score">
+          <div class="score-row"><b>科技感</b><div class="bar"><i style="width:72%;background:#818cf8"></i></div></div>
+          <div class="score-row"><b>高级感</b><div class="bar"><i style="width:90%;background:#818cf8"></i></div></div>
+          <div class="score-row"><b>办公舒适度</b><div class="bar"><i style="width:95%;background:#818cf8"></i></div></div>
+          <div class="score-row"><b>改造工作量</b><div class="bar"><i style="width:40%;background:#34d399"></i></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <a class="frame" href="demo-c-3d-immersive.html" target="_blank"><iframe src="demo-c-3d-immersive.html" scrolling="no" tabindex="-1"></iframe></a>
+      <div class="info">
+        <span class="tag tag-c">方案 C</span>
+        <div class="name">三维数字孪生沉浸风</div>
+        <div class="ref">参考流派：数字孪生大屏 / Apple Vision HUD</div>
+        <div class="desc">全屏 3D 线框地形动画（demo 内为 canvas 演示版，落地用现成 three.js 渲染矿体/巷道）、透明 HUD、中央大标题、底部 Dock。冲击力最强。</div>
+        <div class="score">
+          <div class="score-row"><b>科技感</b><div class="bar"><i style="width:98%;background:#fbbf24"></i></div></div>
+          <div class="score-row"><b>高级感</b><div class="bar"><i style="width:88%;background:#fbbf24"></i></div></div>
+          <div class="score-row"><b>办公舒适度</b><div class="bar"><i style="width:55%;background:#fbbf24"></i></div></div>
+          <div class="score-row"><b>改造工作量</b><div class="bar"><i style="width:88%;background:#f87171"></i></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <table class="cmp">
+    <tr><th>维度</th><th>方案 A · 深空工业 HUD</th><th>方案 B · 极光玻璃 SaaS</th><th>方案 C · 数字孪生沉浸</th></tr>
+    <tr><td>明暗基调</td><td>深色为主</td><td>浅色为主（可配深色模式）</td><td>深色全屏沉浸</td></tr>
+    <tr><td>科技感来源</td><td>霓虹发光 + 切角 + 网格</td><td>渐变光效 + 玻璃拟态 + 排版</td><td>实时 3D 场景 + HUD 叠加</td></tr>
+    <tr><td>适合场景</td><td>内部日常 + 行业演示</td><td>日常办公 + 客户演示两用</td><td>大屏展示 / 汇报演示</td></tr>
+    <tr><td>与现有代码距离</td><td>近：现有 .dark 令牌就是这套配色，换皮肤为主</td><td>中：改浅色令牌 + 重排门户布局</td><td>远：门户页整体重构 + three.js 场景接入</td></tr>
+    <tr><td>预估改造范围</td><td>门户页 + 布局壳（1-2 天）</td><td>门户页 + 布局壳（1-2 天）</td><td>门户页重构 + 3D 接入 + 子页面适配（3-5 天起）</td></tr>
+    <tr><td>主要风险</td><td>深色久看略累；客户环境若投影偏暗会糊</td><td>"科技感"冲击不如 A/C，可能觉得不够酷</td><td>信息密度低、改动最大；日常干活还要再切"普通模式"</td></tr>
+  </table>
+
+  <p class="foot">
+    说明：① 三个方案都沿用你现有 tokens.css 的青色主色基因（#00D4FF / #0ea5e9），改起来不推翻系统。<br>
+    ② 改造工作量按"门户页 + 全局布局壳"估算，不含逐个业务子页面的精修。<br>
+    ③ 也支持混搭：例如「B 的浅色日常模式 + C 的三维欢迎页」或「A 的深色 + B 的玻璃卡片」，选一个主基调再叠加即可。
+  </p>
+
+<script>
+  // 按容器实际宽度缩放 iframe（1440 设计稿宽）
+  function fit() {
+    document.querySelectorAll('.frame').forEach(f => {
+      const w = f.clientWidth;
+      f.querySelector('iframe').style.transform = `scale(${w / 1440})`;
+    });
+  }
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
