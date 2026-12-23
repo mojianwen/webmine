@@ -462,10 +462,6 @@ func Section(verts [][3]float64, faces [][3]uint32, in SectionInput) (*SectionPr
 		}
 	}
 
-	if len(hits) == 0 {
-		return nil, errors.New("剖切线与地形没有交点（线位于 DTM 覆盖范围之外）")
-	}
-
 	sort.Slice(hits, func(i, j int) bool { return hits[i].t < hits[j].t })
 
 	// 合并在同一位置的多条记录（剖面线穿过三角形共享边时，两个三角形各产生一次）。
@@ -492,8 +488,11 @@ func Section(verts [][3]float64, faces [][3]uint32, in SectionInput) (*SectionPr
 	if ok0 && (len(merged) == 0 || merged[0].t > 1e-9) {
 		merged = append([]hit{{t: 0, z: z0}}, merged...)
 	}
-	if ok1 && (!ok0 || merged[len(merged)-1].t < 1-1e-9) {
+	if ok1 && (len(merged) == 0 || merged[len(merged)-1].t < 1-1e-9) {
 		merged = append(merged, hit{t: 1, z: z1})
+	}
+	if len(merged) == 0 {
+		return nil, errors.New("剖切线与地形没有交点（线位于 DTM 覆盖范围之外）")
 	}
 
 	pts := make([][2]float64, 0, len(merged))
@@ -512,6 +511,29 @@ func Section(verts [][3]float64, faces [][3]uint32, in SectionInput) (*SectionPr
 	if tol > 0 && len(pts) > 2 {
 		pts = simplifyOpen(pts, tol)
 	}
+	if sErr != nil {
+		return nil, sErr
+	}
+	dense := make([][2]float64, 0, len(pts))
+	for index, point := range pts {
+		if index > 0 {
+			previous := pts[index-1][0]
+			span := point[0] - previous
+			steps := math.Ceil(span / 5)
+			if steps > 1000000 || len(dense) > 1000000 {
+				return nil, errors.New("剖面过长，请缩短剖切线")
+			}
+			for step := 1; step < int(steps); step++ {
+				distance := previous + float64(step)*span/steps
+				fraction := distance / length
+				if elevation, covered := sampler(in.P0[0]+fraction*dx, in.P0[1]+fraction*dy); covered {
+					dense = append(dense, [2]float64{distance, elevation})
+				}
+			}
+		}
+		dense = append(dense, point)
+	}
+	pts = dense
 	out.Points = make([]ProfilePoint, 0, len(pts))
 	out.ZMin, out.ZMax = math.Inf(1), math.Inf(-1)
 	for _, p := range pts {

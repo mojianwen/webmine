@@ -158,6 +158,9 @@ func assertDXF(t *testing.T, f *ExportFile) {
 	if !strings.Contains(s, "AC1009") {
 		t.Error("缺少 $ACADVER=AC1009")
 	}
+	if !strings.Contains(s, "$INSUNITS\n70\n6\n") {
+		t.Error("地形未声明米")
+	}
 	if !strings.Contains(s, "$EXTMAX") {
 		t.Error("缺少 $EXTMAX（CAD 打开后视口会停在原点）")
 	}

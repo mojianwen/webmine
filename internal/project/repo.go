@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
 )
@@ -319,12 +320,24 @@ func (r *Repo) VdatumInsert(ctx context.Context, tx *gorm.DB, v *Vdatum) error {
 // VdatumSetCurrent 置为当前基准并回写 sys_mine。
 func (r *Repo) VdatumSetCurrent(ctx context.Context, tx *gorm.DB, mineID, id, userID int64) error {
 	db := r.pick(tx).WithContext(ctx)
+	var lockedID int64
+	if err := db.Raw(`SELECT id FROM sys_mine WHERE id = ? AND deleted_at IS NULL FOR UPDATE`, mineID).Row().Scan(&lockedID); err != nil {
+		return err
+	}
+	var target Vdatum
+	err := db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("mine_id = ? AND id = ? AND deleted_at IS NULL", mineID, id).First(&target).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
 	if err := db.Exec(`UPDATE prj_vdatum SET is_current = false, updated_at = now()
 	                    WHERE mine_id = ? AND is_current AND deleted_at IS NULL`, mineID).Error; err != nil {
 		return err
 	}
 	if err := db.Exec(`UPDATE prj_vdatum SET is_current = true, updated_at = now()
-	                    WHERE id = ? AND mine_id = ?`, id, mineID).Error; err != nil {
+	                    WHERE id = ? AND mine_id = ? AND deleted_at IS NULL`, id, mineID).Error; err != nil {
 		return err
 	}
 	return db.Exec(`UPDATE sys_mine SET vdatum_id = ?, updated_at = now(), updated_by = ?
@@ -480,6 +493,13 @@ func (r *Repo) LevelList(ctx context.Context, mineID int64) ([]Level, error) {
 // LevelInsert 写中段。
 func (r *Repo) LevelInsert(ctx context.Context, l *Level) error {
 	return r.db.WithContext(ctx).Create(l).Error
+}
+
+func (repo *Repo) updateConfig(ctx context.Context, target any, mineID, id int64, version int, fields map[string]any) (bool, error) {
+	fields["version"] = gorm.Expr("version + 1")
+	result := repo.db.WithContext(ctx).Model(target).Clauses(clause.Returning{}).
+		Where("mine_id = ? AND id = ? AND version = ? AND deleted_at IS NULL", mineID, id, version).Updates(fields)
+	return result.RowsAffected == 1, result.Error
 }
 
 // ===== 编号规则 =====

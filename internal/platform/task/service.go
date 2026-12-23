@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/daoyuntech/webmine/internal/kernel/scope"
 )
@@ -21,6 +22,32 @@ func NewService(repo *Repo) *Service { return &Service{repo: repo} }
 
 // Repo 供 worker/自检使用。
 func (s *Service) Repo() *Repo { return s.repo }
+
+func (service *Service) RecordCompleted(ctx context.Context, tx *gorm.DB, sub Submit, result Result) (int64, error) {
+	params, err := json.Marshal(sub.Params)
+	if err != nil {
+		return 0, err
+	}
+	ref, err := json.Marshal(result)
+	if err != nil {
+		return 0, err
+	}
+	now := time.Now()
+	stage := "完成"
+	userID := scope.MustUserID(ctx)
+	entry := Task{
+		MineID: scope.MustMineID(ctx), ProjectID: sub.ProjectID, UserID: userID,
+		Type: sub.Type, Title: sub.Title, Params: params, ResultRef: ref,
+		IdemKey: idemKey(sub.Type, []any{userID, sub.ProjectID, sub.Params, result}, "completed"),
+		Status:  StatusSucceeded, Progress: 100, Stage: &stage, Attempt: 1, MaxAttempts: 1,
+		StartedAt: &now, FinishedAt: &now,
+	}
+	err = service.repo.pick(tx).WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "mine_id"}, {Name: "idempotency_key"}},
+		DoUpdates: clause.AssignmentColumns([]string{"finished_at", "updated_at"}),
+	}, clause.Returning{Columns: []clause.Column{{Name: "id"}}}).Create(&entry).Error
+	return entry.ID, err
+}
 
 // Submit 在调用方事务内提交任务（与业务数据同事务，3.4.3）。
 //
@@ -54,6 +81,28 @@ func (s *Service) submit(ctx context.Context, tx *gorm.DB, mineID, userID int64,
 		return 0, false, err
 	} else if exist != nil {
 		return exist.ID, true, nil
+	}
+	// 上一轮已经失败了：同一把幂等键原地重新排队，而不是再插一行。
+	// 再插一行必撞 uq_sys_task_idem（23505），接口只能回「服务器内部错误」。
+	if prev, err := s.repo.FindRetryable(ctx, tx, mineID, key); err != nil {
+		return 0, false, err
+	} else if prev != nil {
+		if err := s.repo.Rearm(ctx, tx, prev.ID); err != nil {
+			return 0, false, err
+		}
+		return prev.ID, true, nil
+	}
+
+	// 同键但已超出 24h 复用窗口：唯一索引是全表的，再插必撞 23505。
+	// 原地重排（不是复用旧结果）：用户隔一天再用同一组参数提交，预期是
+	// "按现在的数据重算一遍"，而不是"看到两天前那张旧结果"。
+	if old, err := s.repo.FindExpiredIdem(ctx, tx, mineID, key); err != nil {
+		return 0, false, err
+	} else if old != nil {
+		if err := s.repo.Rearm(ctx, tx, old.ID); err != nil {
+			return 0, false, err
+		}
+		return old.ID, true, nil
 	}
 
 	raw, err := json.Marshal(sub.Params)

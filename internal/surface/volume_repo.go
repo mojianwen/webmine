@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // VolumeResult srf_volume_result 的 GORM 映射。
@@ -60,8 +61,22 @@ type VolumeLayer struct {
 func (VolumeLayer) TableName() string { return "srf_volume_layer" }
 
 // VolumeInsert 插入体积结果（net_volume 由数据库生成列算，不在这里赋值）。
-func (r *Repo) VolumeInsert(ctx context.Context, tx *gorm.DB, v *VolumeResult) error {
-	return r.pick(tx).WithContext(ctx).Create(v).Error
+func (repo *Repo) VolumeUpsert(ctx context.Context, tx *gorm.DB, result *VolumeResult) error {
+	write := repo.pick(tx).WithContext(ctx).Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "mine_id"}, {Name: "code"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"method", "upper_dtm_id", "lower_dtm_id", "boundary", "clip_volume", "fill_volume",
+			"grid_spacing", "min_thickness", "layer_dsl", "params", "is_valid",
+		}),
+		Where: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "srf_volume_result.project_id IS NOT DISTINCT FROM EXCLUDED.project_id"}}},
+	}, clause.Returning{Columns: []clause.Column{{Name: "id"}}}).Create(result)
+	if write.Error != nil {
+		return write.Error
+	}
+	if write.RowsAffected == 0 {
+		return gorm.ErrDuplicatedKey
+	}
+	return tx.WithContext(ctx).Where("mine_id = ? AND volume_result_id = ?", result.MineID, result.ID).Delete(&VolumeLayer{}).Error
 }
 
 // VolumeGet 取体积结果（带 mine 隔离）。

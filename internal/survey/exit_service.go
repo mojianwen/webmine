@@ -51,7 +51,13 @@ type ExitView struct {
 	// Distance / AngleDeg / EdgeCount 是判定依据，界面必须显示：
 	// 只给"假出口"三个字，用户无法判断是距离偏了还是角度偏了，
 	// 也就不知道该去补一段中线还是重画断面。
+	//
+	// Distance 是**沿巷道走向**的偏离；Offset 是断面形心相对中线的横向偏心
+	// （拱形断面 0.8 m 量级，属固有形状，不是缺陷）。两个数必须一起给：
+	// 只给 Distance 会让人以为断面形心应该落在中线上，只给 Offset 会让人
+	// 以为端盖位置不对。
 	Distance    *float64 `json:"distance,omitempty"`
+	Offset      *float64 `json:"offset,omitempty"`
 	AngleDeg    *float64 `json:"angleDeg,omitempty"`
 	EdgeCount   *int     `json:"edgeCount,omitempty"`
 	NeighborRef string   `json:"neighborRef,omitempty"`
@@ -172,14 +178,15 @@ func (s *Service) computeExits(
 		}
 
 		d, a, e := r.Distance, r.AngleDeg, r.EdgeCount
+		off := r.Offset
 		rows = append(rows, ExitCheckRow{
 			Seq: r.Seq, ExitPointWKT: pointWKT, IsFalseExit: isFalse,
-			Status: "pending", Distance: &d, AngleDeg: &a, EdgeCount: &e,
+			Status: "pending", Distance: &d, Offset: &off, AngleDeg: &a, EdgeCount: &e,
 			NeighborRef: strPtrOrNil(neighborRef),
 		})
 		res.Exits = append(res.Exits, ExitView{
 			Seq: r.Seq, Point: &pt, IsFalseExit: isFalse, Status: "pending",
-			Distance: &d, AngleDeg: &a, EdgeCount: &e,
+			Distance: &d, Offset: &off, AngleDeg: &a, EdgeCount: &e,
 			NeighborRef: neighborRef, Reason: reason,
 		})
 		if isFalse {
@@ -230,7 +237,7 @@ func (s *Service) ListExits(ctx context.Context, mineID, solidID int64) (*ExitCh
 	for _, r := range rows {
 		v := ExitView{
 			Seq: r.Seq, IsFalseExit: r.IsFalseExit, Status: r.Status,
-			ControlObjectID: r.ControlObjectID, Distance: r.Distance,
+			ControlObjectID: r.ControlObjectID, Distance: r.Distance, Offset: r.Offset,
 			AngleDeg: r.AngleDeg, EdgeCount: r.EdgeCount,
 		}
 		if r.Note != nil {
@@ -448,7 +455,12 @@ func countPending(rows []ExitCheckRow) int {
 func reasonOfExit(v ExitView) string {
 	var b strings.Builder
 	if v.Distance != nil {
-		b.WriteString("环心距中线端点 " + trimF(*v.Distance, 3) + " m")
+		b.WriteString("端面沿走向偏离中线端点 " + trimF(*v.Distance, 3) + " m")
+	}
+	if v.Offset != nil && *v.Offset > 1e-6 {
+		if b.Len() > 0 {
+			b.WriteString("（断面形心偏心 " + trimF(*v.Offset, 3) + " m，属断面形状，不计入偏离）")
+		}
 	}
 	if v.AngleDeg != nil {
 		if b.Len() > 0 {

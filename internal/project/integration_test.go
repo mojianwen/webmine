@@ -311,6 +311,69 @@ func TestIntegrationUnitScheme(t *testing.T) {
 }
 
 // TestIntegrationNextSeqConcurrent 验证编号原子取号：20 个并发不能出现重号。
+func TestIntegrationConfigEdits(test *testing.T) {
+	database := openTestDB(test)
+	service := NewService(NewRepo(database))
+	ctx := context.Background()
+	mine := setupMine(test, database)
+	other := setupMine(test, database)
+	check := func(err error) {
+		test.Helper()
+		if err != nil {
+			test.Fatal(err)
+		}
+	}
+	var first int64
+	for _, code := range []string{"VD1", "VD2", "VD3"} {
+		datum, err := service.CreateVdatum(ctx, mine, 1, VdatumInput{Code: code, Name: code, VdatumType: "local", SetCurrent: true})
+		check(err)
+		if first == 0 {
+			first = datum.ID
+		}
+	}
+	_, err := service.SetCurrentVdatum(ctx, mine, 1, first)
+	check(err)
+	if _, err := service.SetCurrentVdatum(ctx, other, 1, first); err == nil {
+		test.Fatal("cross-mine datum")
+	}
+	var current int64
+	check(database.Raw(`SELECT count(*) FROM prj_vdatum vd JOIN sys_mine mine ON mine.id=vd.mine_id WHERE vd.mine_id=? AND vd.is_current AND vd.id=? AND mine.vdatum_id=vd.id`, mine, first).Row().Scan(&current))
+	if current != 1 {
+		test.Fatal("current datum not persisted")
+	}
+	input := LevelInput{Code: "L1", Name: "initial", Elevation: 120, LevelType: "level"}
+	level, err := service.CreateLevel(ctx, mine, 1, input)
+	check(err)
+	input.Elevation = 0
+	input.Name = "updated"
+	if _, err := service.UpdateLevel(ctx, other, level.ID, level.Version, input); err == nil {
+		test.Fatal("cross-mine level")
+	}
+	updated, err := service.UpdateLevel(ctx, mine, level.ID, level.Version, input)
+	check(err)
+	if updated.Elevation != 0 || updated.Version != level.Version+1 {
+		test.Fatalf("level: %+v", updated)
+	}
+	if _, err := service.UpdateLevel(ctx, mine, level.ID, level.Version, input); err == nil {
+		test.Fatal("stale level update")
+	}
+	layer, err := service.CreateLayer(ctx, mine, 1, LayerInput{LayerCode: "TEST", LayerName: "test", Discipline: "survey"})
+	check(err)
+	mapping := LayerMapInput{Code: "TEST", Name: "test", Direction: "in", SrcLayer: "old", LayerID: layer.ID, UnitScale: 1}
+	created, err := service.SaveLayerMap(ctx, mine, 1, mapping)
+	check(err)
+	mapping.SrcLayer = "new"
+	mapping.UnitScale = 0.001
+	changed, err := service.UpdateLayerMap(ctx, mine, created.ID, created.Version, mapping)
+	check(err)
+	if changed.SrcLayer != "new" || changed.UnitScale != 0.001 || changed.Version != created.Version+1 {
+		test.Fatalf("mapping: %+v", changed)
+	}
+	if _, err := service.UpdateLayerMap(ctx, mine, created.ID, created.Version, mapping); err == nil {
+		test.Fatal("stale map update")
+	}
+}
+
 func TestIntegrationNextSeqConcurrent(t *testing.T) {
 	db := openTestDB(t)
 	repo := NewRepo(db)

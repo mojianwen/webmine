@@ -154,6 +154,19 @@ describe('钻孔库总览', () => {
     expect(push).toHaveBeenCalledWith({ name: 'geo-hole-detail', params: { id: '7' } })
   })
 
+  it('「建库与字段映射」按钮跳到 PG-21（该页已退出菜单，这里是唯一入口）', async () => {
+    // 2026-11-29 菜单收敛后，PG-21 的入口只剩这一个按钮和一个错误提示跳转。
+    // 按钮被删/跳错 = 字段映射方案页彻底无法进入，所以钉住它。
+    const { wrapper, router } = await mountPage()
+    const push = vi.spyOn(router, 'push')
+
+    const btn = buttonByText(wrapper, '建库与字段映射')
+    expect(btn, '总览页缺少「建库与字段映射」入口按钮').toBeTruthy()
+    await btn!.trigger('click')
+
+    expect(push).toHaveBeenCalledWith({ name: 'geo-hole-mapping' })
+  })
+
   it('没有录入权限：不显示"录入钻孔"按钮', async () => {
     useSession().user = {
       id: 1,
@@ -163,6 +176,8 @@ describe('钻孔库总览', () => {
     const { wrapper } = await mountPage()
 
     expect(buttonByText(wrapper, '录入钻孔')).toBeUndefined()
+    // 建库入口同样按 geo:mapping:update 收口，没权限就不给（否则点进去必 403）
+    expect(buttonByText(wrapper, '建库与字段映射')).toBeUndefined()
   })
 })
 

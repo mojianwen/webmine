@@ -49,7 +49,15 @@ type Layer struct {
 //
 // 为什么不边写边输出：HEADER 里的 $EXTMIN/$EXTMAX 依赖所有实体算出的包围盒，
 // 而 HEADER 在文件最前面。先缓实体、最后拼，比"先扫一遍再写"少一半遍历。
+type DrawingUnit int
+
+const (
+	Millimeters DrawingUnit = 4
+	Meters      DrawingUnit = 6
+)
+
 type Writer struct {
+	unit     DrawingUnit
 	layers   []Layer
 	declared map[string]bool
 	ent      strings.Builder
@@ -77,6 +85,8 @@ const CodePageGBK = "ANSI_936"
 // 实现上只在 Bytes() 出口转一次码：几何与数值全是 ASCII，整体转与逐字段转等价，
 // 而整体转不会漏掉任何一处文字（Layer 表、TEXT、以后加的 MTEXT 都在里面）。
 func (w *Writer) SetCodePage(cp string) { w.codePage = cp }
+
+func (writer *Writer) SetUnit(unit DrawingUnit) { writer.unit = unit }
 
 // gbk 当前是否走 GBK 代码页。
 func (w *Writer) gbk() bool { return w.codePage == CodePageGBK }
@@ -109,6 +119,17 @@ func (w *Writer) AddLayer(l Layer) {
 
 // Polyline3D 三维多段线。pts 少于 2 个点时不写（CAD 里会成为一个孤立点）。
 func (w *Writer) Polyline3D(layer string, pts []Point, closed bool) {
+	vertices := make([]Point, 0, len(pts))
+	for _, point := range pts {
+		if len(vertices) == 0 || vertices[len(vertices)-1] != point {
+			vertices = append(vertices, point)
+		}
+	}
+	if closed && len(vertices) > 1 && vertices[0] == vertices[len(vertices)-1] {
+		vertices = vertices[:len(vertices)-1]
+	}
+	pts = vertices
+	closed = closed && len(pts) >= 3
 	if len(pts) < 2 {
 		return
 	}
@@ -195,6 +216,9 @@ func (w *Writer) Bytes() ([]byte, error) {
 	// ---- HEADER ----
 	b.WriteString("0\nSECTION\n2\nHEADER\n")
 	writeVar(&b, "$ACADVER", 1, "AC1009")
+	if w.unit != 0 {
+		writeVar(&b, "$INSUNITS", 70, strconv.Itoa(int(w.unit)))
+	}
 	if w.codePage != "" {
 		// 代码页必须与文件字节的实际编码一致：声明了 ANSI_936 却写 UTF-8，
 		// 中文会变成"锟斤拷"；不声明而写 GBK，CAD 按 ANSI_1252 解释同样乱码。

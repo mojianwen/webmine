@@ -3,8 +3,10 @@ package output
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -671,5 +673,193 @@ func TestIntegrationExportSubmit(t *testing.T) {
 	}
 	if _, err := svc.Export(ctx, mineID, uid, res.DrawingID, true); err != nil {
 		t.Errorf("勾了覆盖应能再导出：%v", err)
+	}
+}
+
+// TestIntegrationLoadDrillholeAndBlock 钻孔与矿段真的能从库里捞出来。
+//
+// 这条用例的价值在"真的跑到那条 SELECT"：loadGeometry 里两类新要素各有一段
+// 原生 SQL（geo_hole 走 LEFT JOIN 数据集、res_block 走 ST_Force3D），列名写错
+// 或函数用错时，单测（不碰库）全绿、出图直接少一层要素——DXF 依然合法。
+// seedHoleAndBlock 造一个钻孔和一个块段（含所属项目/数据集），返回项目 id。
+//
+// 抽成函数而不是两处内联：LoadDrillholeAndBlock 验"取数"，ExportDrillholeBlockLayers
+// 验"落图层"，两边用的必须是同一份数据形态，否则一处改了坐标、另一处还按旧值断言。
+func seedHoleAndBlock(t *testing.T, db *gorm.DB, mineID, levelID int64) int64 {
+	t.Helper()
+	var crsID int64
+	if err := db.Raw(`SELECT id FROM prj_crs WHERE mine_id = ? LIMIT 1`, mineID).Scan(&crsID).Error; err != nil {
+		t.Fatalf("取坐标系失败：%v", err)
+	}
+	var vdID, projID int64
+	if err := db.Raw(`INSERT INTO prj_vdatum (mine_id, code, name, vdatum_type, is_current)
+		VALUES (?, 'VD1', '1985 国家高程', '1985_national', true) RETURNING id`,
+		mineID).Scan(&vdID).Error; err != nil {
+		t.Fatalf("造高程基准失败：%v", err)
+	}
+	if err := db.Raw(`INSERT INTO prj_project (mine_id, code, name, project_type, calc_year, crs_id, vdatum_id)
+		VALUES (?, 'P1', '投产勘探', 'reserve', 2026, ?, ?) RETURNING id`,
+		mineID, crsID, vdID).Scan(&projID).Error; err != nil {
+		t.Fatalf("造项目失败：%v", err)
+	}
+	var dsID int64
+	if err := db.Raw(`INSERT INTO geo_dataset (mine_id, project_id, code, name, dataset_type)
+		VALUES (?, ?, 'D1', '勘探钻孔', 'drillhole') RETURNING id`,
+		mineID, projID).Scan(&dsID).Error; err != nil {
+		t.Fatalf("造数据集失败：%v", err)
+	}
+	// 注意用 Exec 而不是 Raw：Raw 是惰性的（不 Scan 就不发 SQL），
+	// 写成 db.Raw(...).Error 会"成功"但一行都没插进去，测试随后看到 0 条。
+	if err := db.Exec(`INSERT INTO geo_hole
+		(mine_id, dataset_id, hole_no, hole_type, collar, depth_max, azimuth, dip, level_id)
+		VALUES (?, ?, 'ZK001', 'vertical', ST_GeomFromText('POINT Z(500010 3200010 100)', 0),
+		        300, 0, -90, ?)`, mineID, dsID, levelID).Error; err != nil {
+		t.Fatalf("造钻孔失败：%v", err)
+	}
+	if err := db.Exec(`INSERT INTO res_block (mine_id, project_id, block_no, boundary, level_id)
+		VALUES (?, ?, 'B-01',
+		        ST_GeomFromText('POLYGON((500000 3200000, 500010 3200000,
+		                                  500010 3200010, 500000 3200010,
+		                                  500000 3200000))', 0), ?)`,
+		mineID, projID, levelID).Error; err != nil {
+		t.Fatalf("造块段失败：%v", err)
+	}
+	// 本模块新写的表要自己清：setupMine 的清单里没有 geo_hole / res_block /
+	// prj_project（它们不是 M6 的表），漏掉就是给 test 库留孤儿行。
+	t.Cleanup(func() {
+		db.Exec(`DELETE FROM geo_hole WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM res_block WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM prj_project WHERE mine_id = ?`, mineID)
+		db.Exec(`DELETE FROM prj_vdatum WHERE mine_id = ?`, mineID)
+	})
+	return projID
+}
+
+func TestIntegrationLoadDrillholeAndBlock(t *testing.T) {
+	db := openTestDB(t)
+	mineID, uid := setupMine(t, db)
+	_, levelID := seedMineBasics(t, db, mineID)
+	svc, _ := newOutputService(t, db)
+	ctx := prepareCtx(mineID, uid)
+
+	projID := seedHoleAndBlock(t, db, mineID, levelID)
+
+	geo, err := svc.loadGeometry(ctx, mineID, PrepareRequest{
+		ProjectID: &projID, LevelID: &levelID,
+		Elements: []ElementInput{{Type: elDrillhole}, {Type: elBlock}},
+	})
+	if err != nil {
+		t.Fatalf("loadGeometry: %v", err)
+	}
+	if len(geo[elDrillhole]) != 1 {
+		t.Fatalf("应取到 1 个钻孔，实得 %d", len(geo[elDrillhole]))
+	}
+	d := geo[elDrillhole][0]
+	if d.Name != "ZK001" || math.Abs(d.Pts[0][0]-500010) > 1e-6 || math.Abs(d.Pts[0][1]-3200010) > 1e-6 {
+		t.Errorf("钻孔孔口应取 collar 的 E/N 与 hole_no，实得 %+v", d)
+	}
+	if len(geo[elBlock]) != 1 {
+		t.Fatalf("应取到 1 个矿段，实得 %d", len(geo[elBlock]))
+	}
+	b := geo[elBlock][0]
+	if b.Name != "B-01" {
+		t.Errorf("矿段名应取 block_no，实得 %q", b.Name)
+	}
+	// 二维 Polygon 经 ST_Force3D 补 z=0：解析器要求三维环，不补会整批跳过。
+	if len(b.Pts) < 4 || len(b.Pts[0]) < 3 {
+		t.Errorf("矿段边界应是可用的三维环，实得 %d 点 / 首点 %v", len(b.Pts), b.Pts[0])
+	}
+
+	// 项目过滤必须真的生效：换一个不存在的项目，两类要素都应为空。
+	other := projID + 999
+	geo2, err := svc.loadGeometry(ctx, mineID, PrepareRequest{
+		ProjectID: &other, LevelID: &levelID,
+		Elements: []ElementInput{{Type: elDrillhole}, {Type: elBlock}},
+	})
+	if err != nil {
+		t.Fatalf("loadGeometry(错误项目): %v", err)
+	}
+	if len(geo2[elDrillhole]) != 0 || len(geo2[elBlock]) != 0 {
+		t.Errorf("项目过滤失效：不该取到别的项目的要素，实得 drill=%d block=%d",
+			len(geo2[elDrillhole]), len(geo2[elBlock]))
+	}
+}
+
+// TestIntegrationExportDrillholeBlockLayers 钻孔/矿段必须真的落到 DXF 图层里。
+//
+// 只测装配器证明不了这件事：assemble_test 喂的是手搓 geoItem，最多说明"给了数据
+// 就会画"。真正会坏的是取数那一层——res_block.boundary 是二维 geometry(Polygon,0)，
+// 少写 ST_Force3D 就会被 ParsePolygonZWKT 以"坐标点缺少 Z 值"整批跳过，不报错、
+// 不告警，图和统计一起安静地少两类要素。所以这条从 Prepare → ExecuteExport →
+// 读回 sys_file 的字节，一路断言到 DXF 文本里的图层名与孔号/块号。
+func TestIntegrationExportDrillholeBlockLayers(t *testing.T) {
+	db := openTestDB(t)
+	mineID, uid := setupMine(t, db)
+	_, levelID := seedMineBasics(t, db, mineID)
+	svc, fs := newOutputService(t, db)
+	ctx := prepareCtx(mineID, uid)
+	projID := seedHoleAndBlock(t, db, mineID, levelID)
+
+	req := basePrepare(t, svc, db, mineID, levelID)
+	req.ProjectID = &projID
+	req.Elements = append(req.Elements,
+		ElementInput{Type: elDrillhole}, ElementInput{Type: elBlock})
+	res, err := svc.Prepare(ctx, mineID, uid, req)
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if err := svc.ExecuteExport(ctx, mineID, uid, res.DrawingID, false, nil); err != nil {
+		t.Fatalf("ExecuteExport: %v", err)
+	}
+
+	var fileID *int64
+	var statsRaw string
+	if err := db.Raw(`SELECT file_id, entity_stats::text FROM drw_drawing WHERE id = ?`,
+		res.DrawingID).Row().Scan(&fileID, &statsRaw); err != nil {
+		t.Fatalf("查图纸失败：%v", err)
+	}
+	if fileID == nil || *fileID == 0 {
+		t.Fatalf("file_id 没落库（stats=%s）", statsRaw)
+	}
+	// stats 是 jsonb：扫成 string 再解，别指望它直接进结构化类型
+	//（jsonb 列 Scan 到 json.RawMessage 会报 storing driver.Value type string）。
+	var stats map[string]int
+	if err := json.Unmarshal([]byte(statsRaw), &stats); err != nil {
+		t.Fatalf("解析 stats 失败：%v（原值 %s）", err, statsRaw)
+	}
+	if stats[elDrillhole] != 1 || stats[elBlock] != 1 {
+		t.Fatalf("统计应记 1 孔 1 矿段，实得 drill=%d block=%d（全量 %v）",
+			stats[elDrillhole], stats[elBlock], stats)
+	}
+
+	f, err := fs.Get(ctx, mineID, *fileID)
+	if err != nil {
+		t.Fatalf("取文件失败：%v", err)
+	}
+	rc, err := fs.Open(ctx, f)
+	if err != nil {
+		t.Fatalf("打开文件失败：%v", err)
+	}
+	defer rc.Close()
+	buf := new(bytes.Buffer)
+	if _, err := buf.ReadFrom(rc); err != nil {
+		t.Fatalf("读文件失败：%v", err)
+	}
+	raw := buf.Bytes()
+
+	// 图层名是 ASCII，不受 GBK 代码页影响，可以直接按字节找；实体上的 8 组码也
+	// 引用同一串，所以"有实体"和"进了图层表"一起被这条断言覆盖。
+	if !bytes.Contains(raw, []byte("GEO-DRILL")) {
+		t.Errorf("DXF 里没有 GEO-DRILL 图层：钻孔没落层")
+	}
+	if !bytes.Contains(raw, []byte("RES-BLOCK")) {
+		t.Errorf("DXF 里没有 RES-BLOCK 图层：矿段没落层")
+	}
+	// 孔号/块号是 TEXT 的内容：图上没有名字，现场对不上是哪一孔、哪一块。
+	if !bytes.Contains(raw, []byte("ZK001")) {
+		t.Errorf("DXF 里没有孔号 ZK001")
+	}
+	if !bytes.Contains(raw, []byte("B-01")) {
+		t.Errorf("DXF 里没有块号 B-01")
 	}
 }

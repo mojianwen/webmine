@@ -58,6 +58,16 @@ export interface ViewerOptions {
   gridSize?: number
   minDistance?: number
   maxDistance?: number
+  /**
+   * 色调映射。默认 `'aces'`（深底三维场景用，高光不会直接烧白）；
+   * 白纸制图场景传 `'none'`——ACES 会把 #1d4ed8 这类纯线色压灰压暗，细线就没了"墨线"的挺括。
+   */
+  toneMapping?: 'aces' | 'none'
+  /**
+   * 是否启用雾（默认 true）。雾能让大场景远处淡出，但白纸制图下它会把远处的细线
+   * 冲淡成背景色，整张图像"褪墨"，所以制图风格关掉。
+   */
+  fog?: boolean
 }
 
 const DEFAULT_BG = 0x0a1220
@@ -76,7 +86,7 @@ export function createViewer(host: HTMLElement, opts: ViewerOptions = {}): Viewe
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.setClearAlpha(0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMapping = opts.toneMapping === 'none' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.domElement.style.display = 'block'
   renderer.domElement.style.width = '100%'
@@ -84,7 +94,7 @@ export function createViewer(host: HTMLElement, opts: ViewerOptions = {}): Viewe
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(background, 100, 1000)
+  if (opts.fog !== false) scene.fog = new THREE.Fog(background, 100, 1000)
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 20000)
   camera.position.set(160, 140, 200)
@@ -237,9 +247,13 @@ export function createViewer(host: HTMLElement, opts: ViewerOptions = {}): Viewe
 
     // 雾与网格跟随场景尺度，避免大场景"远处全白"、小场景"看不见网格"
     const radius = Math.max(size.length() * 0.5, 1)
-    const fog = scene.fog as THREE.Fog
-    fog.near = dist * 0.4
-    fog.far = dist * 4
+    // 显式收窄类型：scene.fog 是 Fog | FogExp2，只有线性雾有 near/far（本文件只会建 Fog，
+    // 但 `fog: false` 之后它可能是 null，所以必须判空而不是直接断言）
+    const fog = scene.fog as THREE.Fog | null
+    if (fog) {
+      fog.near = dist * 0.4
+      fog.far = dist * 4
+    }
     ensureGrid(Math.max(radius * 3, 20))
     if (grid) {
       grid.position.y = box.min.y

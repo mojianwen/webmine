@@ -74,6 +74,8 @@ export type ElementType =
   | 'tunnel_section'
   | 'grade_line'
   | 'sample_point'
+  | 'drillhole'
+  | 'ore_block'
   | 'text'
   | 'legend'
   | 'coord_net'
@@ -300,6 +302,9 @@ export const elementSpecs: ElementSpec[] = [
   { type: 'tunnel_section', label: '巷道断面', decorative: false, defaultOn: true },
   { type: 'grade_line', label: '腰线', decorative: false, defaultOn: true },
   { type: 'sample_point', label: '测量点', decorative: false, defaultOn: true },
+  // 钻孔与矿段默认勾上：中段平面图没有这两样，"这张图是谁画的、矿在哪"就答不上来。
+  { type: 'drillhole', label: '钻孔', decorative: false, defaultOn: true },
+  { type: 'ore_block', label: '矿段', decorative: false, defaultOn: true },
   { type: 'text', label: '注记', decorative: false, defaultOn: false },
   { type: 'legend', label: '图例', decorative: true, defaultOn: true },
   { type: 'coord_net', label: '坐标网', decorative: true, defaultOn: true },

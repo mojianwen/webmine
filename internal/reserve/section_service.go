@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/daoyuntech/webmine/internal/platform/task"
 	"gorm.io/gorm"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
@@ -199,7 +200,12 @@ func (s *Service) CreateSectionSeries(ctx context.Context, mineID, userID int64,
 		if len(ids) != len(rows) {
 			return fmt.Errorf("断面批量插入返回 %d 个 id，期望 %d 个", len(ids), len(rows))
 		}
-		return s.repo.SeriesSetCount(ctx, tx, created.ID, len(ids))
+		if err := s.repo.SeriesSetCount(ctx, tx, created.ID, len(ids)); err != nil {
+			return err
+		}
+		var recordErr error
+		res.TaskID, recordErr = s.recordResult(ctx, tx, in.ProjectID, "res.section.build", "断面系列切制", in, task.Result{Kind: "entity", Table: "res_section_series", ID: &created.ID})
+		return recordErr
 	})
 	if err != nil {
 		return nil, err
@@ -220,9 +226,6 @@ func (s *Service) CreateSectionSeries(ctx context.Context, mineID, userID int64,
 	}
 	res.Warnings = warnings
 
-	// ⑤ 任务记录（前端在任务中心能看到"切了几条断面"）。
-	res.TaskID = s.submitBlockTask(ctx, "res.section.build", "断面系列切制", in.ProjectID, in,
-		fmt.Sprintf("%d|%d", in.DatasetVersionID, created.ID))
 	return res, nil
 }
 

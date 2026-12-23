@@ -99,6 +99,7 @@ export interface LayerView {
 }
 
 export interface LayerMapView {
+  version: number
   id: number
   mineId: number
   code: string
@@ -111,6 +112,7 @@ export interface LayerMapView {
 }
 
 export interface LevelView {
+  version: number
   id: number
   mineId: number
   code: string
@@ -443,6 +445,18 @@ export function saveLayerMapApi(
     data: payload,
     headers: mineHeaders(mineId),
   })
+}
+
+export function setCurrentVdatumApi(mineId: number, id: number) {
+  return request<VdatumView>(`/vdatums/${id}/actions/set-current`, { method: 'POST', headers: mineHeaders(mineId) })
+}
+
+export function updateLayerMapApi(mineId: number, id: number, data: Parameters<typeof saveLayerMapApi>[1] & { version: number }) {
+  return request<LayerMapView>(`/layer-maps/${id}`, { method: 'PUT', data, headers: mineHeaders(mineId) })
+}
+
+export function updateLevelApi(mineId: number, id: number, data: Parameters<typeof createLevelApi>[1] & { version: number }) {
+  return request<LevelView>(`/levels/${id}`, { method: 'PUT', data, headers: mineHeaders(mineId) })
 }
 
 export function listLevelsApi(mineId: number) {

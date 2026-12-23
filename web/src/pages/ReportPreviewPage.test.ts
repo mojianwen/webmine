@@ -12,6 +12,7 @@ import ReportPreviewPage from './ReportPreviewPage.vue'
  *   ④ 导出走轮询 → 成功后出现下载入口，而不是"点了没反应"。
  */
 const api = vi.hoisted(() => ({
+  hasPermission: vi.fn(),
   listTemplatesApi: vi.fn(),
   previewReportApi: vi.fn(),
   exportReportApi: vi.fn(),
@@ -59,7 +60,7 @@ vi.mock('../api/system', () => ({
 }))
 
 vi.mock('../stores/session', () => ({
-  hasPermission: () => true,
+  hasPermission: api.hasPermission,
   isLoggedIn: { value: true },
   session: { value: null },
   restoreSession: vi.fn(),
@@ -136,6 +137,7 @@ async function mountPage() {
 }
 
 beforeEach(() => {
+  api.hasPermission.mockReturnValue(true)
   vi.clearAllMocks()
   api.myMinesApi.mockResolvedValue({ items: [2] })
   api.listTemplatesApi.mockResolvedValue(listResult)
@@ -167,6 +169,20 @@ afterEach(() => {
 })
 
 describe('ReportPreviewPage', () => {
+  it('仅有运行权限时允许预览但不能提交正式报表', async () => {
+    api.hasPermission.mockImplementation((code: string) => code !== 'output:report:export')
+    const wrapper = await mountPage()
+    await wrapper.find('#rpt-ver').setValue('88')
+    await buttonByText(wrapper, '预览').trigger('click')
+    await flushPromises()
+    expect(api.previewReportApi).toHaveBeenCalledOnce()
+    const button = buttonByText(wrapper, '导出 xlsx')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('没有报表导出权限')
+    await button.trigger('click')
+    expect(api.exportReportApi).not.toHaveBeenCalled()
+  })
+
   it('块段法模板未选成果版本时，预览与导出都不可点', async () => {
     const wrapper = await mountPage()
     // 默认选中第一套（block），因此必须选版本

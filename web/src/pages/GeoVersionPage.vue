@@ -130,10 +130,12 @@ async function loadDatasets() {
 
 async function loadVersions() {
   if (!mineId.value || !datasetId.value) return
+  const requestedDataset = datasetId.value
   loading.value = true
   pageError.value = null
   try {
-    const { items } = await listVersionsApi(mineId.value, datasetId.value)
+    const { items } = await listVersionsApi(mineId.value, requestedDataset)
+    if (requestedDataset !== datasetId.value) return
     versions.value = [...items].sort((a, b) => b.versionNo - a.versionNo)
     // 默认对比：当前版本 vs 上一版（没有上一版就比空基线）
     diffTo.value = versions.value[0]?.id ?? 0
@@ -141,9 +143,9 @@ async function loadVersions() {
     diff.value = null
     await loadManifest()
   } catch (e) {
-    pageError.value = presentError(e, '版本列表加载失败')
+    if (requestedDataset === datasetId.value) pageError.value = presentError(e, '版本列表加载失败')
   } finally {
-    loading.value = false
+    if (requestedDataset === datasetId.value) loading.value = false
   }
 }
 
@@ -177,7 +179,9 @@ async function confirmCreate() {
   }
   creating.value = true
   try {
+    const target = currentDataset.value
     const v = await createVersionApi(mineId.value, datasetId.value, note)
+    if (target) target.currentVersionId = v.id
     toast({
       title: '版本已提交',
       description: `v${v.versionNo} 已设为当前版本，历史质量报告标记为过期`,
@@ -223,7 +227,9 @@ async function confirmRollback() {
   }
   rolling.value = true
   try {
+    const target = currentDataset.value
     const res = await rollbackVersionApi(mineId.value, rollbackTarget.value.id, note)
+    if (target) target.currentVersionId = res.versionId
     toast({
       title: `已回滚为 v${res.versionNo}`,
       description: `反向应用 ${res.revertedChanges} 条变更，${res.obsoletedVersions} 个版本被置为已作废`,
@@ -270,7 +276,7 @@ async function doExport() {
   try {
     const { blob, filename } = await exportDatasetApi(mineId.value, {
       datasetId: datasetId.value,
-      datasetVersionId: currentVersion.value?.id,
+      datasetVersionId: currentDataset.value?.currentVersionId ?? undefined,
       tables: exportTables.value,
       reverseExport: reverseExport.value,
     })
@@ -301,7 +307,7 @@ function summaryText(v: DatasetVersionView): string {
 }
 
 function fmtTime(t: string | null): string {
-  if (!t) return '—'
+  if (!t || t.startsWith('0001-')) return '—'
   return t.slice(0, 16).replace('T', ' ')
 }
 

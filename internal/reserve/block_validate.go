@@ -189,20 +189,21 @@ func samePoint(a, b [2]float64) bool {
 
 // BlockCalcInput 块段计算请求（API-106）。
 type BlockCalcInput struct {
-	ProjectID        int64   `json:"projectId"`
-	BlockIDs         []int64 `json:"blockIds"`
-	DatasetVersionID int64   `json:"datasetVersionId"`
-	CutoffSchemeID   int64   `json:"cutoffSchemeId"`
-	ThicknessType    string  `json:"thicknessType"`
-	ProjectionType   string  `json:"projectionType"`
-	UnitFactorID     int64   `json:"unitFactorId"`
-	UnitSchemeID     int64   `json:"unitSchemeId"`
-	DensityMode      string  `json:"densityMode"`
-	DensityValue     float64 `json:"densityValue"`
-	OreDip           float64 `json:"oreDip"`
-	ManifestHash     string  `json:"manifestHash"`
-	ElementCode      string  `json:"elementCode"`
-	MoistureEnabled  bool    `json:"moistureEnabled"`
+	ProjectID        int64    `json:"projectId"`
+	BlockIDs         []int64  `json:"blockIds"`
+	DatasetVersionID int64    `json:"datasetVersionId"`
+	CutoffSchemeID   int64    `json:"cutoffSchemeId"`
+	ThicknessType    string   `json:"thicknessType"`
+	ProjectionType   string   `json:"projectionType"`
+	UnitFactorID     int64    `json:"unitFactorId"`
+	UnitSchemeID     int64    `json:"unitSchemeId"`
+	DensityMode      string   `json:"densityMode"`
+	DensityValue     float64  `json:"densityValue"`
+	OreDip           float64  `json:"oreDip"`
+	OreDipDirection  *float64 `json:"oreDipDirection,omitempty"`
+	ManifestHash     string   `json:"manifestHash"`
+	ElementCode      string   `json:"elementCode"`
+	MoistureEnabled  bool     `json:"moistureEnabled"`
 
 	// ThicknessSource 厚度来源（默认 measured_avg）。
 	ThicknessSource string `json:"thicknessSource"`
@@ -242,6 +243,9 @@ func ValidateBlockCalc(in *BlockCalcInput) (calc.Pairing, *errs.Error) {
 		return calc.Pairing{}, errs.New(errs.CodeAreaThickBad, err.Error())
 	}
 
+	if direction := in.OreDipDirection; direction != nil && !(*direction >= 0 && *direction < 360) {
+		return calc.Pairing{}, errs.New(errs.CodeGeomBad, "矿体倾向必须在 [0°, 360°) 内（正北为 0°，顺时针）")
+	}
 	if in.OreDip <= 0 || in.OreDip >= 90 {
 		return calc.Pairing{}, errs.New(errs.CodeGeomBad,
 			fmt.Sprintf("矿体倾角必须严格介于 0° 与 90° 之间（当前 %v°）：0° 时水平厚度无穷大，90° 时垂直厚度无穷大", in.OreDip))

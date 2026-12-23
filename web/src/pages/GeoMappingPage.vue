@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { DialogRoot } from 'reka-ui'
-import { Database, Pencil, Plus, RefreshCw, TriangleAlert } from 'lucide-vue-next'
+import { ArrowLeft, Database, Pencil, Plus, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import {
   Badge,
   Button,
@@ -39,8 +40,13 @@ import { useMine } from '../composables/useMine'
  * 两块：数据集（钻孔库）列表 + 字段映射方案列表。
  * 字段映射支持新建与编辑：直接粘贴 JSON，后端原样存 jsonb；
  * 编辑走 PUT 并带乐观锁版本号，撞车时提示刷新重试。
+ *
+ * 2026-11-29 起本页退出左侧菜单，入口收敛到「钻孔库总览」右上角按钮
+ * 与 40007 错误提示的跳转，所以页头补一个「返回钻孔库总览」——
+ * 菜单里那一项没了之后，用户在这儿唯一顺手的退路不能只有浏览器后退。
  */
 
+const router = useRouter()
 const { mineId, loading: mineLoading, error: mineError, ensureMine } = useMine()
 
 const datasets = ref<DatasetView[]>([])
@@ -157,7 +163,7 @@ const mappingSamples: Record<string, Record<string, string>> = {
     起始深度: 'depth_from',
     终止深度: 'depth_to',
     // 现场化验表常没有样品号：留空则由系统按「孔号_自深_至深」生成
-    TFe: 'grade:TFe',
+    TFe: 'grade:TFe@%',
     Au: 'grade:Au@g/t',
     化验编号: 'assay_no',
   },
@@ -313,6 +319,14 @@ async function saveMapping() {
     </template>
 
     <template #actions>
+      <Button
+        variant="ghost"
+        size="sm"
+        @click="router.push({ name: 'geo-holes' })"
+      >
+        <ArrowLeft class="h-3.5 w-3.5" />
+        返回钻孔库总览
+      </Button>
       <Button variant="outline" size="sm" :disabled="loading || mineLoading" @click="load()">
         <RefreshCw class="h-3.5 w-3.5" :class="loading ? 'animate-spin' : ''" />
         刷新
@@ -499,7 +513,7 @@ async function saveMapping() {
             />
             <p class="mt-1 text-xs text-muted-foreground">
               格式为「源列名 → 标准字段名」的 JSON 对象，源列名要与 Excel 表头一字不差；
-              品位列写成 <code class="font-mono">grade:TFe</code> 或 <code class="font-mono">grade:Au@g/t</code>。
+              品位列写成 <code class="font-mono">grade:TFe@%</code> 或 <code class="font-mono">grade:Au@g/t</code>。
             </p>
           </div>
         </div>

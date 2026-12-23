@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { appRoutes, permissionAliases, resolvePermission, routeById, routeGroups } from './routes'
@@ -148,11 +148,53 @@ describe('隐藏路由（保留直达、退出菜单）', () => {
   it('隐藏项必须逐条登记，且都要有非空说明（防止随手藏东西）', () => {
     const hidden = appRoutes.filter((route) => route.hidden)
     // PG-11 新建项目向导 → 并入项目列表页的弹窗
+    // PG-21 建库与字段映射 → 入口在钻孔库总览右上角按钮（2026-11-29）
     // PG-22 单孔详情     → 必须带孔 ID，入口在钻孔库总览的行点击/录入按钮
+    // PG-30 CAD 导入     → 并入批量导入的数据来源切换（2026-11-29）
+    // PG-31 CASS 点位导入 → 并入批量导入（2026-11-29）
+    // PG-51 DTM 生成向导 → 入口在 DTM 列表右上角「新建 DTM」（2026-11-29）
     // PG-52 DTM 查看器   → 必须带 DTM ID，入口在 DTM 列表
-    expect(hidden.map((route) => route.pg)).toEqual(['PG-11', 'PG-22', 'PG-52'])
+    expect(hidden.map((route) => route.pg)).toEqual([
+      'PG-11', 'PG-21', 'PG-22', 'PG-30', 'PG-31', 'PG-51', 'PG-52',
+    ])
     for (const route of hidden) {
       expect(route.description.length, `${route.pg} 缺说明`).toBeGreaterThan(8)
+    }
+  })
+
+  /**
+   * 「隐藏的是入口，不是能力」这句话必须能被验证（2026-11-29 补）。
+   *
+   * 摘掉菜单后最怕的不是用户找不到，而是没有任何入口、route 变成删不掉的死代码：
+   * 页面还在、权限码还在、谁也进不去。所以隐藏路由一律要求在 src 下（排除 router/
+   * 与 *.test.*）存在按 name 的引用——要么 router.push({name})，要么 route.name 判定。
+   * 这条断言挡住的是"顺手把菜单项藏了、却忘了在别的页面留入口"。
+   */
+  it('每条隐藏路由都能在页面代码里找到入口引用（不是删不掉的死链）', () => {
+    const srcDir = [resolve(process.cwd(), 'src'), resolve(process.cwd(), 'web', 'src')].find((p) =>
+      existsSync(p),
+    )
+    expect(srcDir, `找不到 src 目录（cwd=${process.cwd()}）`).toBeTruthy()
+
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = resolve(dir, entry.name)
+        if (entry.isDirectory()) {
+          if (entry.name !== 'router' && entry.name !== 'node_modules') walk(full)
+          continue
+        }
+        if (!/\.(vue|ts)$/.test(entry.name) || entry.name.includes('.test.')) continue
+        files.push(full)
+      }
+    }
+    walk(srcDir!)
+    expect(files.length).toBeGreaterThan(20)
+
+    const sources = files.map((f) => readFileSync(f, 'utf8'))
+    for (const route of appRoutes.filter((r) => r.hidden)) {
+      const hit = sources.some((code) => code.includes(`'${route.name}'`))
+      expect(hit, `${route.pg} ${route.title}（${route.name}）已摘菜单但没有任何页面引用，等于死链`).toBe(true)
     }
   })
 
@@ -170,7 +212,7 @@ describe('隐藏路由（保留直达、退出菜单）', () => {
 
   it('隐藏不影响对账：仍是 51 条、id 连续', () => {
     expect(appRoutes).toHaveLength(51)
-    expect(appRoutes.filter((r) => r.hidden).length).toBeLessThanOrEqual(3)
+    expect(appRoutes.filter((r) => r.hidden).length).toBeLessThanOrEqual(7)
   })
 })
 

@@ -76,7 +76,12 @@ func ParseLayerDSL(s string) (*LayerSpec, error) {
 		return nil, semErr(0, 0, "分层表达式为空")
 	}
 	if len(s) > MaxLayerDSLLength {
-		return nil, semErr(0, 0, fmt.Sprintf("分层表达式过长（%d 字符，上限 %d）", len(s), MaxLayerDSLLength))
+		// 归为语义错（60008）而不是参数必填（10001）：同一个字段写错时，
+		// 错误码必须一致，否则前端没法按 code 给出统一的提示文案。
+		// 长度上限跟着落库列（varchar(255)）走，见 MaxLayerDSLLength 的说明。
+		return nil, semErr(0, 0, fmt.Sprintf(
+			"分层表达式过长（%d 字符，上限 %d）：请用步距写法表达同样的分层，如 1100 20 1200",
+			len(s), MaxLayerDSLLength))
 	}
 
 	lx := &dslLexer{src: s, line: 1, col: 1}

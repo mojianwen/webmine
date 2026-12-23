@@ -5,8 +5,11 @@ import { buildHoleOverview, straightEndPoint, type OverviewHole } from './hole-o
 /**
  * 钻孔总览的几何测试。
  *
- * 钉住四件事：孔底推算的口径（方位/倾角/深度）、离群孔过滤、高亮的"一亮其余变暗"、
+ * 钉住四件事：孔底推算的口径（方位/倾角/深度）、离群孔过滤、高亮的"一黑其余变淡"、
  * 以及"某个孔的包围盒真的包住整根孔"（相机定位靠它，算错就飞到别处去）。
+ *
+ * 视觉口径是**简洁专业风（工程制图）**：细杆 + 孔口空心圆 + 孔底实心点 + 50 m 刻度。
+ * 换风格就要同步改这里的断言——否则测试锁住的是上一套视觉，改完之后"全绿"却已经不是想要的样子。
  */
 function hole(over: Partial<OverviewHole> = {}): OverviewHole {
   return {
@@ -24,11 +27,14 @@ function hole(over: Partial<OverviewHole> = {}): OverviewHole {
 function mats(scene: ReturnType<typeof buildHoleOverview>, id: number): { color: number; opacity: number }[] {
   const out: { color: number; opacity: number }[] = []
   scene.nodes.get(id)?.traverse((obj) => {
-    const m = (obj as THREE.Mesh).material as THREE.MeshBasicMaterial | THREE.LineBasicMaterial | undefined
+    const m = (obj as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined
     if (m && !Array.isArray(m) && m.color) out.push({ color: m.color.getHex(), opacity: m.opacity })
   })
   return out
 }
+
+const partOf = (scene: ReturnType<typeof buildHoleOverview>, id: number, name: string) =>
+  scene.nodes.get(id)!.children.find((c) => c.userData.part === name) as THREE.Mesh
 
 describe('孔底推算（孔口 + 方位/倾角 + 孔深）', () => {
   it('直孔（dip=-90）：孔底正下方，标高减孔深，无水平偏移', () => {
@@ -93,7 +99,7 @@ describe('总览统计', () => {
     const scene = buildHoleOverview([hole({ id: 1, isOutOfRange: true })])
     expect(scene.stats.outOfRangeCount).toBe(1)
     const colors = mats(scene, 1).map((m) => m.color)
-    expect(colors).toContain(0xf59e0b)
+    expect(colors).toContain(0xdc2626)
     scene.dispose()
   })
 })
@@ -106,19 +112,28 @@ describe('吸附点与高亮', () => {
     scene.dispose()
   })
 
-  it('高亮：选中的孔满亮并变黄，其余降到 0.22；传 null 全部恢复', () => {
+  it('高亮：选中的孔变墨黑并满亮，其余孔身降到 0.62、孔口/孔底降到 0.5；传 null 全部恢复', () => {
     const scene = buildHoleOverview([
       hole({ id: 1, holeNo: 'ZK-001', collar: { e: 500000, n: 3200000, z: 1200 } }),
       hole({ id: 2, holeNo: 'ZK-002', collar: { e: 500100, n: 3200000, z: 1200 } }),
     ])
     scene.highlight(1)
-    expect(mats(scene, 1).every((m) => m.opacity === 1)).toBe(true)
-    expect(mats(scene, 1).some((m) => m.color === 0xfde047)).toBe(true)
-    expect(mats(scene, 2).every((m) => Math.abs(m.opacity - 0.22) < 1e-6)).toBe(true)
+    const selBody = partOf(scene, 1, 'trace').material as THREE.MeshBasicMaterial
+    const selCollar = partOf(scene, 1, 'collar').material as THREE.MeshBasicMaterial
+    expect(selBody.color.getHex()).toBe(0x0f172a)
+    expect(selCollar.color.getHex()).toBe(0x0f172a)
+    expect(selBody.opacity).toBe(1)
+
+    const dimBody = partOf(scene, 2, 'trace').material as THREE.MeshBasicMaterial
+    const dimCollar = partOf(scene, 2, 'collar').material as THREE.MeshBasicMaterial
+    expect(dimBody.opacity).toBeCloseTo(0.62, 6)
+    expect(dimCollar.opacity).toBeCloseTo(0.5, 6)
+    // 压淡不等于变色：没选中的孔必须回到自己的本色（直孔蓝）
+    expect(dimBody.color.getHex()).toBe(0x1d4ed8)
 
     scene.highlight(null)
-    expect(mats(scene, 2).every((m) => m.opacity === 1)).toBe(true)
-    expect(mats(scene, 2).some((m) => m.color === 0xfde047)).toBe(false)
+    expect(dimBody.opacity).toBe(1)
+    expect(dimCollar.opacity).toBe(1)
     scene.dispose()
   })
 
@@ -151,28 +166,30 @@ describe('标签降级', () => {
   })
 })
 
-describe('孔身渲染（管状柱 / 孔口环 / 孔底盘 / 辉光）', () => {
+describe('孔身渲染（细杆 / 孔口空心圆 / 孔底实心点 / 刻度）', () => {
   const twoHoles = () =>
     buildHoleOverview([
       hole({ id: 1, holeNo: 'ZK-001', collar: { e: 0, n: 0, z: 1000 }, depthMax: 100 }),
       hole({ id: 2, holeNo: 'ZK-002', collar: { e: 200, n: 0, z: 1000 }, depthMax: 80 }),
     ])
 
-  const partOf = (scene: ReturnType<typeof buildHoleOverview>, id: number, name: string) =>
-    scene.nodes.get(id)!.children.find((c) => c.userData.part === name) as THREE.Mesh
-
-  it('孔身是圆柱、孔口是环；几何在孔之间共享（200 孔不新建 200 份顶点缓冲）', () => {
+  it('孔身是圆柱、孔口是空心圆环、孔底是球点；几何在孔之间共享（200 孔不新建 200 份顶点缓冲）', () => {
     const scene = twoHoles()
     const body1 = partOf(scene, 1, 'trace')
     const body2 = partOf(scene, 2, 'trace')
     expect(body1.geometry.type).toBe('CylinderGeometry')
     expect(body1.geometry).toBe(body2.geometry)
-    expect(partOf(scene, 1, 'collar').geometry.type).toBe('TorusGeometry')
-    expect(partOf(scene, 1, 'bottom').geometry.type).toBe('CircleGeometry')
+    const collar = partOf(scene, 1, 'collar')
+    expect(collar.geometry.type).toBe('RingGeometry')
+    // 空心圆：内径 1、外径 1.55 —— 换成实心圆会像"孔口盖了个塞子"
+    const ring = collar.geometry as THREE.RingGeometry
+    expect(ring.parameters.innerRadius).toBeCloseTo(1, 6)
+    expect(ring.parameters.outerRadius).toBeCloseTo(1.55, 6)
+    expect(partOf(scene, 1, 'bottom').geometry.type).toBe('SphereGeometry')
     scene.dispose()
   })
 
-  it('孔深为 0 时只画孔口环，不画孔底盘（避免一个孤零零的圆片）', () => {
+  it('孔深为 0 时只画孔口圆，不画孔底点（避免一个孤零零的圆点）', () => {
     const scene = buildHoleOverview([hole({ id: 3, depthMax: 0 })])
     const parts = scene.nodes.get(3)!.children.map((c) => c.userData.part)
     expect(parts).toContain('collar')
@@ -191,28 +208,36 @@ describe('孔身渲染（管状柱 / 孔口环 / 孔底盘 / 辉光）', () => {
     scene.dispose()
   })
 
-  it('深度雾：顶点色从孔口端到孔底端递减（局部 +Y 指向孔底）', () => {
+  it('孔身是纯色细杆，不烘深度渐变色（制图风靠 50 m 刻度读深度，不靠明暗）', () => {
     const scene = twoHoles()
-    const geo = partOf(scene, 1, 'trace').geometry
-    const pos = geo.getAttribute('position')
-    const col = geo.getAttribute('color')
-    expect(col).toBeTruthy()
-    let topK = 0
-    let botK = 0
-    let topY = -Infinity
-    let botY = Infinity
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i)
-      if (y > topY) {
-        topY = y
-        topK = col.getX(i)
-      }
-      if (y < botY) {
-        botY = y
-        botK = col.getX(i)
-      }
-    }
-    expect(topK).toBeLessThan(botK)
+    const body = partOf(scene, 1, 'trace')
+    expect(body.geometry.getAttribute('color')).toBeUndefined()
+    expect((body.material as THREE.MeshBasicMaterial).vertexColors).toBe(false)
+    scene.dispose()
+  })
+
+  it('50 m 刻度：深度 100 m 的孔有一道；关掉后整批刻度不显示', () => {
+    const scene = buildHoleOverview([hole({ id: 1, depthMax: 100 })])
+    const ticks = scene.group.children.find((c) => c.name === 'hole-ticks') as THREE.InstancedMesh
+    expect(ticks).toBeTruthy()
+    // 100 m 只放 50 m 那一道：最后一道要留 35% 步长的余量，否则会贴在孔底"溢出"
+    expect(ticks.count).toBe(1)
+    expect(ticks.visible).toBe(true)
+    scene.setTicksVisible(false)
+    expect(ticks.visible).toBe(false)
+    scene.dispose()
+  })
+
+  it('地面网格与标高标尺不撑大包围盒（否则相机为了容纳网格会把孔缩成一小团）', () => {
+    const scene = twoHoles()
+    const ground = scene.group.children.find((c) => c.name === 'hole-ground')!
+    expect(ground).toBeTruthy()
+    const groundW = new THREE.Box3().setFromObject(ground).max.x * 2
+    const holeW = scene.box.max.x - scene.box.min.x
+    // 网格确实铺得比孔宽（否则这条测试本身没有意义）
+    expect(groundW).toBeGreaterThan(holeW)
+    // 包围盒只由孔口/孔底决定：200 m 间距 + 两侧各一点标记余量
+    expect(holeW).toBeLessThan(210)
     scene.dispose()
   })
 
@@ -236,20 +261,32 @@ describe('孔身渲染（管状柱 / 孔口环 / 孔底盘 / 辉光）', () => {
     scene.dispose()
   })
 
-  it('选中辉光：一个复用体跟随选中的孔，取消选中即隐藏', () => {
+  it('选中：拉出投影虚线（孔底垂直落地 + 横到孔口正下方）；取消选中即清空', () => {
     const scene = twoHoles()
-    const halo = scene.group.children.find((c) => c.name === 'hole-halo') as THREE.Mesh
-    expect(halo.visible).toBe(false)
+    const selGroup = () => scene.group.children.find((c) => c.name === 'hole-selection')!
+    expect(selGroup().children).toHaveLength(0)
 
+    // 直孔（偏移 0）：只画"孔底 → 地面"那一条，不画水平虚线也不标偏移量
     scene.highlight(2)
-    expect(halo.visible).toBe(true)
-    const body2 = partOf(scene, 2, 'trace')
-    expect(halo.position.x).toBeCloseTo(body2.position.x, 6)
-    expect(halo.position.y).toBeCloseTo(body2.position.y, 6)
-    expect(halo.quaternion.angleTo(body2.quaternion)).toBeCloseTo(0, 6)
+    expect(selGroup().children.filter((c) => c.type === 'Line')).toHaveLength(1)
 
     scene.highlight(null)
-    expect(halo.visible).toBe(false)
+    expect(selGroup().children).toHaveLength(0)
+    scene.dispose()
+  })
+
+  it('斜孔选中：竖直 + 水平两条虚线，落点小圆点在承影面上', () => {
+    const scene = buildHoleOverview([
+      hole({ id: 1, collar: { e: 0, n: 0, z: 1000 }, depthMax: 200, dip: -60, azimuth: 90, holeType: 'inclined' }),
+    ])
+    scene.highlight(1)
+    const kids = scene.group.children.find((c) => c.name === 'hole-selection')!.children
+    // 竖直虚线 + 水平虚线 + 落点小圆点（标签在 jsdom 里建不出来，跳过）
+    expect(kids.filter((c) => c.type === 'Line')).toHaveLength(2)
+    expect(kids.filter((c) => c.type === 'Mesh')).toHaveLength(1)
+    // 落点落在承影面（整库最低孔底）上，不是孔底高度
+    const foot = kids.find((c) => c.type === 'Mesh')!
+    expect(foot.position.y).toBeCloseTo(scene.box.min.y, 6)
     scene.dispose()
   })
 })

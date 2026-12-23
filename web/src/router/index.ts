@@ -6,7 +6,7 @@ import { toRouteRecords } from './routes'
 import { implementedPages } from './implemented'
 import { hasPermission, isLoggedIn, restoreSession } from '../stores/session'
 
-const APP_NAME = '综合管控平台'
+const APP_NAME = '地质工程管理系统'
 
 /**
  * 路由装配（M0-d）。

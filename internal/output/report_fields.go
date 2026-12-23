@@ -149,6 +149,9 @@ var dataSources = []dataSourceDef{
 			{Key: "volume", Label: "体积(m³)", Kind: kindNumeric, Decimals: 2, Required: true, Summable: true, Width: 14},
 			{Key: "supportType", Label: "支护类型", Kind: kindText, Width: 12},
 			{Key: "isClipped", Label: "已做岔口裁剪", Kind: kindText, Width: 14},
+			{Key: "solidCode", Label: "实体编号", Kind: kindText, Width: 18},
+			{Key: "solidId", Label: "实体ID", Kind: kindText, Width: 14},
+			{Key: "quantityId", Label: "计量记录ID", Kind: kindText, Width: 16},
 		},
 	},
 }

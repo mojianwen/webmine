@@ -21,6 +21,7 @@ package survey
 import (
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -138,6 +139,10 @@ func (h *handler) fail(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotFound):
 		e = errs.New(errs.CodeBadParam, "记录不存在或不属于该矿山")
 	default:
+		// 裸 error 必须留一行日志：接口只回"服务器内部错误"，现场拿不到任何线索，
+		// 而这条路径恰恰是"忘了用 errs 包装"的编程错误，原始信息只在日志里。
+		log.Printf("[survey] 未包装的错误：%s %s → %v",
+			c.Request.Method, c.Request.URL.Path, err)
 		e = errs.New(errs.CodeInternal, "服务器内部错误")
 		e.Details = err.Error()
 	}

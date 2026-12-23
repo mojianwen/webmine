@@ -28,6 +28,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/daoyuntech/webmine/internal/platform/task"
 	"gorm.io/gorm"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
@@ -327,6 +328,7 @@ func (s *Service) CalcSection(ctx context.Context, mineID, userID int64, in Sect
 
 	var chain *CalcChain
 	var calcID int64
+	var completedTaskID int64
 	err = s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if in.ReuseChainID > 0 {
 			old, gerr := s.repo.ChainGet(ctx, mineID, in.ReuseChainID)
@@ -358,7 +360,12 @@ func (s *Service) CalcSection(ctx context.Context, mineID, userID int64, in Sect
 		for _, r := range itemRows {
 			r.SectionCalcID = calcID
 		}
-		return s.repo.SectionCalcItemInsertBatch(ctx, tx, itemRows)
+		if err := s.repo.SectionCalcItemInsertBatch(ctx, tx, itemRows); err != nil {
+			return err
+		}
+		var recordErr error
+		completedTaskID, recordErr = s.recordResult(ctx, tx, projectID, "res.section.calc", "断面法储量计算", in, task.Result{Kind: "calc", Table: "res_section_calc", ID: &calcID})
+		return recordErr
 	})
 	if err != nil {
 		return nil, err
@@ -396,8 +403,7 @@ func (s *Service) CalcSection(ctx context.Context, mineID, userID int64, in Sect
 	result := &SectionCalcResult{
 		Summary: summary, Items: itemViews, Chain: chain, Warnings: warnings,
 	}
-	result.TaskID = s.submitBlockTask(ctx, "res.section.calc", "断面法储量计算", projectID, in,
-		fmt.Sprintf("%d|%d", in.DatasetVersionID, chain.ID))
+	result.TaskID = completedTaskID
 	return result, nil
 }
 

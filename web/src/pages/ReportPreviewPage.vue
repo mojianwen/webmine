@@ -29,6 +29,7 @@ import { listLevelsApi, type LevelView } from '../api/project'
 import { listReserveVersionsApi, type ReserveVersionListRow } from '../api/reserve'
 import { getTaskApi } from '../api/task'
 import { useMine } from '../composables/useMine'
+import { hasPermission } from '../stores/session'
 import { hintForCode, presentError, type PresentedError } from '../lib/apiError'
 
 const { mineId, ensureMine } = useMine()
@@ -36,6 +37,7 @@ const { mineId, ensureMine } = useMine()
 const loading = ref(false)
 const previewing = ref(false)
 const exporting = ref(false)
+const canExport = computed(() => hasPermission('output:report:export'))
 const templates = ref<ReportTemplate[]>([])
 const levels = ref<LevelView[]>([])
 const versions = ref<ReserveVersionListRow[]>([])
@@ -143,7 +145,7 @@ async function doPreview() {
 }
 
 async function doExport() {
-  if (!canPreview.value || blockedByMapping.value) return
+  if (!canExport.value || exporting.value || !canPreview.value || blockedByMapping.value) return
   exporting.value = true
   pageError.value = null
   lastFileId.value = null
@@ -322,7 +324,7 @@ onUnmounted(() => {
         <Button
           size="sm"
           variant="outline"
-          :disabled="!canPreview || exporting || blockedByMapping"
+          :disabled="!canExport || !canPreview || exporting || blockedByMapping"
           @click="doExport"
         >
           <FileSpreadsheet class="mr-1 h-3.5 w-3.5" />{{ exporting ? '导出中…' : '导出 xlsx' }}
@@ -336,6 +338,7 @@ onUnmounted(() => {
       </div>
 
       <!-- 导出进度 -->
+      <p v-if="!canExport" class="mt-2 text-xs text-muted-foreground">当前账号没有报表导出权限，可预览。请联系有权限的地质技术员导出。</p>
       <div v-if="exporting || taskPercent > 0" class="mt-3">
         <div class="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>{{ taskStage }}</span>

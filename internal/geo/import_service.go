@@ -214,7 +214,7 @@ func (s *Service) Import(ctx context.Context, mineID, userID int64, in ImportReq
 		mapping = AutoMapping(in.TableType, sheet.Headers)
 	}
 
-	plan, err := buildExcelPlan(in.TableType, sheet, mapping)
+	plan, err := s.buildExcelPlan(ctx, mineID, in.DatasetID, in.TableType, sheet, mapping)
 	if err != nil {
 		return nil, errs.New(errs.CodeMapNoCol, err.Error())
 	}
@@ -272,6 +272,27 @@ func (s *Service) resolveSchemeMapping(ctx context.Context, mineID, mappingID in
 	if len(m) == 0 {
 		return nil, errs.New(errs.CodeMapNoCol,
 			fmt.Sprintf("映射方案「%s」里没有任何字段对应关系，请先补齐再导入", fm.Name))
+	}
+	if tableType == "sample" && len(fm.UnitMap) > 0 {
+		var units map[string]string
+		if err := json.Unmarshal(fm.UnitMap, &units); err != nil {
+			return nil, errs.New(errs.CodeMapNoCol, "品位单位映射应为列名与单位的对应表")
+		}
+		for header, field := range m {
+			if !strings.HasPrefix(strings.ToLower(field), gradeFieldPrefix) || strings.Contains(field, "@") {
+				continue
+			}
+			unit := units[header]
+			if unit == "" {
+				unit = units[field]
+			}
+			if unit == "" {
+				unit = units[field[len(gradeFieldPrefix):]]
+			}
+			if unit != "" {
+				m[header] = field + "@" + unit
+			}
+		}
 	}
 	return m, nil
 }
@@ -411,7 +432,7 @@ func (s *Service) ImportWorkbook(ctx context.Context, mineID, userID int64, in W
 			}
 			continue
 		}
-		plan, perr := buildExcelPlan(j.tableType, j.sheet, j.mapping)
+		plan, perr := s.buildExcelPlan(ctx, mineID, in.DatasetID, j.tableType, j.sheet, j.mapping)
 		if perr != nil {
 			slots[j.idx] = &WorkbookSheetResult{
 				SheetName: j.sheet.Name, TableType: j.tableType,
@@ -469,7 +490,7 @@ func compactSheets(slots []*WorkbookSheetResult) []WorkbookSheetResult {
 //
 // 这里做三件「早失败」的事：源列是否存在、映射是否合法、必填字段是否齐全。
 // 全部在开事务前完成——脏映射不该占用数据库连接。
-func buildExcelPlan(tableType string, sheet *ExcelSheet, mapping map[string]string) (*importPlan, error) {
+func (service *Service) buildExcelPlan(ctx context.Context, mineID, datasetID int64, tableType string, sheet *ExcelSheet, mapping map[string]string) (*importPlan, error) {
 	if len(mapping) == 0 {
 		return nil, fmt.Errorf("没有可用的字段映射：请手动指定源列，或确认表头能被自动识别")
 	}
@@ -477,6 +498,41 @@ func buildExcelPlan(tableType string, sheet *ExcelSheet, mapping map[string]stri
 	if len(unmatched) > 0 {
 		return nil, fmt.Errorf("映射里的源列在表头中不存在：%s（实际表头：%s）",
 			strings.Join(unmatched, "、"), strings.Join(sheet.Headers, "、"))
+	}
+	if tableType == "sample" {
+		var settings struct{ PrimaryElement, GradeUnit string }
+		loaded := false
+		for header, field := range resolved {
+			if !strings.HasPrefix(strings.ToLower(field), gradeFieldPrefix) {
+				continue
+			}
+			_, declared := gradeHeaderParts(header)
+			element, unit, explicit := strings.Cut(field[len(gradeFieldPrefix):], "@")
+			unit = strings.TrimSpace(unit)
+			if explicit && (unit == "" || (declared != "" && unit != declared)) {
+				return nil, fmt.Errorf("品位列 %s 的单位为空或与映射冲突，请核对源表", header)
+			}
+			if !explicit {
+				unit = declared
+			}
+			if unit == "" {
+				if !loaded {
+					err := service.repo.DB().WithContext(ctx).Raw(`SELECT dataset.primary_element, scheme.grade_unit
+						FROM geo_dataset dataset JOIN prj_project project ON project.id=dataset.project_id AND project.mine_id=dataset.mine_id AND project.deleted_at IS NULL
+						JOIN prj_unit_scheme scheme ON scheme.id=project.unit_scheme_id AND scheme.mine_id=dataset.mine_id AND scheme.deleted_at IS NULL
+						WHERE dataset.mine_id=? AND dataset.id=? AND dataset.deleted_at IS NULL`, mineID, datasetID).Scan(&settings).Error
+					if err != nil {
+						return nil, err
+					}
+					loaded = true
+				}
+				if settings.GradeUnit == "" || !strings.EqualFold(element, settings.PrimaryElement) {
+					return nil, fmt.Errorf("品位列 %s 缺少单位，请在表头或 grade:%s@单位 中明确指定", header, element)
+				}
+				unit = settings.GradeUnit
+			}
+			resolved[header] = gradeFieldPrefix + element + "@" + unit
+		}
 	}
 	mp, err := BuildMappingPlan(resolved)
 	if err != nil {

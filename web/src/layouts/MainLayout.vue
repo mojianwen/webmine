@@ -64,7 +64,7 @@ async function handleLogout() {
       <Activity class="h-5 w-5 shrink-0 text-primary" />
     </template>
     <template #logo-text>
-      <span class="text-lg text-[#008B94] dark:text-cyan-300">综合管控平台</span>
+      <span class="whitespace-nowrap text-lg text-[#008B94] dark:text-cyan-300">地质工程管理系统</span>
     </template>
 
     <!-- 公司信息 + 矿山切换器（与 Logo 同区，白色胶囊与菜单选中态呼应） -->
@@ -79,67 +79,61 @@ async function handleLogout() {
           <div class="min-w-0">
             <p class="truncate text-sm font-medium">天河道云科技</p>
             <p class="truncate text-xs text-muted-foreground">
-              {{ roleLabel }} · 综合管控
+              {{ roleLabel }} · 地质工程
             </p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <div class="min-w-0 flex-1"><MineSwitcher /></div>
-          <!-- 通知中心：铃铛与矿山切换器同行。放侧栏而不是右上角，
-               是因为这一版布局内容区通栏铺满，没有顶栏可挂。 -->
-          <NotificationCenter />
-        </div>
+        <MineSwitcher />
       </div>
     </template>
 
     <RouterView :key="mineKey" />
 
-    <!-- 底部操作区：主题切换 + 用户菜单（折叠时仅显示图标） -->
-    <template #sidebar-footer="{ collapsed }">
-      <div class="flex items-center gap-2" :class="collapsed ? 'flex-col' : ''">
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="ghost"
-              :size="collapsed ? 'icon' : 'sm'"
-              class="shrink-0 gap-1 px-1.5"
-              :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
-              @click="toggle"
-            >
-              <Palette class="h-4 w-4 shrink-0" />
-              <span v-if="!collapsed" class="text-xs">背景</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ isDark ? '切换到浅色模式' : '切换到深色模式' }}</TooltipContent>
-        </Tooltip>
+    <!-- 头部栏右侧操作区：通知 / 主题切换 / 用户菜单 -->
+    <template #header-actions>
+      <NotificationCenter />
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+            :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+            @click="toggle"
+          >
+            <Palette class="h-4 w-4 shrink-0" />
+            <span class="text-xs">背景</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ isDark ? '切换到浅色模式' : '切换到深色模式' }}</TooltipContent>
+      </Tooltip>
 
-        <DropdownMenuRoot>
-          <DropdownMenuTrigger as-child>
-            <Button
-              variant="ghost"
-              :size="collapsed ? 'icon' : 'sm'"
-              class="min-w-0 gap-1 px-1.5"
-              :aria-label="`用户菜单：${session.user?.name ?? '未登录'}`"
-            >
-              <CircleUserRound class="h-4 w-4 shrink-0" />
-              <template v-if="!collapsed">
-                <span class="flex min-w-0 items-center gap-0.5">
-                  <span class="truncate">{{ session.user?.name ?? '未登录' }}</span>
-                  <ChevronsUpDown class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                </span>
-              </template>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" class="w-40">
-            <DropdownMenuItem disabled>{{ roleLabel }}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem class="text-destructive" @click="handleLogout">
-              <LogOut class="h-4 w-4" />
-              退出登录
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenuRoot>
-      </div>
+      <div class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+
+      <DropdownMenuRoot>
+        <DropdownMenuTrigger as-child>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="min-w-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+            :aria-label="`用户菜单：${session.user?.name ?? '未登录'}`"
+          >
+            <CircleUserRound class="h-4 w-4 shrink-0" />
+            <span class="flex min-w-0 items-center gap-0.5">
+              <span class="max-w-[8rem] truncate text-xs">{{ session.user?.name ?? '未登录' }}</span>
+              <ChevronsUpDown class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="w-40">
+          <DropdownMenuItem disabled>{{ roleLabel }}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem class="text-destructive" @click="handleLogout">
+            <LogOut class="h-4 w-4" />
+            退出登录
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenuRoot>
     </template>
   </BasicLayout>
 </template>

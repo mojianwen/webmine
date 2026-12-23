@@ -40,6 +40,7 @@ func Mount(svc *Service) httpx.MountFunc {
 		// 高程基准（PG-13）
 		g.GET("/vdatums", mw.RequirePerm("project:datum:read"), h.listVdatums)
 		g.POST("/vdatums", mw.RequirePerm("project:datum:create"), h.createVdatum)
+		g.POST("/vdatums/:id/actions/set-current", mw.RequirePerm("project:datum:update"), h.setCurrentVdatum)
 
 		// 单位方案与系数矩阵（PG-15）
 		g.GET("/unit-schemes", mw.RequirePerm("project:unit:read"), h.listUnitSchemes)
@@ -53,8 +54,10 @@ func Mount(svc *Service) httpx.MountFunc {
 		g.PUT("/layers/:id", mw.RequirePerm("project:layer:update"), h.updateLayer)
 		g.GET("/layer-maps", mw.RequirePerm("project:layer:read"), h.listLayerMaps)
 		g.POST("/layer-maps", mw.RequirePerm("project:layer:update"), h.saveLayerMap)
+		g.PUT("/layer-maps/:id", mw.RequirePerm("project:layer:update"), h.updateLayerMap)
 		g.GET("/levels", mw.RequirePerm("project:layer:read"), h.listLevels)
 		g.POST("/levels", mw.RequirePerm("project:layer:update"), h.createLevel)
+		g.PUT("/levels/:id", mw.RequirePerm("project:layer:update"), h.updateLevel)
 		g.GET("/code-rules", mw.RequirePerm("project:layer:read"), h.listCodeRules)
 		g.PUT("/code-rules/:id", mw.RequirePerm("project:layer:update"), h.updateCodeRule)
 	}
@@ -299,6 +302,61 @@ func (h *handler) listVdatums(c *gin.Context) {
 		return
 	}
 	h.ok(c, gin.H{"items": items})
+}
+
+func (handler *handler) setCurrentVdatum(ctx *gin.Context) {
+	id, ok := handler.bindID(ctx)
+	if !ok {
+		return
+	}
+	item, err := handler.svc.SetCurrentVdatum(ctx.Request.Context(), httpx.MineIDOf(ctx), httpx.UserIDOf(ctx), id)
+	if err != nil {
+		handler.fail(ctx, err)
+		return
+	}
+	handler.ok(ctx, item)
+}
+
+func (handler *handler) updateLayerMap(ctx *gin.Context) {
+	id, ok := handler.bindID(ctx)
+	if !ok {
+		return
+	}
+	var input struct {
+		LayerMapInput
+		Version *int `json:"version" binding:"required"`
+	}
+	if err := ctx.ShouldBindJSON(&input); err != nil {
+		handler.fail(ctx, errBadParam("请检查映射参数：%v", err))
+		return
+	}
+	item, err := handler.svc.UpdateLayerMap(ctx.Request.Context(), httpx.MineIDOf(ctx), id, *input.Version, input.LayerMapInput)
+	if err != nil {
+		handler.fail(ctx, err)
+		return
+	}
+	handler.ok(ctx, item)
+}
+
+func (handler *handler) updateLevel(ctx *gin.Context) {
+	id, ok := handler.bindID(ctx)
+	if !ok {
+		return
+	}
+	var input struct {
+		LevelInput
+		Version *int `json:"version" binding:"required"`
+	}
+	if err := ctx.ShouldBindJSON(&input); err != nil {
+		handler.fail(ctx, errBadParam("请检查中段参数：%v", err))
+		return
+	}
+	item, err := handler.svc.UpdateLevel(ctx.Request.Context(), httpx.MineIDOf(ctx), id, *input.Version, input.LevelInput)
+	if err != nil {
+		handler.fail(ctx, err)
+		return
+	}
+	handler.ok(ctx, item)
 }
 
 // createVdatum POST /vdatums（API-047）。

@@ -263,7 +263,13 @@ type QuantityRow struct {
 func (r *Repo) ListQuantities(
 	ctx context.Context, mineID int64, period string, limit, offset int,
 ) ([]QuantityRow, int, error) {
-	where := ` WHERE q.mine_id = ?`
+	// 指向已软删实体的行不出现（2026-12-05）：实体重建后旧台账行若还在，
+	// 报表会把同一段巷道按"旧实体 + 新实体"算两遍。写入侧已经在
+	// SupersedeByTraverse 里一并清理，这里再兜一层——别的路径（手工 SQL、
+	// 旧版本遗留数据）留下的孤儿行同样不该进报表。solid_id 为 NULL 的行
+	// （断面面积法）照常保留。
+	where := ` WHERE q.mine_id = ? AND NOT EXISTS (
+		SELECT 1 FROM sur_solid sx WHERE sx.id = q.solid_id AND sx.deleted_at IS NOT NULL)`
 	args := []any{mineID}
 	if period != "" {
 		where += ` AND q.period = ?`

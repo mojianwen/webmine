@@ -40,6 +40,8 @@ vendor/
 
 # 浏览器自动化临时文件
 .playwright-cli/
+/web/playwright-report/
+/web/test-results/
 # 临时验收实例的配置（含数据库连接串，不入库）
 .tmp-verify/
 err.yaml

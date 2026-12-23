@@ -53,8 +53,7 @@ func TinPrismVolume(verts [][3]float64, faces [][3]uint32, rings [][]Point2D, lo
 		zlB, okB := lower(b[0], b[1])
 		zlC, okC := lower(c[0], c[1])
 		if !okA || !okB || !okC {
-			// 下期在这一带没有面（洞或边界外）：整块跳过并计数，不静默当 0。
-			st.SkippedCells++
+			integrateClippedFace(&st, a, b, c, rings, lower, minThickness)
 			continue
 		}
 
@@ -64,6 +63,63 @@ func TinPrismVolume(verts [][3]float64, faces [][3]uint32, rings [][]Point2D, lo
 
 	st.NetVolume = st.ClipVolume - st.FillVolume
 	return st, nil
+}
+
+func integrateClippedFace(stats *VolumeStats, first, second, third [3]float64, rings [][]Point2D, lower SampleFunc, minThickness float64) {
+	vertices := [3]Point2D{{E: first[0], N: first[1]}, {E: second[0], N: second[1]}, {E: third[0], N: third[1]}}
+	cross := func(start, end, point Point2D) float64 {
+		return (end.E-start.E)*(point.N-start.N) - (end.N-start.N)*(point.E-start.E)
+	}
+	orientation := cross(vertices[0], vertices[1], vertices[2])
+	if math.Abs(orientation) < 1e-9 {
+		return
+	}
+	var area, volume float64
+	for index, ring := range rings {
+		polygon := ring
+		for edge, start := range vertices {
+			end := vertices[(edge+1)%3]
+			polygon = clipHalfPlane(polygon, func(point Point2D) bool {
+				return cross(start, end, point)*orientation >= 0
+			}, func(from, to Point2D) Point2D {
+				left, right := cross(start, end, from), cross(start, end, to)
+				ratio := left / (left - right)
+				return Point2D{E: from.E + ratio*(to.E-from.E), N: from.N + ratio*(to.N-from.N)}
+			})
+		}
+		if len(polygon) < 3 {
+			continue
+		}
+		var signedArea, signedVolume float64
+		for vertex := 2; vertex < len(polygon); vertex++ {
+			triangle := [3]Point2D{polygon[0], polygon[vertex-1], polygon[vertex]}
+			weight := cross(triangle[0], triangle[1], triangle[2]) / 2
+			if math.Abs(weight) <= 1e-9 {
+				continue
+			}
+			var sum float64
+			for _, point := range triangle {
+				upperZ, upperOK := barycentricZ(first, second, third, point.E, point.N)
+				lowerZ, lowerOK := lower(point.E, point.N)
+				if !upperOK || !lowerOK {
+					stats.SkippedCells++
+					return
+				}
+				sum += upperZ - lowerZ
+			}
+			signedArea += weight
+			signedVolume += weight * sum / 3
+		}
+		if (signedArea < 0) != (index > 0) {
+			signedArea, signedVolume = -signedArea, -signedVolume
+		}
+		area += signedArea
+		volume += signedVolume
+	}
+	if area > 1e-9 {
+		mean := volume / area
+		stats.addPrism(area, mean, mean, mean, minThickness)
+	}
 }
 
 // integrateTri 对三角形（或它的子三角形）做"整块计入 / 丢弃 / 继续细分"三选一。

@@ -287,6 +287,20 @@ func writeBody(f *excelize.File, sheet string, in RenderInput) error {
 		row++
 	}
 	row = writeSummary(f, sheet, in, row, cellStyle)
+	for key, addr := range in.HeaderCells {
+		if in.HeaderVals[key] == "" || (key == "footer" && len(in.TemplateXLSX) == 0) {
+			continue
+		}
+		col, target, err := splitCell(addr)
+		if err != nil || target < in.Mapping.RowStart || target > row+1 {
+			continue
+		}
+		for _, cell := range in.Mapping.Cells {
+			if cell.Col == col {
+				return errs.New(errs.CodeTplMissingCol, fmt.Sprintf("模板固定字段 %s 的位置 %s 与报表输出区域冲突，请调整模板", key, addr))
+			}
+		}
+	}
 	if strings.TrimSpace(in.FooterText) != "" {
 		row++
 		first := cellName(in.Mapping.Cells[0].Col, row)
@@ -427,7 +441,10 @@ func writeSummary(f *excelize.File, sheet string, in RenderInput, row int, style
 				_ = f.SetCellStyle(sheet, cellName(labelCell, row), cellName(labelCell, row), bold)
 			}
 			for _, s := range sums {
-				total := sumField(groups[k], s.field.Key)
+				total, present := sumField(groups[k], s.field.Key)
+				if !present {
+					continue
+				}
 				addr := s.cell + strconv.Itoa(row)
 				_ = f.SetCellValue(sheet, addr, total)
 				if st := style("numeric"); st > 0 {
@@ -443,7 +460,10 @@ func writeSummary(f *excelize.File, sheet string, in RenderInput, row int, style
 		_ = f.SetCellStyle(sheet, cellName(labelCell, row), cellName(labelCell, row), bold)
 	}
 	for _, s := range sums {
-		total := sumField(in.Rows, s.field.Key)
+		total, present := sumField(in.Rows, s.field.Key)
+		if !present {
+			continue
+		}
 		addr := s.cell + strconv.Itoa(row)
 		_ = f.SetCellValue(sheet, addr, total)
 		if st := style("numeric"); st > 0 {
@@ -466,8 +486,9 @@ func groupRows(rows []DataRow, key string) map[string][]DataRow {
 //
 // 解析失败按 0 计：能走到这里说明该值已通过 80002 校验（或属于未列出的问题），
 // 让整张小计变成 NaN 比少算一行更糟——报表里出现 NaN，用户会认为整个系统坏了。
-func sumField(rows []DataRow, key string) float64 {
+func sumField(rows []DataRow, key string) (float64, bool) {
 	var total float64
+	present := false
 	for _, r := range rows {
 		v := strings.TrimSpace(r[key])
 		if v == "" {
@@ -475,9 +496,10 @@ func sumField(rows []DataRow, key string) float64 {
 		}
 		if n, err := strconv.ParseFloat(v, 64); err == nil {
 			total += n
+			present = true
 		}
 	}
-	return total
+	return total, present
 }
 
 // dimFieldKey 汇总维度 → 字段键。
@@ -503,6 +525,9 @@ func dimFieldKey(by string) string {
 func finishSheet(f *excelize.File, sheet string, in RenderInput) error {
 	// 表头字段（客户模板靠它把"矿山名/报表名/口径"填进表样预留的格子里）。
 	for key, val := range in.HeaderVals {
+		if key == "footer" && len(in.TemplateXLSX) == 0 {
+			continue
+		}
 		addr := in.HeaderCells[key]
 		if addr == "" || strings.TrimSpace(val) == "" {
 			continue

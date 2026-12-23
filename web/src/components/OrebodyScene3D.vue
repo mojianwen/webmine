@@ -128,7 +128,7 @@ const notices = computed(() => {
   if (s.holeSkipped) out.push(`${s.holeSkipped} 个钻孔没有孔口坐标、或不在本块段范围内，未画`)
   if (s.unlocatedCount) out.push(`${s.unlocatedCount} 块没有高程（未回填底板、也没挂中段），只画虚线轮廓、不摆三维体`)
   if (s.invalidCount) out.push(`${s.invalidCount} 块的计算结果已失格（图形改过），按灰色显示，不进吨位`)
-  if (s.outlineOnlyCount) out.push(`${s.outlineOnlyCount} 块还没算过厚度，只画了虚线轮廓`)
+  if (s.missingThicknessCount) out.push(`${s.missingThicknessCount} 块缺少有效厚度，只画了虚线轮廓`)
   if (s.overlapPairCount) out.push(`${s.overlapPairCount} 对块段边界重叠，吨位可能重复计算`)
   if (mode.value === 'grade' && !element.value) out.push('当前没有可着色的元素（块段都还没算过品位），已退回类别配色')
   // 平滑必须说明白：这是渲染层的示意曲面。

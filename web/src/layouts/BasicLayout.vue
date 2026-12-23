@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, useSlots, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, PanelLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, PanelLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { cn } from '@mo/components/lib/utils'
 
 /**
  * 基础布局（参考后台管理范式）：
- * - 桌面端（≥1024px）：左侧固定侧栏（可折叠），内容区通栏铺满
+ * - 桌面端（≥1024px）：左侧固定侧栏（可折叠），内容区顶部带吸顶头部栏
+ *   （左侧折叠按钮 + 面包屑，右侧 header-actions 插槽）
  * - 移动端（<1024px）：侧栏变抽屉（遮罩点击关闭），内容区顶部显示移动端顶栏
- * - 侧栏结构：Logo / 公司信息卡（插槽）/ 分组菜单 / 底部操作区（插槽）
+ * - 侧栏结构：Logo / 公司信息卡（插槽）/ 分组菜单 / 底部操作区（插槽，按需渲染）
  */
 export interface MenuItem {
   title: string
@@ -21,6 +22,8 @@ export interface MenuItem {
 
 export interface MenuGroup {
   label?: string
+  /** 分组（目录）图标：由应用层菜单配置传入，仅分组标题显示 */
+  icon?: Component
   items: MenuItem[]
 }
 
@@ -30,6 +33,7 @@ const props = defineProps<{
 
 const route = useRoute()
 const collapsed = ref(false)
+const slots = useSlots()
 
 // ===== 响应式：窄屏抽屉模式 =====
 const mql = window.matchMedia('(max-width: 1023px)')
@@ -53,6 +57,19 @@ watch(
 function isActive(path: string) {
   return route.path === path || (path !== '/' && route.path.startsWith(path))
 }
+
+// ===== 头部栏面包屑 =====
+/**
+ * 从菜单数据推导当前页面位置（分组 → 标题），不引入新的数据源。
+ * 找不到激活菜单项（如门户页路径不在菜单里）时回退显示平台名。
+ */
+const crumb = computed(() => {
+  for (const g of props.menuGroups) {
+    const m = g.items.find((m) => isActive(m.path))
+    if (m) return { group: g.label, title: m.title }
+  }
+  return null
+})
 
 // ===== 分组折叠 =====
 /**
@@ -120,7 +137,7 @@ watch(
 
 const asideCls = computed(() =>
   cn(
-    'fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-[#E8F6FF] transition-all dark:bg-card',
+    'fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-[#D6EDFA] transition-all dark:bg-card',
     'lg:translate-x-0',
     isMobile.value
       ? drawerOpen.value
@@ -132,10 +149,14 @@ const asideCls = computed(() =>
   ),
 )
 
-// 内容区：桌面端 ml-60/ml-16（侧栏宽 + 20px 间距 p-5）；移动端 ml-0 顶栏替代
+// 内容区：桌面端 ml-60/ml-16（侧栏宽 + 边距 p-2.5）；移动端 ml-0 顶栏替代。
+// flex-col 是「页面撑满」的关键：内容包一层 flex-1，让 h-full 类页面
+// （表格/图纸/三维）拿到确定的视口剩余高度参照，不再缩成内容高。
 const mainCls = computed(() =>
   cn(
-    'min-h-screen min-w-0 flex-1 space-y-5 p-5 transition-all',
+    // lg:h-screen：桌面端锁一屏，让下游 h-full 页面拿到确定高度参照（不再依赖 min-h 的不定高度）；
+    // 超高内容自然溢出 main，由文档滚动兜底，长页面行为不变。
+    'flex min-h-screen min-w-0 flex-1 flex-col space-y-2.5 p-2.5 pb-0 transition-all lg:h-screen',
     isMobile.value ? 'ml-0 pt-0' : collapsed.value ? 'ml-16' : 'ml-60',
   ),
 )
@@ -165,93 +186,118 @@ const mainCls = computed(() =>
       </div>
 
       <!-- 分组菜单 -->
-      <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-3" aria-label="主导航">
+      <nav class="slim-scroll flex-1 space-y-4 overflow-y-auto px-3 py-3" aria-label="主导航">
         <div v-for="(group, gi) in menuGroups" :key="group.label ?? gi">
           <button
             v-if="group.label && !compactSidebar"
             type="button"
-            class="mb-1 flex w-full items-center gap-1 rounded px-2 py-1 text-xs font-medium text-muted-foreground/70 transition-colors hover:bg-background/70 hover:text-foreground"
+            class="mb-1.5 flex w-full items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold tracking-widest text-slate-400 transition-colors hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
             :aria-expanded="!isGroupCollapsed(group.label)"
             :aria-controls="`menu-group-${gi}`"
             :title="isGroupCollapsed(group.label) ? `展开「${group.label}」` : `收起「${group.label}」`"
             @click="toggleGroup(group.label)"
           >
             <ChevronDown
-              class="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+              class="h-3 w-3 shrink-0 transition-transform duration-200"
               :class="isGroupCollapsed(group.label) ? '-rotate-90' : ''"
             />
+            <!-- 目录图标：分组级一个，菜单项不再重复显示 -->
+            <component
+              :is="group.icon"
+              v-if="group.icon"
+              class="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500"
+            />
             <span class="truncate">{{ group.label }}</span>
-            <span class="ml-auto shrink-0 tabular-nums text-[10px] opacity-60">
-              {{ group.items.length }}
-            </span>
           </button>
           <!-- 侧栏整体收起时没有可点的标题，分组状态一律按展开处理 -->
           <p
             v-else-if="group.label"
-            class="mb-1 px-2 text-xs font-medium text-muted-foreground/70"
+            class="mb-1 px-2 text-[11px] font-semibold tracking-widest text-slate-400 dark:text-slate-500"
           >
             {{ group.label }}
           </p>
-          <div v-show="!isGroupCollapsed(group.label)" :id="`menu-group-${gi}`" class="space-y-1">
+          <div v-show="!isGroupCollapsed(group.label)" :id="`menu-group-${gi}`" class="space-y-0.5">
             <RouterLink
               v-for="m in group.items"
               :key="m.path"
               :to="m.path"
-              :title="collapsed && !isMobile ? m.title : undefined"
+              :title="compactSidebar ? m.title : undefined"
               :class="
                 cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all active:scale-[0.98]',
+                  'group relative flex items-center rounded-lg text-sm transition-all active:scale-[0.98]',
+                  // 展开态不显示菜单项图标，文字与目录标题文字对齐；折叠态（图标条）居中只显示图标
+                  compactSidebar ? 'h-9 justify-center px-2' : 'py-2 pl-10 pr-3',
                   isActive(m.path)
-                    ? 'bg-white font-medium text-primary shadow-sm dark:bg-muted'
-                    : 'text-slate-700 hover:bg-background/70 hover:text-foreground dark:text-slate-300',
+                    ? 'bg-white font-medium text-primary shadow-sm ring-1 ring-slate-900/5 dark:bg-muted dark:ring-white/10'
+                    : 'text-slate-600 hover:bg-white/70 hover:text-foreground hover:shadow-sm dark:text-slate-300 dark:hover:bg-muted/60',
                 )
               "
               :aria-current="isActive(m.path) ? 'page' : undefined"
             >
-              <component :is="m.icon" v-if="m.icon" class="h-4 w-4 shrink-0" />
+              <!-- 选中指示条：左侧 3px 圆角竖条 -->
+              <span
+                v-if="isActive(m.path)"
+                class="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
+                aria-hidden="true"
+              />
+              <component
+                :is="m.icon"
+                v-if="m.icon && compactSidebar"
+                class="h-4 w-4 shrink-0"
+                :class="
+                  isActive(m.path)
+                    ? 'text-primary'
+                    : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'
+                "
+              />
               <span v-if="!collapsed || isMobile" class="truncate">{{ m.title }}</span>
             </RouterLink>
           </div>
         </div>
       </nav>
 
-      <!-- 底部操作区：分隔线左右各留 5px，应用注入（主题切换 / 用户菜单）与折叠按钮同行 -->
-      <div class="shrink-0">
+      <!-- 底部操作区：仅当应用层注入了内容时才渲染（折叠按钮已上移至头部栏左侧） -->
+      <div v-if="slots['sidebar-footer']" class="shrink-0">
         <div class="mx-[5px] h-px bg-slate-400/70 dark:bg-slate-600" />
-        <div
-          class="flex items-center px-2 py-3"
-          :class="collapsed && !isMobile ? 'flex-col gap-2' : 'justify-between gap-1'"
-        >
-          <div
-            class="flex min-w-0 items-center"
-            :class="collapsed && !isMobile ? 'flex-col gap-2' : 'flex-1 gap-1'"
-          >
-            <slot name="sidebar-footer" :collapsed="collapsed && !isMobile" />
-          </div>
-          <button
-            v-if="!isMobile"
-            class="flex h-9 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground"
-            :class="collapsed ? 'w-9' : ''"
-            :aria-label="collapsed ? '展开' : '折叠'"
-            :title="collapsed ? '展开' : '折叠'"
-            @click="collapsed = !collapsed"
-          >
-            <PanelLeftOpen v-if="collapsed" class="h-4 w-4" />
-            <template v-else>
-              <PanelLeftClose class="h-4 w-4" />
-              <span class="text-xs">折叠</span>
-            </template>
-          </button>
+        <div class="flex items-center px-2 py-3">
+          <slot name="sidebar-footer" :collapsed="collapsed && !isMobile" />
         </div>
       </div>
     </aside>
 
     <!-- ===== 内容区：通栏铺满（移动端顶部带导航条） ===== -->
     <main :class="mainCls">
+      <!-- 桌面端头部栏：折叠按钮 + 面包屑 + 右侧操作区（通知 / 主题 / 用户由应用层注入） -->
+      <div
+        v-if="!isMobile"
+        class="sticky top-0 z-20 -mx-2.5 -mt-2.5 flex h-[46px] shrink-0 items-center gap-2 border-b border-border bg-white px-2.5 dark:bg-card"
+      >
+        <button
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          :aria-label="collapsed ? '展开' : '折叠'"
+          :title="collapsed ? '展开' : '折叠'"
+          @click="collapsed = !collapsed"
+        >
+          <PanelLeftOpen v-if="collapsed" class="h-4.5 w-4.5" />
+          <PanelLeftClose v-else class="h-4.5 w-4.5" />
+        </button>
+        <nav class="flex min-w-0 items-center gap-1.5 text-base" aria-label="页面位置">
+          <template v-if="crumb">
+            <span v-if="crumb.group" class="truncate text-muted-foreground">{{ crumb.group }}</span>
+            <ChevronRight v-if="crumb.group" class="h-4 w-4 shrink-0 text-muted-foreground/60" />
+            <span class="truncate font-medium">{{ crumb.title }}</span>
+          </template>
+          <span v-else class="truncate font-semibold"><slot name="logo-text" /></span>
+        </nav>
+        <div class="ml-auto flex shrink-0 items-center gap-1.5">
+          <slot name="header-actions" />
+        </div>
+      </div>
+
       <!-- 移动端顶栏 -->
       <div
         v-if="isMobile"
-        class="sticky top-0 z-20 -mx-5 -mt-5 mb-5 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur"
+        class="sticky top-0 z-20 -mx-2.5 -mt-2.5 mb-5 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur"
       >
         <button
           class="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -263,7 +309,33 @@ const mainCls = computed(() =>
         <span class="truncate font-semibold"><slot name="logo-text" /></span>
       </div>
 
-      <slot />
+      <!-- 撑满包裹层：占满头部栏以下剩余视口高度，作为页面根的 h-full 高度参照 -->
+      <!-- min-h-0：解除 flex 项的内容最小高度，锁一屏后 h-full 链路才有确定高度 -->
+      <div class="flex-1 lg:min-h-0">
+        <slot />
+      </div>
     </main>
   </div>
 </template>
+
+<style scoped>
+/* 侧栏菜单滚动条弱化：细滑块 + 透明轨道，Windows 下不再出现粗滚动条抢视线 */
+.slim-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.16) transparent;
+}
+.slim-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(148 163 184 / 0.16);
+}
+.slim-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(100 116 139 / 0.3);
+}
+</style>

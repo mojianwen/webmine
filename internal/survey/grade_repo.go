@@ -13,6 +13,7 @@ import (
 
 // GradeLineRow sur_grade_line 的一行。
 type GradeLineRow struct {
+	DetailSnapshot []byte   `gorm:"column:detail_snapshot"`
 	ID             int64    `gorm:"column:id"`
 	TunnelID       int64    `gorm:"column:tunnel_id"`
 	Code           string   `gorm:"column:code"`
@@ -43,10 +44,11 @@ type GradeLineRow struct {
 func (r *Repo) UpsertGradeLine(ctx context.Context, tx *gorm.DB, mineID, userID int64, g *GradeLineRow) error {
 	const q = `INSERT INTO sur_grade_line AS gl
 		(mine_id, tunnel_id, code, geom, extend_start, extend_end, densify_dist,
-		 avg_slope, max_slope, slope_direction, is_monotonic, created_by)
-		VALUES (?, ?, ?, ST_GeomFromText(?, 0), ?, ?, ?, ?, ?, ?, ?, ?)
+		 avg_slope, max_slope, slope_direction, is_monotonic, created_by, detail_snapshot)
+		VALUES (?, ?, ?, ST_GeomFromText(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
 		ON CONFLICT (tunnel_id, code) WHERE deleted_at IS NULL DO UPDATE SET
 		    geom            = EXCLUDED.geom,
+		    detail_snapshot = EXCLUDED.detail_snapshot,
 		    extend_start    = EXCLUDED.extend_start,
 		    extend_end      = EXCLUDED.extend_end,
 		    densify_dist    = EXCLUDED.densify_dist,
@@ -64,7 +66,7 @@ func (r *Repo) UpsertGradeLine(ctx context.Context, tx *gorm.DB, mineID, userID 
 	err := r.conn(tx).WithContext(ctx).Raw(q,
 		mineID, g.TunnelID, g.Code, g.GeomWKT,
 		g.ExtendStart, g.ExtendEnd, g.DensifyDist,
-		g.AvgSlope, g.MaxSlope, g.SlopeDirection, g.IsMonotonic, userID,
+		g.AvgSlope, g.MaxSlope, g.SlopeDirection, g.IsMonotonic, userID, g.DetailSnapshot,
 	).Scan(&out).Error
 	if err != nil {
 		return err
@@ -79,7 +81,8 @@ func (r *Repo) ListGradeLines(ctx context.Context, mineID, tunnelID int64, limit
 		limit = 200
 	}
 	const q = `SELECT gl.id, gl.tunnel_id, gl.code,
-		       COALESCE(ST_AsText(gl.geom), '') AS geom_wkt,
+		       gl.detail_snapshot,
+		       CASE WHEN gl.detail_snapshot IS NULL THEN ST_AsText(gl.geom) ELSE '' END AS geom_wkt,
 		       gl.extend_start, gl.extend_end, gl.densify_dist,
 		       gl.avg_slope, gl.max_slope, gl.slope_direction, gl.is_monotonic,
 		       COALESCE(ST_NPoints(gl.geom), 0) AS point_count,

@@ -351,12 +351,23 @@ async function groupM1() {
   // M1-09 高程基准
   {
     const r = await api('GET', '/vdatums')
-    chk('M1', 'TC-M1-09', '高程基准列表', r.status === 200, { status: r.status }, 'P1')
+    const datums = r.data?.items
+    if (r.status !== 200 || !Array.isArray(datums) || datums.length < 3 || datums.filter(row => row.isCurrent === true).length !== 1) {
+      bad('M1', 'TC-M1-09', '至少三条高程基准且当前项唯一', { status: r.status, count: datums?.length }, 'P1')
+    } else {
+      man('M1', 'TC-M1-09', '待验证切换既有基准、刷新后当前唯一以及原项目绑定不变', 'P1')
+    }
   }
   // M1-10 图层与工程号
   {
     const r = await api('GET', '/layers')
-    chk('M1', 'TC-M1-10', '图层列表', r.status === 200, { status: r.status }, 'P2')
+    const responses = [r, ...await Promise.all(['/layer-maps', '/levels', '/code-rules'].map(path => api('GET', path)))]
+    const counts = responses.map(response => response.status === 200 && Array.isArray(response.data?.items) ? response.data.items.length : -1)
+    if (counts.some(count => count <= 0) || !responses[3].data.items.some(rule => rule.ruleType === 'project_no' && rule.template?.includes('{seq}'))) {
+      bad('M1', 'TC-M1-10', '图层、映射、中段和工程号规则必须可读且有可验数据', { counts }, 'P2')
+    } else {
+      man('M1', 'TC-M1-10', '待在独立库编辑图层映射、中段及编号规则，回读并核对生成工程号', 'P2')
+    }
   }
   // M1-11 单位方案
   {

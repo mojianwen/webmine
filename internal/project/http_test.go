@@ -34,6 +34,7 @@ var designRoutes = []struct {
 	{"POST", "/api/v1/crs/actions/compare", "project:crs:read", "API-045"},
 	{"GET", "/api/v1/vdatums", "project:datum:read", "API-046"},
 	{"POST", "/api/v1/vdatums", "project:datum:create", "API-047"},
+	{"POST", "/api/v1/vdatums/:id/actions/set-current", "project:datum:update", "API-047a"},
 	{"GET", "/api/v1/unit-schemes", "project:unit:read", "API-048"},
 	{"POST", "/api/v1/unit-schemes", "project:unit:create", "API-049"},
 	{"POST", "/api/v1/unit-schemes/:id/actions/new-version", "project:unit:update", "API-050"},
@@ -43,8 +44,10 @@ var designRoutes = []struct {
 	{"PUT", "/api/v1/layers/:id", "project:layer:update", "API-054"},
 	{"GET", "/api/v1/layer-maps", "project:layer:read", "API-055"},
 	{"POST", "/api/v1/layer-maps", "project:layer:update", "API-056"},
+	{"PUT", "/api/v1/layer-maps/:id", "project:layer:update", "API-056a"},
 	{"GET", "/api/v1/levels", "project:layer:read", "API-057"},
 	{"POST", "/api/v1/levels", "project:layer:update", "API-058"},
+	{"PUT", "/api/v1/levels/:id", "project:layer:update", "API-058a"},
 	{"GET", "/api/v1/code-rules", "project:layer:read", "API-059"},
 	{"PUT", "/api/v1/code-rules/:id", "project:layer:update", "API-060"},
 }

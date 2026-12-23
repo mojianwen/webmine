@@ -356,7 +356,10 @@ const EXIT_STATUS_LABEL: Record<string, string> = {
 /** 判定依据的一行摘要。空值不能显示成 0——0 m 和"没量"是两件事。 */
 function basisText(x: ExitView): string {
   const bits: string[] = []
-  if (x.distance !== undefined) bits.push(`距中线 ${x.distance.toFixed(3)} m`)
+  // 沿走向偏离才是判据；断面形心偏心（拱形断面 0.8 m 量级）单独给，
+  // 不能合成一个数——合成之后拱巷端头看起来"距中线 0.829 m"，像坏了。
+  if (x.distance !== undefined) bits.push(`沿走向偏离 ${x.distance.toFixed(3)} m`)
+  if (x.offset !== undefined && x.offset > 1e-6) bits.push(`断面偏心 ${x.offset.toFixed(3)} m`)
   if (x.angleDeg !== undefined) bits.push(`夹角 ${x.angleDeg.toFixed(1)}°`)
   if (x.edgeCount !== undefined) bits.push(`${x.edgeCount} 条边`)
   return bits.length > 0 ? bits.join(' · ') : '—'

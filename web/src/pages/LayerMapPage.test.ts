@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   createLayerApi: vi.fn(),
   updateLayerApi: vi.fn(),
   createLevelApi: vi.fn(),
+  updateLevelApi: vi.fn(),
+  updateLayerMapApi: vi.fn(),
   saveLayerMapApi: vi.fn(),
   updateCodeRuleApi: vi.fn(),
   myMinesApi: vi.fn(),
@@ -33,6 +35,8 @@ vi.mock('../api/project', () => ({
   createLayerApi: api.createLayerApi,
   updateLayerApi: api.updateLayerApi,
   createLevelApi: api.createLevelApi,
+  updateLevelApi: api.updateLevelApi,
+  updateLayerMapApi: api.updateLayerMapApi,
   saveLayerMapApi: api.saveLayerMapApi,
   updateCodeRuleApi: api.updateCodeRuleApi,
 }))
@@ -71,7 +75,7 @@ function level(over: Record<string, unknown> = {}) {
     code: 'L1400',
     name: '1400 中段',
     elevation: 1400,
-    levelType: 'production',
+    levelType: 'level',
     sortNo: 1,
     isActive: true,
     version: 1,
@@ -116,11 +120,25 @@ beforeEach(() => {
 })
 
 describe('LayerMapPage 满屏布局', () => {
+  it('中段和映射提供已有记录编辑入口', async () => {
+    api.listLayerMapsApi.mockResolvedValue({ items: [{ id: 7, code: 'CAD', name: '测试', direction: 'in', srcLayer: 'SUR', layerId: 1, unitScale: 1, version: 2 }] })
+    const wrapper = await mountPage()
+    for (const label of ['中段', '图层映射']) {
+      const tab = wrapper.findAll('[role="tab"]').find(item => item.text().includes(label))!
+      await tab.trigger('mousedown', { button: 0 })
+      await tab.trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('button').some(item => item.attributes('aria-label')?.startsWith(`编辑${label}`))).toBe(true)
+    }
+    wrapper.unmount()
+  })
+
   it('页面根节点锁一屏高度（桌面端），移动端不锁', async () => {
     const wrapper = await mountPage()
+    // 2026-11 UI 精装：高度参照从 100dvh 硬算改为布局层撑满包裹块的 h-full
     const roots = wrapper
       .findAll('*')
-      .filter((el) => (el.element.getAttribute('class') ?? '').includes('lg:h-[calc(100dvh-2.5rem)]'))
+      .filter((el) => (el.element.getAttribute('class') ?? '').includes('lg:h-full'))
 
     expect(roots).toHaveLength(1)
     expect(roots[0].classes()).toContain('flex-col')

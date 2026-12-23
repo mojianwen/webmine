@@ -16,6 +16,7 @@ import { ApiError } from '../api/request'
  *   ⑤ 任务失败带着 80003 时要把"去改数据"的指引显示出来，而不只是"任务失败"。
  */
 const api = vi.hoisted(() => ({
+  hasPermission: vi.fn(),
   previewDrawingApi: vi.fn(),
   listDrawingsApi: vi.fn(),
   exportDrawingApi: vi.fn(),
@@ -55,7 +56,7 @@ vi.mock('../api/system', () => ({
 }))
 
 vi.mock('../stores/session', () => ({
-  hasPermission: () => true,
+  hasPermission: api.hasPermission,
   isLoggedIn: { value: true },
   session: { value: null },
   restoreSession: vi.fn(),
@@ -163,6 +164,7 @@ async function mountPage(path = '/drawing/preview?drawingId=9') {
 }
 
 beforeEach(() => {
+  api.hasPermission.mockReturnValue(true)
   vi.clearAllMocks()
   api.myMinesApi.mockResolvedValue({ items: [1] })
   api.listDrawingsApi.mockResolvedValue([drawing()])
@@ -171,6 +173,17 @@ beforeEach(() => {
 })
 
 describe('PG-66 图纸预览与导出', () => {
+  it('预览权限不等于正式出图权限', async () => {
+    api.hasPermission.mockImplementation((code: string) => code !== 'output:drawing:export')
+    const { wrapper } = await mountPage()
+    expect(api.previewDrawingApi).toHaveBeenCalledOnce()
+    const button = buttonByText(wrapper, '导出 DXF')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('没有图纸导出权限')
+    await button.trigger('click')
+    expect(api.exportDrawingApi).not.toHaveBeenCalled()
+  })
+
   it('地址栏带 drawingId 时直接画那张图，折线只画一遍', async () => {
     const { wrapper } = await mountPage()
     expect(api.previewDrawingApi).toHaveBeenCalledWith(1, 9)

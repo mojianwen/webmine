@@ -10,13 +10,114 @@ package reserve
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
 	"gorm.io/gorm"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
+	"github.com/daoyuntech/webmine/internal/kernel/scope"
+	"github.com/daoyuntech/webmine/internal/platform/task"
 )
+
+func TestIntegrationBlockTaskCompleted(test *testing.T) {
+	db := openTestDB(test)
+	fixture := newBlockFixture(test, db)
+	var userID int64
+	if err := db.Raw(`INSERT INTO sys_user (tenant_id, username, display_name, password_hash)
+		SELECT tenant_id, 'test-block-' || id, 'test', 'x' FROM sys_mine WHERE id=? RETURNING id`, fixture.mineID).Row().Scan(&userID); err != nil {
+		test.Fatal(err)
+	}
+	test.Cleanup(func() {
+		db.Exec(`DELETE FROM sys_task WHERE user_id=?`, userID)
+		db.Exec(`DELETE FROM sys_user WHERE id=?`, userID)
+	})
+	ctx := scope.WithUser(scope.WithMine(context.Background(), fixture.mineID), userID)
+	tasks := task.NewService(task.NewRepo(db))
+	fixture.svc.WithTask(tasks)
+	blocks, err := fixture.svc.Divide(ctx, fixture.mineID, userID, fixture.divideInput(false))
+	if err != nil {
+		test.Fatal(err)
+	}
+	result, err := fixture.svc.CalcBlocks(ctx, fixture.mineID, userID, fixture.calcInput(blocks.BlockIDs))
+	if err != nil {
+		test.Fatal(err)
+	}
+	view, err := tasks.Get(ctx, fixture.mineID, result.TaskID)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var ref task.Result
+	if view.Status != task.StatusSucceeded || view.Progress != 100 || view.FinishedAt == nil || json.Unmarshal(view.ResultRef, &ref) != nil || ref.ID == nil || *ref.ID != result.ChainID {
+		test.Fatalf("status=%s progress=%d result=%s", view.Status, view.Progress, view.ResultRef)
+	}
+}
+
+func TestIntegrationBlockNormalProjection(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	fixture := newBlockFixture(t, db)
+	division := fixture.divideInput(false)
+	division.OreDip = 20
+	blocks, err := fixture.svc.Divide(ctx, fixture.mineID, 1, division)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := fixture.calcInput(blocks.BlockIDs)
+	input.OreDip = 20
+	if err := db.Exec(`UPDATE geo_hole SET hole_type='inclined', dip=-55, azimuth=90 WHERE mine_id=?`, fixture.mineID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.svc.CalcBlocks(ctx, fixture.mineID, 1, input); err == nil || !strings.Contains(err.Error(), "矿体倾向") {
+		t.Fatalf("missing direction: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"oreDipDirection":90}`), &input); err != nil {
+		t.Fatal(err)
+	}
+	for _, angle := range []float64{55, 79.9, 80, 90} {
+		if err := db.Exec(`UPDATE geo_hole SET hole_type='inclined', dip=?, azimuth=90 WHERE mine_id=?`, -angle, fixture.mineID).Error; err != nil {
+			t.Fatal(err)
+		}
+		result, err := fixture.svc.CalcBlocks(ctx, fixture.mineID, 1, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		actual := result.Items[0]
+		expected := 400 * math.Sin((angle-20)*math.Pi/180) / math.Cos(20*math.Pi/180)
+		t.Logf("dip=%.1f volume=%.6f reference=%.6f", angle, actual.Volume, expected)
+		if math.Abs(actual.Volume-expected) > 0.001 || math.Abs(actual.Tonnage-expected*2.7) > 0.001 || math.Abs(actual.MetalMass["Au"]-expected*2.7*0.0035) > 0.001 {
+			t.Errorf("dip=%.1f: volume=%g tonnage=%g metal=%v", angle, actual.Volume, actual.Tonnage, actual.MetalMass)
+		}
+	}
+}
+
+func TestBlockMeasuredOrientation(t *testing.T) {
+	block := &BlockView{}
+	block.BlockNo = "B-01"
+	dip, azimuth, direction := -70.0, 180.0, 0.0
+	segment := &SegmentThick{SegLength: 4, HoleDip: &dip, HoleAzimuth: &azimuth}
+	input := &BlockCalcInput{OreDip: 20, OreDipDirection: &direction}
+	for _, source := range []string{ThicknessSourceMeasuredAvg, ThicknessSourceDipConvert, ThicknessSourceExtrapolated} {
+		input.ThicknessSource = source
+		thickness, _, vertical, err := pickBlockThickness(block, segment, input)
+		if err != nil || vertical || math.Abs(thickness-4) > 1e-9 {
+			t.Fatalf("%s: thickness=%v vertical=%v err=%v", source, thickness, vertical, err)
+		}
+	}
+	dip, azimuth = -20, 0
+	if _, _, _, err := pickBlockThickness(block, segment, input); err == nil {
+		t.Fatal("parallel hole must be rejected")
+	}
+	dip, segment.VariableOrientation = -90, true
+	if _, _, _, err := pickBlockThickness(block, segment, input); err == nil {
+		t.Fatal("nonuniform survey must not use collar orientation")
+	}
+	input.ThicknessSource, input.ManualThickness = ThicknessSourceManual, 2.5
+	if thickness, _, _, err := pickBlockThickness(block, segment, input); err != nil || thickness != 2.5 {
+		t.Fatalf("manual thickness: %v, %v", thickness, err)
+	}
+}
 
 // seedUnitScheme 造「方案 + 系数行」并设为当前，返回 (schemeID, factorID)。
 //

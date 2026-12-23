@@ -112,7 +112,8 @@ describe('CrsPage 满屏布局', () => {
 
     // 不能用 wrapper.element：模板顶部有注释，dev 下注释被保留 → 根是 Fragment，
     // wrapper.element 拿到的是挂载容器的 div，className 是空串。
-    const roots = findByClassFragment(wrapper, 'lg:h-[calc(100dvh-2.5rem)]')
+    // 2026-11 UI 精装：高度参照从 100dvh 硬算改为布局层撑满包裹块的 h-full
+    const roots = findByClassFragment(wrapper, 'lg:h-full')
     expect(roots).toHaveLength(1)
     expect(roots[0].classes()).toContain('flex')
     expect(roots[0].classes()).toContain('flex-col')

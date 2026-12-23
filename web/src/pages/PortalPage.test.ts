@@ -38,10 +38,6 @@ function createTestRouter() {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/tasks', component: { template: '<div />' } },
-      { path: '/projects', component: { template: '<div />' } },
-      { path: '/geo/holes', component: { template: '<div />' } },
-      { path: '/reserve/delineate', component: { template: '<div />' } },
-      { path: '/drawing/preview', component: { template: '<div />' } },
       { path: '/settings/users', component: { template: '<div />' } },
     ],
   })
@@ -56,14 +52,9 @@ async function mountPortal() {
   return wrapper
 }
 
-/** 横幅指标值（公告日期也用 tabular-nums，按字号收窄选择器） */
+/** 横幅指标值（横幅日期也用 tabular-nums，按字号收窄选择器） */
 function statValues(wrapper: Awaited<ReturnType<typeof mountPortal>>) {
-  return wrapper.findAll('p.text-lg.tabular-nums').map((node) => node.text())
-}
-
-/** 应用入口卡片标题（排除横幅里的同名按钮） */
-function entryTitles(wrapper: Awaited<ReturnType<typeof mountPortal>>) {
-  return wrapper.findAll('button.group').map((node) => node.text())
+  return wrapper.findAll('p.text-lg.tabular-nums, p.text-base.tabular-nums').map((n) => n.text())
 }
 
 describe('PortalPage', () => {
@@ -90,47 +81,35 @@ describe('PortalPage', () => {
     expect(statValues(wrapper)).toEqual(['12', '2'])
   })
 
-  it('按权限渲染应用入口，无权限模块不出现', async () => {
-    useSession().user = {
-      id: 1,
-      name: '老莫',
-      permissions: ['project:project:read', 'platform:dashboard:read'],
-    }
+  it('应用入口、通知公告、快捷链接已下线，业务流程图解成为主体', async () => {
     const wrapper = await mountPortal()
 
-    const titles = entryTitles(wrapper).join(' ')
-    expect(entryTitles(wrapper)).toHaveLength(1)
-    expect(titles).toContain('项目列表')
-    expect(titles).not.toContain('任务中心')
-    expect(titles).not.toContain('钻孔库总览')
-    expect(titles).not.toContain('圈矿工作台')
-    expect(titles).not.toContain('用户与角色')
+    expect(wrapper.text()).not.toContain('应用入口')
+    expect(wrapper.text()).not.toContain('通知公告')
+    expect(wrapper.text()).not.toContain('快捷链接')
+    expect(wrapper.text()).toContain('业务流程图解')
+    // 页签区保留三业务切换
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((t) => t.text())).toEqual(['巷道测量数字化', '表面模型算量', '三维矿体建模'])
   })
 
-  it('无任何业务权限时给出去权提示，且不发监测请求', async () => {
+  it('无任何业务权限时横幅收起入口按钮，且不发监测请求', async () => {
     useSession().user = { id: 1, name: '老莫', permissions: [] }
     const wrapper = await mountPortal()
 
-    expect(wrapper.text()).toContain('暂无可访问的业务模块')
+    expect(wrapper.text()).toContain('欢迎回来，老莫！')
+    expect(wrapper.text()).not.toContain('进入任务中心')
+    expect(wrapper.text()).not.toContain('系统管理')
     expect(myMinesApi).not.toHaveBeenCalled()
     expect(monitorSummary).not.toHaveBeenCalled()
   })
 
-  it('接口异常时指标显示占位并提示，不影响其余区块', async () => {
+  it('接口异常时指标显示占位并提示，不影响横幅渲染', async () => {
     monitorSummary.mockRejectedValueOnce(new Error('boom'))
     const wrapper = await mountPortal()
 
     expect(statValues(wrapper)).toEqual(['—', '—'])
     expect(wrapper.text()).toContain('监测数据暂不可用')
-    expect(wrapper.text()).toContain('通知公告')
-    expect(wrapper.text()).toContain('快捷链接')
-  })
-
-  it('渲染通知公告与快捷链接配置', async () => {
-    const wrapper = await mountPortal()
-
-    expect(wrapper.text()).toContain('平台 v0.1 基础框架上线')
-    expect(wrapper.text()).toContain('2026-11-08')
-    expect(wrapper.text()).toContain('系统概要设计')
+    expect(wrapper.text()).toContain('业务流程图解')
   })
 })

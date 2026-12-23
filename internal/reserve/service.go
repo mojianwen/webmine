@@ -552,7 +552,10 @@ func (s *Service) CreateDelineation(ctx context.Context, mineID, userID int64, i
 		res.Warnings = append(res.Warnings, fmt.Sprintf(
 			"当前指标下未圈出任何矿段（边界品位 %s、最小可采厚度 %s m），请降低边界品位或最小可采厚度后重试",
 			fmtNum(scheme.CutoffGrade), fmtNum(scheme.MinMinableThickness)))
-		res.TaskID = s.submitTask(ctx, in, res)
+		res.TaskID, err = s.recordResult(ctx, nil, in.ProjectID, "res.delineate", "圈定矿段（0 段）", in, task.Result{Kind: "batch", Table: "res_segment"})
+		if err != nil {
+			return nil, err
+		}
 		return res, nil
 	}
 	res.AvgGrade = safeDiv(gradeSum, lengthSum)
@@ -586,32 +589,28 @@ func (s *Service) CreateDelineation(ctx context.Context, mineID, userID int64, i
 				evRows = append(evRows, p.evidence[j])
 			}
 		}
-		return s.repo.EvidenceInsertBatch(ctx, tx, evRows)
+		if err := s.repo.EvidenceInsertBatch(ctx, tx, evRows); err != nil {
+			return err
+		}
+		ids := make([]int64, len(segs))
+		for index, segment := range segs {
+			ids[index] = segment.ID
+		}
+		var recordErr error
+		res.TaskID, recordErr = s.recordResult(ctx, tx, in.ProjectID, "res.delineate", "圈定矿段", in, task.Result{Kind: "batch", Table: "res_segment", IDs: ids})
+		return recordErr
 	})
 	if err != nil {
 		return nil, err
 	}
-	res.TaskID = s.submitTask(ctx, in, res)
 	return res, nil
 }
 
-// submitTask 登记一条圈矿任务记录（设计要求返回 taskId；计算已同步完成）。
-func (s *Service) submitTask(ctx context.Context, in DelineateRequest, res *DelineateResult) int64 {
-	if s.tasks == nil {
-		return 0
+func (service *Service) recordResult(ctx context.Context, tx *gorm.DB, projectID int64, kind, title string, input any, result task.Result) (int64, error) {
+	if service.tasks == nil {
+		return 0, nil
 	}
-	pid := in.ProjectID
-	id, _, err := s.tasks.Submit(ctx, task.Submit{
-		Type:      "res.delineate",
-		Title:     "圈定矿段",
-		Params:    in,
-		ProjectID: &pid,
-		IdemExtra: fmt.Sprintf("%d|%d", in.DatasetVersionID, in.CutoffSchemeID),
-	})
-	if err != nil {
-		return 0 // 任务登记失败不影响已落库的矿段，前端只看结果
-	}
-	return id
+	return service.tasks.RecordCompleted(ctx, tx, task.Submit{Type: kind, Title: title, Params: input, ProjectID: &projectID}, result)
 }
 
 // ===== 矿段（F-C06，API-101~104）=====

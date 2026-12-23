@@ -6,7 +6,21 @@
 // 做到「上传即可导」；用户仍可通过显式映射覆盖任何一条。
 package geo
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
+
+var gradeHeader = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|（([^（）]+)）|@([^@]+)|(%))$`)
+
+func gradeHeaderParts(header string) (string, string) {
+	parts := gradeHeader.FindStringSubmatch(strings.TrimSpace(header))
+	if parts == nil || !looksLikeElement(parts[1]) {
+		return "", ""
+	}
+	unit := strings.ToLower(strings.TrimSpace(strings.Join(parts[2:], "")))
+	return parts[1], strings.ReplaceAll(unit, "³", "3")
+}
 
 // columnAliases 目标表类型 → 源列名别名 → 标准字段。
 //
@@ -78,8 +92,12 @@ func AutoMapping(tableType string, headers []string) map[string]string {
 			continue
 		}
 		// 化验表里长得像元素代号的列（TFe / Au / Cu / TFe111）一律按品位列处理
-		if tableType == "sample" && looksLikeElement(h) {
-			out[h] = gradeFieldPrefix + strings.TrimSpace(h)
+		if tableType == "sample" {
+			if element, unit := gradeHeaderParts(h); element != "" {
+				out[h] = gradeFieldPrefix + element + "@" + unit
+			} else if looksLikeElement(h) {
+				out[h] = gradeFieldPrefix + strings.TrimSpace(h)
+			}
 		}
 	}
 	return out

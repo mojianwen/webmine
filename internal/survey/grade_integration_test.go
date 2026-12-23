@@ -3,6 +3,7 @@ package survey
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -366,6 +367,41 @@ func TestIntegrationBuildGradeLineUpsert(t *testing.T) {
 
 // TestIntegrationBuildGradeLineByTraverseID 从导线页跳过来（只传 traverseId）也能用：
 // 内部会自动派生巷道，不需要用户先回列表点一次"生成"。
+func TestIntegrationGradeHorizontalChainage(t *testing.T) {
+	db := openTestDB(t)
+	mineID := setupMine(t, db)
+	svc, _ := newSurveyService(t, db)
+	ctx := context.Background()
+	stations := make([]StationInput, 21)
+	for index := range stations {
+		zValue := 950 + float64(index)*0.1
+		stations[index] = StationInput{StationNo: fmt.Sprintf("S%d", index), E: 500000 + float64(index)*20, N: 3200000, Z: zValue, RoofElev: roof(zValue + 1.8)}
+	}
+	traverse := seedGradeTraverse(t, svc, mineID, "G-400", "主运输巷", "main", stations...)
+	line, err := svc.BuildGradeLine(ctx, mineID, 1, GradeBuildRequest{TraverseID: &traverse, DensifyDist: 5, Datum: "roof"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line.Length != 400 || len(line.Profile) != 81 || math.Abs(line.AvgSlope-0.005) > 1e-9 {
+		t.Errorf("length=%v profile=%d slope=%v", line.Length, len(line.Profile), line.AvgSlope)
+	}
+	rows, err := svc.ListGradeLines(ctx, mineID, line.TunnelID)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("reload: %v, count=%d", err, len(rows))
+	}
+	loaded := rows[0]
+	if len(loaded.Profile) != 81 || len(loaded.Segments) != 20 || len(loaded.Points) != 21 || loaded.Profile[80].Z != 953.8 {
+		t.Fatalf("reload profile=%d segments=%d points=%d", len(loaded.Profile), len(loaded.Segments), len(loaded.Points))
+	}
+	if err := db.Exec(`UPDATE sur_grade_line SET detail_snapshot=NULL WHERE mine_id=? AND id=?`, mineID, line.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := svc.ListGradeLines(ctx, mineID, line.TunnelID)
+	if err != nil || len(legacy) != 1 || len(legacy[0].Profile) != 81 || legacy[0].Profile[80].L != 400 || len(legacy[0].Warnings) == 0 || len(legacy[0].Points) != 0 {
+		t.Fatalf("legacy profile missing or fabricated station data: %v", err)
+	}
+}
+
 func TestIntegrationBuildGradeLineByTraverseID(t *testing.T) {
 	db := openTestDB(t)
 	mineID := setupMine(t, db)

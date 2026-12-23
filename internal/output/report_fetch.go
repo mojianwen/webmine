@@ -428,16 +428,26 @@ func (r *Repo) fetchQuantity(ctx context.Context, mineID int64, ds *dataSourceDe
 	to := filterStr(q.Filters, "periodTo")
 
 	sql := `SELECT q.period, COALESCE(lv.name, '') AS level_name,
-	               COALESCE(t.tunnel_no, '') AS tunnel_no, COALESCE(t.name, '') AS tunnel_name,
+	               COALESCE(t.tunnel_no, tr.code, '') AS tunnel_no, COALESCE(t.name, tr.tunnel_name, '') AS tunnel_name,
+	               q.id::text AS quantity_id, COALESCE(s.code, '') AS solid_code, COALESCE(s.id::text, '') AS solid_id,
 	               q.section_area, q.length, q.volume, COALESCE(q.support_type, '') AS support_type,
 	               q.is_clipped
 	        FROM sur_quantity q
-	        LEFT JOIN sur_tunnel t ON t.id = q.tunnel_id AND t.deleted_at IS NULL
-	        LEFT JOIN prj_level lv ON lv.id = q.level_id
-	        WHERE q.mine_id = ?`
+	        LEFT JOIN sur_solid s ON s.id = q.solid_id AND s.mine_id = q.mine_id AND s.deleted_at IS NULL
+	        LEFT JOIN sur_tunnel t ON t.id = COALESCE(q.tunnel_id, s.tunnel_id) AND t.mine_id = q.mine_id AND t.deleted_at IS NULL
+	            AND (q.project_id IS NULL OR t.project_id IS NULL OR t.project_id = q.project_id)
+	        LEFT JOIN sur_traverse tr ON tr.mine_id = q.mine_id AND tr.deleted_at IS NULL
+	            AND tr.id = COALESCE(t.source_traverse_id, CASE WHEN cardinality(s.merged_tunnel_ids) = 1 THEN s.merged_tunnel_ids[1] END)
+	            AND (q.project_id IS NULL OR tr.project_id IS NULL OR tr.project_id = q.project_id)
+	        LEFT JOIN prj_level lv ON lv.id = COALESCE(q.level_id, t.level_id, tr.level_id) AND lv.mine_id = q.mine_id AND lv.deleted_at IS NULL
+	        WHERE q.mine_id = ? AND (q.solid_id IS NULL OR s.id IS NOT NULL)`
 	args := []any{mineID}
+	if q.ProjectID != nil {
+		sql += ` AND q.project_id = ?`
+		args = append(args, *q.ProjectID)
+	}
 	if levelID != nil {
-		sql += ` AND q.level_id = ?`
+		sql += ` AND lv.id = ?`
 		args = append(args, *levelID)
 	}
 	if from != "" {
@@ -448,13 +458,16 @@ func (r *Repo) fetchQuantity(ctx context.Context, mineID int64, ds *dataSourceDe
 		sql += ` AND q.period <= ?`
 		args = append(args, to)
 	}
-	sql += ` ORDER BY q.period DESC, t.tunnel_no, q.support_type`
+	sql += ` ORDER BY q.period DESC, tunnel_no, q.support_type, q.id`
 
 	var raw []struct {
 		Period      string  `gorm:"column:period"`
 		LevelName   string  `gorm:"column:level_name"`
 		TunnelNo    string  `gorm:"column:tunnel_no"`
 		TunnelName  string  `gorm:"column:tunnel_name"`
+		SolidCode   string  `gorm:"column:solid_code"`
+		SolidID     string  `gorm:"column:solid_id"`
+		QuantityID  string  `gorm:"column:quantity_id"`
 		SectionArea *string `gorm:"column:section_area"`
 		Length      *string `gorm:"column:length"`
 		Volume      *string `gorm:"column:volume"`
@@ -473,6 +486,9 @@ func (r *Repo) fetchQuantity(ctx context.Context, mineID int64, ds *dataSourceDe
 			"levelName":   raw[i].LevelName,
 			"tunnelNo":    raw[i].TunnelNo,
 			"tunnelName":  raw[i].TunnelName,
+			"solidCode":   raw[i].SolidCode,
+			"solidId":     raw[i].SolidID,
+			"quantityId":  raw[i].QuantityID,
 			"sectionArea": fmtNum(deref(raw[i].SectionArea), 2),
 			"length":      fmtNum(deref(raw[i].Length), 3),
 			"volume":      fmtNum(deref(raw[i].Volume), 2),

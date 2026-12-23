@@ -42,6 +42,7 @@ import {
 } from '../api/output'
 import { getTaskApi } from '../api/task'
 import { useMine } from '../composables/useMine'
+import { hasPermission } from '../stores/session'
 import { presentError, hintForCode, type PresentedError } from '../lib/apiError'
 
 const { mineId, ensureMine } = useMine()
@@ -50,6 +51,7 @@ const router = useRouter()
 
 const loading = ref(false)
 const exporting = ref(false)
+const canExport = computed(() => hasPermission('output:drawing:export'))
 const drawings = ref<DrawingView[]>([])
 const currentId = ref<number | null>(null)
 const preview = ref<PreviewResult | null>(null)
@@ -239,7 +241,7 @@ function pickDrawing(e: Event) {
 }
 
 async function doExport(overwrite: boolean) {
-  if (!mineId.value || !currentId.value) return
+  if (!canExport.value || exporting.value || !mineId.value || !currentId.value) return
   exporting.value = true
   pageError.value = null
   askOverwrite.value = false
@@ -370,13 +372,14 @@ onUnmounted(stopPoll)
             <Download class="mr-1 size-3.5" />
             下载 DXF
           </Button>
-          <Button size="sm" :disabled="exporting || !preview" @click="doExport(false)">
+          <Button size="sm" :disabled="!canExport || exporting || !preview" @click="doExport(false)">
             <FileDown class="mr-1 size-3.5" />
             {{ exporting ? '出图中…' : '导出 DXF' }}
           </Button>
         </div>
       </div>
 
+      <p v-if="!canExport" class="text-xs text-muted-foreground">当前账号没有图纸导出权限，可预览。请联系有权限的测量技术员出图。</p>
       <div v-if="exporting" class="space-y-1">
         <p class="text-[11px] text-muted-foreground">
           导出任务：{{ taskStage }}（{{ taskPercent }}%）
@@ -391,7 +394,7 @@ onUnmounted(stopPoll)
         class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-800"
       >
         <span>这张图已经出过图（已签发）。重新生成会覆盖已有文件——确认吗？</span>
-        <Button size="sm" variant="outline" @click="doExport(true)">覆盖并重出</Button>
+        <Button size="sm" variant="outline" :disabled="!canExport || exporting" @click="doExport(true)">覆盖并重出</Button>
       </div>
 
       <div

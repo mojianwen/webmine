@@ -207,6 +207,7 @@ func ParseCass(data []byte) (*CassExtractResult, error) {
 	text := string(data)
 	lines := strings.Split(text, "\n")
 	result := &CassExtractResult{Points: make([]CassPoint, 0, len(lines))}
+	eastColumn, northColumn := 3, 2
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -230,13 +231,19 @@ func ParseCass(data []byte) (*CassExtractResult, error) {
 		if len(parts) >= 2 {
 			p.Field = parts[1]
 		}
-		// CASS 约定：第 3 列 Y（北）、第 4 列 X（东）、第 5 列高程。
-		// 这里统一存 E=第4列、N=第3列、Z=第5列。
-		var err error
-		if p.N, err = parseF(parts[2]); err != nil {
+		switch HeaderKey(parts[2])+","+HeaderKey(parts[3]) {
+		case "e,n", "东坐标,北坐标":
+			eastColumn, northColumn = 2, 3
+			continue
+		case "n,e", "北坐标,东坐标":
+			eastColumn, northColumn = 3, 2
 			continue
 		}
-		if p.E, err = parseF(parts[3]); err != nil {
+		var err error
+		if p.N, err = parseF(parts[northColumn]); err != nil {
+			continue
+		}
+		if p.E, err = parseF(parts[eastColumn]); err != nil {
 			continue
 		}
 		if len(parts) >= 5 {
@@ -245,7 +252,7 @@ func ParseCass(data []byte) (*CassExtractResult, error) {
 		result.Points = append(result.Points, p)
 	}
 	if len(result.Points) == 0 {
-		return nil, fmt.Errorf("未从文件解析到有效点位（至少需 4 列：点号,编码,E,N[,Z]），请确认导出格式")
+		return nil, fmt.Errorf("未解析到有效点位：无表头按点号,编码,N,E[,Z]读取，东坐标在前请加 E,N 表头")
 	}
 	return result, nil
 }

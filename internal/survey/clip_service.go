@@ -35,11 +35,32 @@ import (
 const TypeJunctionClip = "survey.junction.clip"
 
 const (
-	// clipTolerance ALG-24 C1：|before − clip − after| ≤ 0.01 m³。
-	clipTolerance = 0.01
+	// clipAbsTolerance ALG-24 C1 的绝对下限（m³）：小实体没有相对量可用，仍卡 1 cm³ 级。
+	clipAbsTolerance = 0.01
+	// clipRelTolerance ALG-24 C1 的相对容差。
+	//
+	// C1 拿「求交量」和「差集量」互校，而这两条路径是两次独立的 SFCGAL 布尔：
+	// 三维布尔会重剖三角面并做坐标取整，结果体积不可能逐位相等。实测 4,080 m³
+	// 的主巷差 0.301 m³（相对 7.4e-5），属正常离散噪声，不是实现错误。
+	//
+	// 原写法是绝对 0.01 m³：对 4,080 m³ 相当于要求 2.5e-6 相对精度，比双精度
+	// 布尔的可达精度还紧两个数量级 → 换任何真实尺寸的实体都必失败（70015），
+	// 任务重试 3 次后进死信。故改成 max(绝对下限, 1e-4×before)：
+	// 既留下 1.36 倍于实测噪声的余量，又比业务验收容差（0.5%）紧 50 倍——
+	// 换错实体、拿错卷、少算一块壳这类真错（误差 ≥1%）照样拦得住。
+	clipRelTolerance = 1e-4
 	// maxOverlapSolids 一次最多裁几个交叠实体。
 	maxOverlapSolids = 20
 )
+
+// clipTolerance 返回本次裁剪允许的三列偏差（m³）。按裁剪前体积放宽：
+// 大实体用相对容差，小实体退回绝对下限。
+func clipTolerance(before float64) float64 {
+	if v := clipRelTolerance * math.Abs(before); v > clipAbsTolerance {
+		return v
+	}
+	return clipAbsTolerance
+}
 
 // ClipRequest API-145 请求体。
 type ClipRequest struct {
@@ -309,11 +330,13 @@ func (s *Service) ExecuteClip(
 		}
 		// C1：三列必须闭合。这里用的是"求交算出来的 clip"与"差集算出来的 after"，
 		// 两条路径互相独立，对不上就是实现问题（比如串了 target/overlap），
-		// 而不是数据问题——所以是 70015，不是 70010。
-		if d := math.Abs(newVol - (before - ovVol)); d > clipTolerance {
+		// 而不是数据问题——所以是 70015，不是 70010。容差随裁剪前体积放宽，
+		// 否则两次 SFCGAL 布尔的取整噪声就能把它顶穿（见 clipRelTolerance）。
+		tol := clipTolerance(before)
+		if d := math.Abs(newVol - (before - ovVol)); d > tol {
 			e := errs.New(errs.CodeClipMismatch, fmt.Sprintf(
-				"三列不闭合：裁剪前 %.6f − 裁剪量 %.6f = %.6f，而差集实测裁剪后 %.6f，差 %.6f m³（容差 %.2f）",
-				before, ovVol, before-ovVol, newVol, d, clipTolerance))
+				"三列不闭合：裁剪前 %.6f − 裁剪量 %.6f = %.6f，而差集实测裁剪后 %.6f，差 %.6f m³（容差 %.4f）",
+				before, ovVol, before-ovVol, newVol, d, tol))
 			e.Details = map[string]any{
 				"volumeBefore": before, "clipVolume": ovVol,
 				"volumeAfter": newVol, "diff": roundTo(d, 6),

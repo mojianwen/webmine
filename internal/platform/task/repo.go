@@ -42,6 +42,78 @@ func (r *Repo) FindIdem(ctx context.Context, tx *gorm.DB, mineID int64, key stri
 	return &t, nil
 }
 
+// FindRetryable 查 24h 内同幂等键、且已终结于失败态的任务。
+//
+// 为什么需要它：FindIdem 只认 queued/running/succeeded，dead/failed/canceled 不算
+// 幂等命中——于是 submit 会拿同一把 key 再插一行，而 uq_sys_task_idem 是全表唯一
+// （不分状态），INSERT 直接 23505，接口回 10999「服务器内部错误」。用户点一次
+// 「重试」就看到 500，且此后同参数的活永远提交不进去。
+func (r *Repo) FindRetryable(ctx context.Context, tx *gorm.DB, mineID int64, key string) (*Task, error) {
+	db := r.pick(tx)
+	var t Task
+	err := db.WithContext(ctx).
+		Where("mine_id = ? AND idempotency_key = ?", mineID, key).
+		Where("created_at > ?", time.Now().Add(-24*time.Hour)).
+		Where("status IN ?", []string{StatusFailed, StatusDead, StatusCanceled}).
+		Order("id DESC").First(&t).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// FindExpiredIdem 查同幂等键、但已超出 24h 复用窗口的任务。
+//
+// 为什么必须有这一步：uq_sys_task_idem 是**全表**唯一索引，而 FindIdem 只在
+// 24 小时窗口内查——过了窗口再提交同一件事，FindIdem 查不到、插入撞唯一索引
+// （23505），接口回「服务器内部错误」。现场表现是"同一件事隔一天再做一次就报错"，
+// 而同一件事的参数完全一样、看起来毫无理由失败（2026-12-05 实测：两天前的一条
+// 裁剪任务把当天的同参提交顶成了 500）。
+func (r *Repo) FindExpiredIdem(ctx context.Context, tx *gorm.DB, mineID int64, key string) (*Task, error) {
+	db := r.pick(tx)
+	var t Task
+	err := db.WithContext(ctx).
+		Where("mine_id = ? AND idempotency_key = ?", mineID, key).
+		Where("created_at <= ?", time.Now().Add(-24*time.Hour)).
+		Order("id DESC").First(&t).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// Rearm 把一条已终结的任务重新放回队列（重置进度/尝试次数/错误码），
+// 让它原地再跑一遍。不新建行：幂等键必须保持不变，否则「同一件事只能有一个
+// 存活任务」这条约束就断了，重试期间用户再点一次又会插出一条重复任务。
+//
+// created_at 一并推到当前时刻：它同时是"24h 复用窗口"的起点。不推的话，
+// 一条两天前的任务重排后仍是"过期"状态，之后每次提交都会再重排一次，
+// 幂等复用退化成"每次都重跑"——看起来能用，实际上把 Repeat 当成了 Reuse。
+func (r *Repo) Rearm(ctx context.Context, tx *gorm.DB, id int64) error {
+	now := time.Now()
+	return r.pick(tx).WithContext(ctx).Model(&Task{}).
+		Where("id = ?", id).
+		Updates(map[string]any{
+			"status":           StatusQueued,
+			"progress":         0,
+			"stage":            nil,
+			"attempt":          0,
+			"error_code":       nil,
+			"error_detail":     nil,
+			"started_at":       nil,
+			"finished_at":      nil,
+			"cancel_requested": false,
+			"created_at":       now,
+			"updated_at":       now,
+		}).Error
+}
+
 // Insert 写入任务（可在外部事务内执行，与业务数据同事务）。
 func (r *Repo) Insert(ctx context.Context, tx *gorm.DB, t *Task) error {
 	return r.pick(tx).WithContext(ctx).Create(t).Error

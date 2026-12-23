@@ -78,6 +78,7 @@ const calcForm = ref({
   projectionType: 'horizontal',
   thicknessType: 'vertical',
   oreDip: 30,
+  oreDipDirection: '' as number | '',
   densityMode: 'lith_avg',
   densityValue: 2.7,
   thicknessSource: 'measured_avg',
@@ -107,6 +108,10 @@ const readyIssue = computed<string | null>(() => {
   if (!selected.value.length) return '请勾选要计算的块段'
   if (pairIssue.value) return pairIssue.value
   if (!(calcForm.value.oreDip > 0 && calcForm.value.oreDip < 90)) return '矿体倾角必须严格介于 0° 与 90° 之间'
+  const { oreDipDirection, thicknessSource } = calcForm.value
+  if (thicknessSource !== 'manual' && oreDipDirection !== '' && !(oreDipDirection >= 0 && oreDipDirection < 360)) {
+    return '矿体倾向必须在 0° 至 360° 之间，不含 360°'
+  }
   if (calcForm.value.thicknessSource === 'manual' && !(calcForm.value.manualThickness > 0)) {
     return '厚度来源选了「手工填」，必须给出手工厚度'
   }
@@ -135,6 +140,7 @@ async function loadProjects() {
 }
 
 async function loadProjectScope() {
+  calcForm.value.oreDipDirection = ''
   await Promise.all([loadSchemes(), loadDatasets(), loadChains(), load()])
 }
 
@@ -240,6 +246,8 @@ async function doCalc() {
       thicknessType: calcForm.value.thicknessType,
       projectionType: calcForm.value.projectionType,
       oreDip: calcForm.value.oreDip,
+      oreDipDirection: calcForm.value.thicknessSource === 'manual' || calcForm.value.oreDipDirection === ''
+        ? undefined : calcForm.value.oreDipDirection,
       densityMode: calcForm.value.densityMode,
       densityValue: calcForm.value.densityMode === 'manual' ? calcForm.value.densityValue : undefined,
       elementCode: calcForm.value.elementCode || undefined,
@@ -328,6 +336,7 @@ async function loadChainResult(c: CalcChainView) {
             <span class="text-muted-foreground">圈矿方案</span>
             <select
               v-model.number="calcForm.cutoffSchemeId"
+              @change="calcForm.oreDipDirection = ''"
               class="mt-1 h-8 w-full rounded-md border border-border bg-card px-2 text-xs"
             >
               <option v-if="!schemes.length" :value="0">暂无方案</option>
@@ -396,6 +405,10 @@ async function loadChainResult(c: CalcChainView) {
             <label class="block text-xs">
               <span class="text-muted-foreground">矿体倾角（°）</span>
               <Input v-model.number="calcForm.oreDip" type="number" step="0.5" class="mt-1 h-8 text-xs" />
+            </label>
+            <label v-if="calcForm.thicknessSource !== 'manual'" class="block text-xs">
+              <span class="text-muted-foreground">矿体倾向（°，斜孔必填）</span>
+              <Input v-model.number="calcForm.oreDipDirection" type="number" min="0" step="any" placeholder="正北 0°，正东 90°" class="mt-1 h-8 text-xs" />
             </label>
             <label class="block text-xs">
               <span class="text-muted-foreground">品位元素</span>

@@ -31,6 +31,8 @@ import {
   listLayersApi,
   listLevelsApi,
   saveLayerMapApi,
+  updateLayerMapApi,
+  updateLevelApi,
   updateCodeRuleApi,
   updateLayerApi,
   type CodeRuleView,
@@ -262,6 +264,13 @@ const layerNameOf = computed(() => {
 })
 
 const mapOpen = ref(false)
+const editingMap = ref<LayerMapView | null>(null)
+
+function editMap(item: LayerMapView) {
+  editingMap.value = item
+  mapForm.value = { code: item.code, name: item.name, direction: item.direction, srcLayer: item.srcLayer, layerId: item.layerId, entityTypes: item.entityTypes ?? '', unitScale: item.unitScale }
+  mapOpen.value = true
+}
 const mapForm = ref({
   code: '',
   name: '',
@@ -283,6 +292,7 @@ const mapFormIssue = computed(() => {
 })
 
 function openMapCreate() {
+  editingMap.value = null
   mapForm.value = {
     code: mapCodeFilter.value.trim(),
     name: '',
@@ -296,11 +306,11 @@ function openMapCreate() {
 }
 
 async function saveMap() {
-  if (!mineId.value || mapFormIssue.value) return
+  if (!mineId.value || !canUpdate.value || saving.value || mapFormIssue.value) return
   const f = mapForm.value
   saving.value = true
   try {
-    await saveLayerMapApi(mineId.value, {
+    const payload = {
       code: f.code.trim(),
       name: f.name.trim(),
       direction: f.direction,
@@ -308,7 +318,10 @@ async function saveMap() {
       layerId: f.layerId,
       entityTypes: f.entityTypes.trim() || null,
       unitScale: f.unitScale,
-    })
+    }
+    const target = editingMap.value
+    if (target) await updateLayerMapApi(mineId.value, target.id, { ...payload, version: target.version })
+    else await saveLayerMapApi(mineId.value, payload)
     toast({ title: '映射已保存', description: `${f.code} · ${f.srcLayer}`, variant: 'success' })
     mapOpen.value = false
     await load()
@@ -323,6 +336,13 @@ async function saveMap() {
 // ===== ③ 中段 =====
 
 const levelOpen = ref(false)
+const editingLevel = ref<LevelView | null>(null)
+
+function editLevel(item: LevelView) {
+  editingLevel.value = item
+  levelForm.value = { code: item.code, name: item.name, elevation: item.elevation, levelType: item.levelType, sortNo: item.sortNo }
+  levelOpen.value = true
+}
 const levelForm = ref({ code: '', name: '', elevation: 0, levelType: 'level', sortNo: 0 })
 
 const levelFormIssue = computed(() => {
@@ -335,6 +355,7 @@ const levelFormIssue = computed(() => {
 })
 
 function openLevelCreate() {
+  editingLevel.value = null
   const minE = levels.value.reduce((m, l) => Math.min(m, l.elevation), Number.POSITIVE_INFINITY)
   levelForm.value = {
     code: '',
@@ -347,22 +368,25 @@ function openLevelCreate() {
 }
 
 async function saveLevel() {
-  if (!mineId.value || levelFormIssue.value) return
+  if (!mineId.value || !canUpdate.value || saving.value || levelFormIssue.value) return
   const f = levelForm.value
   saving.value = true
   try {
-    await createLevelApi(mineId.value, {
+    const payload = {
       code: f.code.trim(),
       name: f.name.trim(),
       elevation: f.elevation,
       levelType: f.levelType,
       sortNo: Math.trunc(f.sortNo),
-    })
-    toast({ title: '中段已新增', description: f.code, variant: 'success' })
+    }
+    const target = editingLevel.value
+    if (target) await updateLevelApi(mineId.value, target.id, { ...payload, version: target.version })
+    else await createLevelApi(mineId.value, payload)
+    toast({ title: target ? '中段已更新' : '中段已新增', description: f.code, variant: 'success' })
     levelOpen.value = false
     await load()
   } catch (e) {
-    toast({ title: '保存失败', description: toastText(e, '新增中段失败'), variant: 'error' })
+    toast({ title: '保存失败', description: toastText(e, '保存中段失败'), variant: 'error' })
   } finally {
     saving.value = false
   }
@@ -449,7 +473,7 @@ function jumpTo(name?: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 lg:h-[calc(100dvh-2.5rem)]">
+  <div class="flex flex-col gap-3 lg:h-full">
     <PageSection
       title="图层与工程号"
       description="让 CAD 与系统使用同一套语言：标准图层是唯一真源，映射方案负责把外部图纸归并进来，编号规则决定工程号怎么长。"
@@ -623,6 +647,7 @@ function jumpTo(name?: string) {
                     <TableHead>目标标准图层</TableHead>
                     <TableHead class="w-40">实体类型</TableHead>
                     <TableHead class="w-24">单位系数</TableHead>
+                    <TableHead v-if="canUpdate">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -636,6 +661,7 @@ function jumpTo(name?: string) {
                     </TableCell>
                     <TableCell class="text-xs text-muted-foreground">{{ m.entityTypes || '全部' }}</TableCell>
                     <TableCell class="tabular-nums text-xs">{{ m.unitScale }}</TableCell>
+                    <TableCell v-if="canUpdate"><Button size="sm" variant="ghost" :aria-label="`编辑图层映射 ${m.srcLayer}`" @click="editMap(m)">编辑</Button></TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -669,6 +695,7 @@ function jumpTo(name?: string) {
                     <TableHead class="w-24">类型</TableHead>
                     <TableHead class="w-20">排序</TableHead>
                     <TableHead class="w-20">启用</TableHead>
+                    <TableHead v-if="canUpdate">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -688,6 +715,7 @@ function jumpTo(name?: string) {
                       </Badge>
                       <span v-else class="text-xs text-muted-foreground">停用</span>
                     </TableCell>
+                    <TableCell v-if="canUpdate"><Button size="sm" variant="ghost" :aria-label="`编辑中段 ${l.code}`" @click="editLevel(l)">编辑</Button></TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -830,7 +858,7 @@ function jumpTo(name?: string) {
     <!-- 映射弹窗 -->
     <DialogRoot v-model:open="mapOpen">
       <DialogContent class="max-w-lg">
-        <DialogTitle>新增图层映射</DialogTitle>
+        <DialogTitle>{{ editingMap ? '编辑图层映射' : '新增图层映射' }}</DialogTitle>
         <DialogDescription>
           一条记录管一个源图层：CAD 里的「开采中段-1400」归并到标准图层「KZ-1400」。
         </DialogDescription>
@@ -888,7 +916,7 @@ function jumpTo(name?: string) {
     <!-- 中段弹窗 -->
     <DialogRoot v-model:open="levelOpen">
       <DialogContent class="max-w-md">
-        <DialogTitle>新增中段</DialogTitle>
+        <DialogTitle>{{ editingLevel ? '编辑中段' : '新增中段' }}</DialogTitle>
         <DialogDescription>标高建议按 −50 m 递减，与图纸上的中段名保持一致。</DialogDescription>
         <div class="mt-4 space-y-3">
           <label class="block text-sm">

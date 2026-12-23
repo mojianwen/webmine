@@ -136,6 +136,29 @@ func TestGridCellsRejectsTooManyCells(t *testing.T) {
 }
 
 // TestTinPrismDesignCaseB ALG-18 算例（B）：Z=0.1x 的倾斜面，两三角形合计 50000 m³。
+func TestTinSharedFootprint(t *testing.T) {
+	rings := [][]Point2D{rectRing(500000, 3200000, 500550, 3200700)}
+	faces := [][3]uint32{{0, 1, 2}, {0, 2, 3}}
+	mesh := func(width, height float64) [][3]float64 {
+		return [][3]float64{{500000, 3200000, height}, {500000 + width, 3200000, height}, {500000 + width, 3200700, height}, {500000, 3200700, height}}
+	}
+	wide, narrow := mesh(700, 950), mesh(550, 955)
+	for _, reverse := range []bool{false, true} {
+		upper, lower, want := wide, narrow, 1925000.0
+		if reverse {
+			upper, lower, want = narrow, wide, -want
+		}
+		sample, err := TinSampler(tinOf(lower, faces), 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stats, err := TinPrismVolume(upper, faces, rings, sample, 0)
+		if err != nil || stats.SkippedCells != 0 || !near(stats.NetVolume, want, 1e-5) || !near(stats.CellAreaSum, 385000, 1e-5) {
+			t.Errorf("reverse=%t: %+v err=%v", reverse, stats, err)
+		}
+	}
+}
+
 func TestTinPrismDesignCaseB(t *testing.T) {
 	mesh := geom.TriMesh{
 		// Z = 0.1x：(0,0)=0、(100,0)=10、(100,100)=10、(0,100)=0。

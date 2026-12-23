@@ -30,13 +30,6 @@ import (
 // SoftwareVersion 写进计算链的软件版本（BR-01：少了它结果不可追溯）。
 const SoftwareVersion = "1.0.0"
 
-// nearVerticalDipThreshold 近垂直孔的孔倾角阈值（度）。
-//
-// |孔倾角| ≥ 此值时，沿孔实测长 ≈ 垂直厚度（误差 = 1−cos(90°−|dip|) < 1.6%），
-// 块段计算的 measured_avg 厚度应按「垂直厚度」处理，跳过 Tv=Tm/cosα 的换算。
-// 否则（斜孔斜穿矿体）沿孔长是真厚度，仍走原换算链。
-const nearVerticalDipThreshold = 80.0
-
 // ===== 结果类型 =====
 
 // BlockCalcItem 单块计算结果（API-108 的 items 一行）。
@@ -322,6 +315,7 @@ func (s *Service) CalcBlocks(ctx context.Context, mineID, userID int64, in Block
 		"projectionType":   in.ProjectionType,
 		"thicknessSource":  in.ThicknessSource,
 		"oreDip":           in.OreDip,
+		"oreDipDirection":  in.OreDipDirection,
 		"densityMode":      densityMode,
 		"density":          density,
 		"densitySamples":   densitySamples,
@@ -341,7 +335,14 @@ func (s *Service) CalcBlocks(ctx context.Context, mineID, userID int64, in Block
 			if gerr != nil {
 				return notFoundOr(gerr, "要复用的计算链不存在")
 			}
+			if old.ProjectID != in.ProjectID || old.CalcType != ChainTypeBlock {
+				return errs.New(errs.CodeGeomBad, "仅可复用当前项目的块段计算链")
+			}
 			chain = old
+			if err := tx.Model(&CalcChain{}).Where("mine_id = ? AND id = ?", mineID, old.ID).
+				Updates(map[string]any{"input_manifest": mustJSON(manifest), "ore_dip": in.OreDip}).Error; err != nil {
+				return err
+			}
 			if derr := s.repo.BlockCalcDeleteByChain(ctx, tx, old.ID); derr != nil {
 				return derr
 			}
@@ -363,6 +364,10 @@ func (s *Service) CalcBlocks(ctx context.Context, mineID, userID int64, in Block
 			return err
 		}
 		_, err := s.repo.BlockSetCalcStatus(ctx, tx, in.BlockIDs, BlockCalcCalculated, userID)
+		if err != nil {
+			return err
+		}
+		result.TaskID, err = s.recordResult(ctx, tx, in.ProjectID, "res.block.calc", "块段储量计算", in, task.Result{Kind: "calc", Table: "res_calc_chain", ID: &chainID})
 		return err
 	})
 	if err != nil {
@@ -376,8 +381,6 @@ func (s *Service) CalcBlocks(ctx context.Context, mineID, userID int64, in Block
 		// 分类别之和与总量对不上只可能是本模块的汇总逻辑出错。
 		return nil, errs.New(errs.CodeSumMismatch, err.Error())
 	}
-	result.TaskID = s.submitBlockTask(ctx, "res.block.calc", "块段储量计算", in.ProjectID, in,
-		fmt.Sprintf("%d|%d", in.DatasetVersionID, chainID))
 	return result, nil
 }
 
@@ -441,11 +444,6 @@ func (s *Service) newChain(ctx context.Context, tx *gorm.DB, mineID, userID int6
 // 优先级：手工值 > 关联矿段实测 > 手工值兜底 > 报错。
 // 之所以"没矿段的块段"要报错而不是给个 0：厚度 0 会算出体积 0，
 // 报表上只表现为"这块没有储量"，比报错更难发现。
-//
-// isVertical 只在「实测厚度 + 近垂直孔」这一种组合下为 true（B 方案）：
-// 近垂直孔的沿孔长本身就是垂直厚度，若仍当 Tm 走 Tv=Tm/cosα 会把它放大
-// 1/cosα 倍，出现「垂直厚度 > 孔内穿过长度」的物理不可能值。
-// 手工厚度 / 外推厚度由人填，语义上仍是真厚度，不走此分支。
 func pickBlockThickness(b *BlockView, seg *SegmentThick, in *BlockCalcInput) (thickness float64, source string, isVertical bool, err error) {
 	switch in.ThicknessSource {
 	case ThicknessSourceManual:
@@ -454,25 +452,27 @@ func pickBlockThickness(b *BlockView, seg *SegmentThick, in *BlockCalcInput) (th
 		}
 		return 0, "", false, errs.New(errs.CodeGeomBad,
 			fmt.Sprintf("块段 %s：厚度来源选了手工填，但 manualThickness 缺失", b.BlockNo))
-	case ThicknessSourceDipConvert:
-		// 视厚度换算需要法距，当前接口没有该字段；退化到实测，并如实标注。
-		if seg != nil && seg.SegLength > 0 {
-			return seg.SegLength, ThicknessSourceMeasuredAvg, nearVerticalHole(seg), nil
-		}
-		if in.ManualThickness > 0 {
-			return in.ManualThickness, ThicknessSourceManual, false, nil
-		}
 	case ThicknessSourceExtrapolated:
 		if in.ManualThickness > 0 {
 			return in.ManualThickness, ThicknessSourceExtrapolated, false, nil
 		}
-		if seg != nil && seg.SegLength > 0 {
-			return seg.SegLength, ThicknessSourceMeasuredAvg, nearVerticalHole(seg), nil
-		}
 	}
 
 	if seg != nil && seg.SegLength > 0 {
-		return seg.SegLength, ThicknessSourceMeasuredAvg, nearVerticalHole(seg), nil
+		if seg.HoleDip == nil || seg.VariableOrientation {
+			return 0, "", false, errs.New(errs.CodeGeomBad, fmt.Sprintf("块段 %s：缺少孔倾角或测斜方向变化，不能按直孔投影，请提供核实的手工真厚度", b.BlockNo))
+		}
+		if math.Abs(*seg.HoleDip) == 90 {
+			return seg.SegLength, ThicknessSourceMeasuredAvg, true, nil
+		}
+		if in.OreDipDirection == nil || seg.HoleAzimuth == nil {
+			return 0, "", false, errs.New(errs.CodeGeomBad, fmt.Sprintf("块段 %s：斜孔实测厚度需要矿体倾向和钻孔方位角", b.BlockNo))
+		}
+		factor := calc.NormalProjection(*seg.HoleDip, *seg.HoleAzimuth, in.OreDip, *in.OreDipDirection)
+		if !(factor > 1e-12) {
+			return 0, "", false, errs.New(errs.CodeGeomBad, fmt.Sprintf("块段 %s：钻孔与矿体平面平行，无法确定真厚度", b.BlockNo))
+		}
+		return seg.SegLength * factor, ThicknessSourceMeasuredAvg, false, nil
 	}
 	if in.ManualThickness > 0 {
 		return in.ManualThickness, ThicknessSourceManual, false, nil
@@ -480,15 +480,6 @@ func pickBlockThickness(b *BlockView, seg *SegmentThick, in *BlockCalcInput) (th
 	return 0, "", false, errs.New(errs.CodeGeomBad, fmt.Sprintf(
 		"块段 %s 没有关联矿段，也就没有实测厚度可用；请给 manualThickness（手工厚度）或先把块段挂到矿段上",
 		b.BlockNo))
-}
-
-// nearVerticalHole 该矿段所属孔是否近垂直（|孔倾角| ≥ 80°）。
-// 无钻孔信息（手工矿段）或倾角缺失时返回 false（保持旧行为：按真厚度处理）。
-func nearVerticalHole(seg *SegmentThick) bool {
-	if seg == nil || seg.HoleDip == nil {
-		return false
-	}
-	return math.Abs(*seg.HoleDip) >= nearVerticalDipThreshold
 }
 
 // pickAreaValue 按面积口径取对应的面积列（与 ck_blockcalc_pairing 同口径）。
@@ -797,25 +788,6 @@ func (s *Service) ChainList(ctx context.Context, mineID, projectID int64, calcTy
 }
 
 // ===== 小工具 =====
-
-// submitBlockTask 登记一条块段任务记录（设计要求返回 taskId；计算已同步完成）。
-func (s *Service) submitBlockTask(ctx context.Context, typ, title string, projectID int64, in any, idemExtra string) int64 {
-	if s.tasks == nil {
-		return 0
-	}
-	pid := projectID
-	id, _, err := s.tasks.Submit(ctx, task.Submit{
-		Type:      typ,
-		Title:     title,
-		Params:    in,
-		ProjectID: &pid,
-		IdemExtra: idemExtra,
-	})
-	if err != nil {
-		return 0 // 任务登记失败不影响已落库的结果
-	}
-	return id
-}
 
 // elementOfChain 从计算链的输入清单里取元素代号（汇总时要知道按哪个元素加权）。
 func elementOfChain(c *CalcChain) string {

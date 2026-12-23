@@ -179,6 +179,22 @@ func TestSimplifyOpenKeepEndpoints(t *testing.T) {
 
 // ===== 剖面 =====
 
+func TestSectionDenseDiagonal(t *testing.T) {
+	verts := [][3]float64{{500000, 3200000, 950}, {500700, 3200000, 957}, {500700, 3200700, 971}, {500000, 3200700, 964}}
+	profile, err := Section(verts, [][3]uint32{{0, 1, 2}, {0, 2, 3}}, SectionInput{P0: [2]float64{500000, 3200000}, P1: [2]float64{500700, 3200700}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(profile.Points) <= 100 {
+		t.Fatalf("profile points=%d", len(profile.Points))
+	}
+	for _, point := range profile.Points {
+		if !near(point.Z, 950+21*point.Dist/profile.Length, 0.01) {
+			t.Fatalf("off surface: %+v", point)
+		}
+	}
+}
+
 func TestSectionSlope(t *testing.T) {
 	verts, faces := slopeGrid()
 	prof, err := Section(verts, faces, SectionInput{P0: [2]float64{0, 5}, P1: [2]float64{10, 5}})

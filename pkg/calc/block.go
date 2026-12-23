@@ -425,6 +425,12 @@ func MetalMassOf(tonnage, grade, factor float64) float64 {
 
 // ===== 小工具 =====
 
+func NormalProjection(holeDip, holeAzimuth, oreDip, oreDipDirection float64) float64 {
+	inclination, dip := deg2rad(holeDip), deg2rad(oreDip)
+	azimuthDelta := deg2rad(holeAzimuth - oreDipDirection)
+	return math.Abs(math.Sin(inclination)*math.Cos(dip) + math.Cos(inclination)*math.Sin(dip)*math.Cos(azimuthDelta))
+}
+
 func isFinite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }

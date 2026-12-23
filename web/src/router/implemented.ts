@@ -26,7 +26,8 @@ export const implementedPages: Record<string, RouteRecordRaw['component']> = {
   'geo-holes': () => import('../pages/GeoHolesPage.vue'),
   'geo-hole-mapping': () => import('../pages/GeoMappingPage.vue'),
   'geo-hole-detail': () => import('../pages/GeoHoleDetailPage.vue'),
-  // M2 主线2 批量导入（PG-23/30/31 统一入口）
+  // M2 主线2 批量导入（PG-23 是唯一菜单入口；PG-30/31 已并入本页的数据来源切换，
+  // 路由仅保留直达并预选来源，见 routes.ts 里的 hidden 说明）
   'geo-import': () => import('../pages/GeoImportPage.vue'),
   'geo-import-cad': () => import('../pages/GeoImportPage.vue'),
   'geo-import-cass': () => import('../pages/GeoImportPage.vue'),

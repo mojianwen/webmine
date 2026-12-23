@@ -58,6 +58,86 @@ func TestFindExitRingsDesignCase(t *testing.T) {
 	}
 }
 
+// TestFindExitRingsCentroidOffset 断面形心偏离中线（拱形、仰拱）不是破面。
+//
+// 这是缺陷 8 的回归用例：真实现场 3.1 m 全高的拱形断面，形心在轴线上方
+// 0.829 m，比 0.5 m 的阈值还大。按"环心到端点的三维距离"判，每条拱巷的
+// 两个端头都被判成疑似破面，得逐个驳回才能进计量。
+// 判据改成"沿走向的偏离"之后，端盖平面本来就穿过中线端点，距离≈0；
+// 形心偏心只作为 Offset 显示，不参与判定。
+func TestFindExitRingsCentroidOffset(t *testing.T) {
+	const n = 12
+	const lift = 0.9 // 形心相对中线的竖向偏心（> 0.5 m 阈值）
+	r := radiusForArea(12.0, n)
+
+	shifted := func(x float64) [][3]float64 {
+		ring := regularRing(x, r, n)
+		for i := range ring {
+			ring[i][2] += lift
+		}
+		return ring
+	}
+	skin, err := skinOf(t, []SkinSection{
+		{Station: 0, Ring: shifted(0)},
+		{Station: 5, Ring: shifted(5)},
+		{Station: 10, Ring: shifted(10)},
+	})
+	if err != nil {
+		t.Fatalf("蒙皮失败：%v", err)
+	}
+
+	rings, err := FindExitRings(skin.Vertices, skin.Faces, straightLine(), DefaultExitThresholds())
+	if err != nil {
+		t.Fatalf("出口检查失败：%v", err)
+	}
+	if len(rings) != 2 {
+		t.Fatalf("应检出 2 个出口，实得 %d：%+v", len(rings), rings)
+	}
+	for _, rr := range rings {
+		if !rr.IsExit {
+			t.Errorf("形心偏心 %.3f m 的端盖应判为出口，实得 IsExit=false（%s）", lift, rr.Reason)
+		}
+		if rr.Distance > 1e-6 {
+			t.Errorf("端盖穿过中线端点，沿走向偏离应为 0，实得 %.6f", rr.Distance)
+		}
+		if math.Abs(rr.Offset-lift) > 1e-6 {
+			t.Errorf("形心偏心应记 %.3f m，实得 %.6f", lift, rr.Offset)
+		}
+	}
+}
+
+// TestFindExitRingsOffsetBeyondRadius 端面整体平移到别处（另一条平行巷道的端盖）
+// 仍然要拦：走向对、端面正，但中线端点已经跑出断面外接圆。
+func TestFindExitRingsOffsetBeyondRadius(t *testing.T) {
+	const n = 12
+	r := radiusForArea(12.0, n) // 半径约 2.2 m
+
+	shifted := func(x float64) [][3]float64 {
+		ring := regularRing(x, r, n)
+		for i := range ring {
+			ring[i][1] += 5.0 // 横向平移 5 m，远超断面半径
+		}
+		return ring
+	}
+	skin, err := skinOf(t, []SkinSection{
+		{Station: 0, Ring: shifted(0)},
+		{Station: 5, Ring: shifted(5)},
+		{Station: 10, Ring: shifted(10)},
+	})
+	if err != nil {
+		t.Fatalf("蒙皮失败：%v", err)
+	}
+	rings, err := FindExitRings(skin.Vertices, skin.Faces, straightLine(), DefaultExitThresholds())
+	if err != nil {
+		t.Fatalf("出口检查失败：%v", err)
+	}
+	for _, rr := range rings {
+		if rr.IsExit {
+			t.Errorf("横向平移 5 m 的端面不应判为出口（%s）", rr.Reason)
+		}
+	}
+}
+
 // TestFindExitRingsDistanceThreshold 距离判定的临界值与超限行为。
 //
 // 0.500 恰好算通过、0.5001 不再算出口——设计算例明确写了这一条

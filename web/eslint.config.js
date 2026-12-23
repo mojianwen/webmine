@@ -18,7 +18,7 @@ import globals from 'globals'
  */
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', '*.config.ts', '*.config.js'],
+    ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', '*.config.ts', '*.config.js'],
   },
 
   js.configs.recommended,

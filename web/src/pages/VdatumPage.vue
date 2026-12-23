@@ -20,7 +20,7 @@ import {
   TableRow,
   toast,
 } from '@mo/components'
-import { createVdatumApi, listVdatumsApi, type VdatumView } from '../api/project'
+import { createVdatumApi, listVdatumsApi, setCurrentVdatumApi, type VdatumView } from '../api/project'
 import { presentError, toastText, type PresentedError } from '../lib/apiError'
 import { vdatumTypeLabel, vdatumTypes } from '../lib/project'
 import { useMine } from '../composables/useMine'
@@ -47,6 +47,23 @@ const creating = ref(false)
 const form = ref({ code: '', name: '', vdatumType: '1985_national', offsetToNational: 0, setCurrent: true })
 
 const canCreate = computed(() => hasPermission('project:datum:create'))
+const canSwitch = computed(() => hasPermission('project:datum:update'))
+const switching = ref(false)
+
+async function setCurrent(datum: VdatumView) {
+  if (!mineId.value || !canSwitch.value || switching.value || datum.isCurrent) return
+  if (!window.confirm(`将「${datum.name}」设为矿山默认高程基准？已有项目的基准不变。`)) return
+  switching.value = true
+  try {
+    await setCurrentVdatumApi(mineId.value, datum.id)
+    await load()
+    toast({ title: '默认高程基准已切换', description: datum.name, variant: 'success' })
+  } catch (error) {
+    toast({ title: '切换失败', description: toastText(error, '请刷新后重试'), variant: 'error' })
+  } finally {
+    switching.value = false
+  }
+}
 
 onMounted(async () => {
   if (!(await ensureMine())) return
@@ -144,6 +161,7 @@ function jumpTo(name?: string) {
                   <Badge v-if="v.isCurrent" variant="outline" class="border-emerald-500/40 text-emerald-600">
                     当前
                   </Badge>
+                  <Button v-else-if="canSwitch" size="sm" variant="outline" :disabled="switching || loading || creating" @click="setCurrent(v)">设为当前</Button>
                   <span v-else class="text-xs text-muted-foreground">—</span>
                 </TableCell>
               </TableRow>

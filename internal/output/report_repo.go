@@ -63,7 +63,6 @@ var builtinHeaderFields = map[string]string{
 	"crsName":    "A3",
 	"versionTag": "F3",
 	"date":       "H3",
-	"footer":     "A99",
 }
 
 // EnsureDefaultTemplates 矿山没有报表模板时补四套内置模板。

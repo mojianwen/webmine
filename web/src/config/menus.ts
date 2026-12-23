@@ -21,6 +21,8 @@ export interface AppMenuItem {
 
 export interface AppMenuGroup {
   label?: string
+  /** 分组（目录）图标：只显示在分组标题上，菜单项不重复显示 */
+  icon?: Component
   items: AppMenuItem[]
 }
 
@@ -60,6 +62,7 @@ const isDynamicPath = (path: string) => path.includes('/:')
 
 export const menuGroups: AppMenuGroup[] = routeGroups.map((group) => ({
   label: group.label,
+  icon: groupIcons[group.label],
   items: group.routeIds
     .map((id) => routeById(id))
     .filter((r): r is AppRoute => r !== undefined && !r.hidden && !isDynamicPath(r.path))

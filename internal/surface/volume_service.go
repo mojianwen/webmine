@@ -324,6 +324,13 @@ func (s *Service) ExecuteVolume(ctx context.Context, mineID int64, p volumeTaskP
 		if perr != nil {
 			return 0, translateLayerError(perr)
 		}
+		// 层界必须覆盖实际高程范围，否则层界之外的方量不属于任何一层，
+		// 摊完只会得到一句"层内挖 vs 总量挖 对不上"。这里先算出差集并直接
+		// 说清"顶层 1045 以外还有 42020 m³、占 1.71%、请写到 1049.9"。
+		if gap, ok := calc.CheckLayerCoverage(cells, spec); !ok {
+			return 0, errs.New(errs.CodeLayerSum,
+				calc.LayerCoverageError(gap, st.ClipVolume+st.FillVolume))
+		}
 		layers = calc.ApportionLayers(cells, spec)
 		if err := calc.CheckLayerSum(layers, st); err != nil {
 			return 0, errs.New(errs.CodeLayerSum, "分层摊量总和不等于总方量："+err.Error())
@@ -398,13 +405,10 @@ func (s *Service) saveVolume(ctx context.Context, mineID int64, p volumeTaskPara
 
 	var id int64
 	err = s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 同编号重算：先删旧行（分层随 ON DELETE CASCADE 一起走），再插入。
-		// 用 upsert 会遇到"net_volume 是生成列不能出现在 UPDATE"的坑；
-		// 先删后插还顺带保证分层不会留上一轮的残余层。
-		if err := tx.Exec(`DELETE FROM srf_volume_result WHERE mine_id = ? AND code = ?`, mineID, p.Code).Error; err != nil {
-			return err
-		}
-		if err := s.repo.VolumeInsert(ctx, tx, rec); err != nil {
+		if err := s.repo.VolumeUpsert(ctx, tx, rec); err != nil {
+			if err == gorm.ErrDuplicatedKey {
+				return errs.New(errs.CodeCodeDup, "体积编号已被其他项目使用，请更换编号")
+			}
 			return err
 		}
 		id = rec.ID

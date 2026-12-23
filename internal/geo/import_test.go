@@ -89,6 +89,27 @@ func TestParseCass(t *testing.T) {
 	}
 }
 
+func TestCassDeclaredCoordinates(test *testing.T) {
+	for _, text := range []string{"点号,编码,E,N,Z\nP1,,512345,3821000,100", "点号,编码,N,E,Z\nP1,,3821000,512345,100"} {
+		parsed, err := ParseCass([]byte(text))
+		if err != nil {
+			test.Fatal(err)
+		}
+		rows := cassToRows(parsed)
+		if len(rows) != 1 || parsed.Points[0].E != 512345 || parsed.Points[0].N != 3821000 {
+			test.Fatalf("coordinates: %+v", rows)
+		}
+	}
+}
+
+func TestGradeHeaderUnit(test *testing.T) {
+	for header, expected := range map[string]string{"Au(g/t)": "grade:Au@g/t", "Cu（%）": "grade:Cu@%", "Ag[ppm]": "grade:Ag@ppm"} {
+		if got := AutoMapping("sample", []string{header})[header]; got != expected {
+			test.Errorf("%s: got %q want %q", header, got, expected)
+		}
+	}
+}
+
 func TestParseCassEmpty(t *testing.T) {
 	if _, err := ParseCass([]byte("")); err == nil {
 		t.Errorf("空文件应报错")

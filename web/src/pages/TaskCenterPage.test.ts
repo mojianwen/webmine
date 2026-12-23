@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { __resetMineState } from '../composables/useMine'
 import TaskCenterPage from './TaskCenterPage.vue'
 import { useSession } from '../stores/session'
 
@@ -69,6 +70,7 @@ async function mountPage() {
 }
 
 beforeEach(() => {
+  __resetMineState()
   vi.useFakeTimers({ shouldAdvanceTime: false })
   // 默认给管理员：读 + 写都齐（写权限是 platform:task:update，种子只授给 R-ADM）
   useSession().user = {
@@ -196,11 +198,24 @@ describe('TaskCenterPage', () => {
     expect(wrapper.text()).toContain('没有矿山授权')
   })
 
+  it('授权矿山对象只传数字 ID，优先使用已选矿山', async () => {
+    api.myMinesApi.mockResolvedValue({ items: [{ id: 2 }, { id: 7 }] })
+    localStorage.setItem('webmine-mine-id', '7')
+    try {
+      const wrapper = await mountPage()
+      expect(api.listTasksApi).toHaveBeenCalledWith(7, expect.anything())
+      expect(wrapper.text()).not.toContain('[object Object]')
+    } finally {
+      localStorage.removeItem('webmine-mine-id')
+    }
+  })
+
   it('列表接口失败显示错误条，页面不白屏', async () => {
     api.listTasksApi.mockRejectedValue(new Error('boom'))
     const wrapper = await mountPage()
 
     expect(wrapper.text()).toContain('任务列表加载失败')
+    expect(wrapper.text()).not.toContain('没有符合条件的任务')
   })
 
   it('只有 platform:task:read 时降级为只读：不给取消/重试/演示入口', async () => {

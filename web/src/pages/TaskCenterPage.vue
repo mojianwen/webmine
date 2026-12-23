@@ -40,7 +40,7 @@ import {
   type TaskView,
 } from '../api/task'
 import { ApiError } from '../api/request'
-import { myMinesApi } from '../api/system'
+import { useMine } from '../composables/useMine'
 import { hasPermission } from '../stores/session'
 import {
   canCancel,
@@ -70,8 +70,7 @@ import {
 
 const POLL_MS = 2000
 
-const mines = ref<number[]>([])
-const mineId = ref<number | null>(null)
+const { mines, mineId, ensureMine, switchMine, error: mineError } = useMine()
 const items = ref<TaskView[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -104,16 +103,8 @@ function messageOf(e: unknown, fallback: string): string {
 
 /** 首次进入：先拿授权矿山，再拉任务。没有授权矿山时给明确提示，不发无效请求。 */
 async function bootstrap() {
-  try {
-    const { items: ids } = await myMinesApi()
-    mines.value = ids
-    mineId.value = ids[0] ?? null
-  } catch (e) {
-    listError.value = messageOf(e, '读取矿山授权失败')
-    return
-  }
-  if (!mineId.value) {
-    listError.value = '当前账号没有矿山授权，无法查看任务'
+  if (!await ensureMine()) {
+    listError.value = mineError.value?.message ?? '读取矿山授权失败'
     return
   }
   await load()
@@ -359,11 +350,11 @@ onUnmounted(stopPoll)
       <span v-if="mines.length > 1" class="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
         矿山
         <select
-          v-model.number="mineId"
+          :value="mineId"
           class="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground"
-          @change="load()"
+          @change="switchMine(Number(($event.target as HTMLSelectElement).value))"
         >
-          <option v-for="id in mines" :key="id" :value="id">#{{ id }}</option>
+          <option v-for="mine in mines" :key="mine.id" :value="mine.id">{{ mine.name || `#${mine.id}` }}</option>
         </select>
       </span>
       <span v-else-if="mineId" class="ml-auto text-xs text-muted-foreground">
@@ -468,7 +459,7 @@ onUnmounted(stopPoll)
       </div>
 
       <EmptyState
-        v-else-if="!loading"
+        v-else-if="!loading && !listError"
         class="my-6"
         title="没有符合条件的任务"
         description="当前筛选下暂无任务。可以点右上角「演示任务」提交一条，观察进度、取消与重试。"

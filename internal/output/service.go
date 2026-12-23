@@ -334,8 +334,8 @@ func normalizePrepare(in *PrepareRequest) error {
 		}
 		if !validElementType(e.Type) {
 			return errs.New(errs.CodeBadParam, fmt.Sprintf(
-				"第 %d 个要素的类型 %q 不支持（可用：%s、%s、%s、%s）", i+1, e.Type,
-				strings.Join(mainTypes, "、"), elGrid, elLegend, elTitle))
+				"第 %d 个要素的类型 %q 不支持（可用：%s）", i+1, e.Type,
+				strings.Join(append(append([]string{}, mainTypes...), elGrid, elLegend, elTitle), "、")))
 		}
 		// 同一类型只能出现一次（注记除外）：重复会把同一批几何画两遍，统计也跟着翻倍。
 		if seen[e.Type] && e.Type != elText {
@@ -356,7 +356,8 @@ func normalizePrepare(in *PrepareRequest) error {
 
 func validElementType(t string) bool {
 	switch t {
-	case elTraverse, elSection, elGrade, elPoint, elText, elLegend, elGrid, elTitle:
+	case elTraverse, elSection, elGrade, elPoint, elDrillhole, elBlock,
+		elText, elLegend, elGrid, elTitle:
 		return true
 	}
 	return false

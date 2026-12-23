@@ -174,6 +174,20 @@ func (s *Service) DeleteTemplate(ctx context.Context, mineID, id int64) error {
 }
 
 // templateView 表模型 → 视图。
+func includeQuantityTrace(template *RptTemplate, source *dataSourceDef, mapping map[string]string) {
+	if source.Code != srcQuantity || !isBuiltinCode(template.Code) || template.FileID != nil || len(mapping) != 9 {
+		return
+	}
+	for index, field := range source.Fields[:9] {
+		if mapping[cellName(index+1, 5)] != field.Key {
+			return
+		}
+	}
+	for index, field := range source.Fields[9:] {
+		mapping[cellName(index+10, 5)] = field.Key
+	}
+}
+
 func templateView(t *RptTemplate) (TemplateView, error) {
 	ds := dataSourceByCode(t.DataSource)
 	if ds == nil {
@@ -185,6 +199,7 @@ func templateView(t *RptTemplate) (TemplateView, error) {
 			return TemplateView{}, err
 		}
 	}
+	includeQuantityTrace(t, ds, mapping)
 	spec, err := parseMapping(ds, mapping)
 	if err != nil {
 		return TemplateView{}, err
@@ -357,6 +372,7 @@ func (s *Service) resolveTemplate(ctx context.Context, mineID int64, in PreviewR
 				"模板的列映射已损坏（不是合法 JSON 对象），请在 PG-70 重新保存一次")
 		}
 	}
+	includeQuantityTrace(tpl, ds, mapping)
 	spec, err := parseMapping(ds, mapping)
 	if err != nil {
 		return nil, nil, nil, errs.New(errs.CodeBadParam, "模板列映射有问题："+err.Error())

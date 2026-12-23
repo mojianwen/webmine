@@ -2,7 +2,9 @@ package geo
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/daoyuntech/webmine/internal/kernel/errs"
 )
@@ -69,6 +71,9 @@ func TestIntegrationVersionRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("提交 v2 失败：%v", err)
 	}
+	if v2.CommittedAt.Before(time.Now().Add(-time.Minute)) || v2.CommittedAt.After(time.Now().Add(time.Minute)) {
+		t.Errorf("invalid commit time: %v", v2.CommittedAt)
+	}
 	if v2.ChangeSeq == 0 {
 		t.Fatal("版本的 change_seq 必须冻结当前水位，不能是 0")
 	}
@@ -96,6 +101,17 @@ func TestIntegrationVersionRollback(t *testing.T) {
 	v3, err := svc.CreateVersion(ctx, mineID, userID, VersionCreate{DatasetID: ds.ID, Note: "孔深复测改为 8.0"})
 	if err != nil {
 		t.Fatalf("提交 v3 失败：%v", err)
+	}
+	if _, err := svc.ExportDataset(ctx, mineID, userID, ExportRequest{DatasetID: ds.ID, VersionID: &v2.ID}); err == nil {
+		t.Error("current data must not be exported under a historical version")
+	}
+	current, exportErr := svc.ExportDataset(ctx, mineID, userID, ExportRequest{DatasetID: ds.ID})
+	if exportErr != nil || !strings.Contains(current.FileName, "_v3_") {
+		testName := ""
+		if current != nil {
+			testName = current.FileName
+		}
+		t.Errorf("current export: %s %v", testName, exportErr)
 	}
 	if v3.ChangeSeq <= v2.ChangeSeq {
 		t.Fatalf("v3 水位应大于 v2（%d > %d）", v3.ChangeSeq, v2.ChangeSeq)

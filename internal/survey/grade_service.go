@@ -21,6 +21,7 @@ package survey
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -209,6 +210,9 @@ func (s *Service) BuildGradeLine(ctx context.Context, mineID, userID int64, in G
 			tun.TunnelNo, len(stations)))
 	}
 
+	for index := range centerline {
+		centerline[index].Z = 0
+	}
 	pts, stationViews, warns, err := projectStations(centerline, stations, in, warns)
 	if err != nil {
 		return nil, err
@@ -282,12 +286,17 @@ func (s *Service) BuildGradeLine(ctx context.Context, mineID, userID int64, in G
 	}
 	dir := res.Direction
 	row.SlopeDirection = &dir
+	view := buildGradeView(res, row, tun, in, stationViews, profileBuilt, warns)
+	view.Centerline = tun.CenterlineWKT
+	row.DetailSnapshot, err = json.Marshal(view)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.repo.UpsertGradeLine(ctx, nil, mineID, userID, row); err != nil {
 		return nil, err
 	}
 
-	view := buildGradeView(res, row, tun, in, stationViews, profileBuilt, warns)
-	view.Centerline = tun.CenterlineWKT
+	view.ID, view.Version = row.ID, row.Version
 	return view, nil
 }
 
@@ -300,6 +309,15 @@ func (s *Service) ListGradeLines(ctx context.Context, mineID, tunnelID int64) ([
 	out := make([]GradeView, 0, len(rows))
 	for i := range rows {
 		r := rows[i]
+		if len(r.DetailSnapshot) > 0 {
+			var saved GradeView
+			if err := json.Unmarshal(r.DetailSnapshot, &saved); err != nil {
+				return nil, err
+			}
+			saved.ID, saved.Version, saved.CreatedAt = r.ID, r.Version, r.CreatedAt
+			out = append(out, saved)
+			continue
+		}
 		v := GradeView{
 			ID: r.ID, TunnelID: r.TunnelID, Code: r.Code,
 			Length: derefF(r.Length), PointCount: r.PointCount,
@@ -313,6 +331,28 @@ func (s *Service) ListGradeLines(ctx context.Context, mineID, tunnelID int64) ([
 		}
 		v.AvgSlopePermille = roundTo(v.AvgSlope*1000, 2)
 		v.MaxSlopePermille = roundTo(v.MaxSlope*1000, 2)
+		geometry, parseErr := parseCenterline(r.GeomWKT)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		v.Warnings = append(v.Warnings, "历史腰线仅保留几何，无法还原原始测站与残差。")
+		chainage := -r.ExtendStart
+		for index, point := range geometry {
+			if index > 0 {
+				previous := geometry[index-1]
+				chainage += math.Hypot(point.E-previous.E, point.N-previous.N)
+			}
+			slope := v.AvgSlope
+			if index+1 < len(geometry) {
+				next := geometry[index+1]
+				if span := math.Hypot(next.E-point.E, next.N-point.N); span > 0 {
+					slope = (next.Z - point.Z) / span
+				}
+			} else if index > 0 {
+				slope = v.Profile[index-1].Slope
+			}
+			v.Profile = append(v.Profile, GradeProfilePoint{L: roundTo(chainage, 3), Z: point.Z, Slope: slope, Extended: chainage < -1e-6 || chainage > v.Length-r.ExtendStart-r.ExtendEnd+1e-6})
+		}
 		out = append(out, v)
 	}
 	return out, nil
@@ -434,7 +474,7 @@ func projectStations(centerline []calc.Point3, stations []Station, in GradeBuild
 	rows := make([]row, 0, len(stations))
 	fallback := 0
 	for _, st := range stations {
-		l, off, err := calc.ProjectOnPolyline3(centerline, calc.Point3{E: st.Geom.E, N: st.Geom.N, Z: st.Geom.Z})
+		l, off, err := calc.ProjectOnPolyline3(centerline, calc.Point3{E: st.Geom.E, N: st.Geom.N})
 		if err != nil {
 			return nil, nil, warns, errs.New(errs.CodeBadParam,
 				fmt.Sprintf("测站 %s 无法投影到中线：%v", st.StationNo, err))

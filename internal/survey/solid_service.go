@@ -388,6 +388,14 @@ func (s *Service) buildOne(
 		secs = append(secs, geom.SkinSection{Station: *r.Station, Ring: pts})
 	}
 
+	// 断面简化（2026-12-05）：删掉"可由相邻断面线性插值代替"的中间断面。
+	//
+	// 只影响这次构体用的几何，不动断面表里的任何一条数据——等截面直段的中间
+	// 断面本来就落在首末顶点的连线上，删掉后体积一点不差，面数却从 650 降到 20。
+	// 为什么不用"共面合并"：CGAL 用精确有理数校验"面内所有点严格共面"，
+	// 浮点算出来的斜顶板必然差 1e-6，合并出来的大体直接被判非法（见 simplify.go）。
+	secs, removed := geom.SimplifySections(secs, geom.SectSimplifyTolM)
+
 	skin, err := geom.Skin(geom.SkinInput{Sections: secs, ResampleN: resampleN})
 	if err != nil {
 		return nil, wrapSolidErr(err)
@@ -431,24 +439,31 @@ func (s *Service) buildOne(
 	}
 
 	wkt := geom.PolyhedralWKT(skin.Vertices, skin.Faces)
-	sfcgalVol, err := s.repo.SolidVolume(ctx, wkt)
-	if err != nil {
-		return nil, errs.New(errs.CodeSolidBooleanFail,
-			"SFCGAL 求体积失败：实体几何退化（可能是断面自交或三点共线）").Wrap(err)
-	}
-	// CG_Volume 对朝向敏感：面朝内时给负数，面片退化时给 0。
-	// 这两种都不该当成"体积很小"放过去。
-	if sfcgalVol <= 0 {
+
+	// 体积用棱柱公式（ALG-21 的规定口径），**不再调 SFCGAL 的 CG_Volume**。
+	//
+	// 为什么改：实测 CG_Volume(CG_MakeSolid(...)) 对这条 60 m / 13 断面 / 650 面
+	// 的拱巷实体要 **4 分 38 秒**（同一实例上 98 面的矩形实体 1.5 s，随面数超线性
+	// 恶化），一条 400 m 主巷约 4 分钟，100 条就是 5.7 小时——月度验收窗口放不下。
+	// 而它换来的精度是 0：本算例 CG_Volume = 499.452403、棱柱公式 = 499.452，
+	// 差 0.4 毫米级。CGAL 用的是精确有理数内核，坐标位数（几千到几万米、带小数）
+	// 直接决定运算规模，降到 3 位小数也没变快（实测 5 分 08 秒）。
+	//
+	// 几何有效性不因此失守：闭合性与非流形边在 CheckManifold 里已经拦过，
+	// 三角面体积（散度定理）与棱柱公式的互校仍在下面做——两者差 >0.5% 说明
+	// 断面形态变化过大或绕向有问题，会带告警落库。
+	vol := skin.VolumePrism
+	if vol <= 0 {
 		return nil, errs.New(errs.CodeSolidSelfInt, fmt.Sprintf(
-			"SFCGAL 体积 = %.6f m³（非正数）：面片朝向不一致或实体退化", sfcgalVol))
+			"棱柱公式体积 = %.6f m³（非正数）：断面面积或桩号异常", vol))
 	}
 
 	if err := s.repo.UpdateSolidResult(ctx, nil, &TunnelSolid{
 		ID: it.SolidID, MineID: mineID,
 		FaceCount: int64(skin.FaceCount), VertexCount: int64(skin.VertexCount),
-		Volume: ptrFloat(roundTo(sfcgalVol, 3)),
+		Volume: ptrFloat(roundTo(vol, 3)),
 		// 单条实体的 before 就是它自己：真正的"合并前"要等 mergeCrossing 才知道。
-		VolumeBeforeMerge: ptrFloat(roundTo(sfcgalVol, 3)),
+		VolumeBeforeMerge: ptrFloat(roundTo(vol, 3)),
 		BBoxWKT:           bboxWKT(skin.Vertices),
 		// 几何必须落库：ALG-23 的出口检查与 ALG-24 的布尔裁剪都从这一列读。
 		// 只落体积不落几何的实体，事后既查不了出口，也裁不了岔口。
@@ -458,6 +473,8 @@ func (s *Service) buildOne(
 		MergeRecordJSON: mustJSON(map[string]any{
 			"op": "skin", "by": userID, "at": time.Now().Format(time.RFC3339),
 			"resampleN": skin.ResampleN, "sections": len(rings),
+			"sectionsRaw": len(rings), "sectionsSlim": len(secs),
+			"sectRemoved": removed,
 			"volumePrism": roundTo(skin.VolumePrism, 3),
 			"volumeMesh":  roundTo(skin.VolumeMesh, 3),
 			"flipped":     skin.Flipped,
@@ -468,7 +485,7 @@ func (s *Service) buildOne(
 	}
 	return &builtSolid{
 		solidID: it.SolidID, traverseID: it.TraverseID,
-		wkt: wkt, volume: sfcgalVol, skin: skin,
+		wkt: wkt, volume: vol, skin: skin,
 	}, nil
 }
 

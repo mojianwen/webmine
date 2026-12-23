@@ -170,6 +170,32 @@ func TestIntegrationDefaultTemplateExclusive(t *testing.T) {
 	}
 }
 
+func TestIntegrationQuantityTrace(test *testing.T) {
+	database := openTestDB(test)
+	mineID, userID := setupMine(test, database)
+	traverseID, _ := seedMineBasics(test, database, mineID)
+	var solidID int64
+	if err := database.Raw(`INSERT INTO sur_solid (mine_id,code,merged_tunnel_ids,status) VALUES (?, 'S-TRACE', ARRAY[?::bigint], 'ready') RETURNING id`, mineID, traverseID).Row().Scan(&solidID); err != nil {
+		test.Fatal(err)
+	}
+	test.Cleanup(func() {
+		database.Exec(`DELETE FROM sur_quantity WHERE mine_id=?`, mineID)
+		database.Exec(`DELETE FROM sur_solid WHERE id=?`, solidID)
+	})
+	if err := database.Exec(`INSERT INTO sur_quantity (mine_id,period,solid_id,volume,method) VALUES (?,'2026-12',?,4049.241,'solid_volume')`, mineID, solidID).Error; err != nil {
+		test.Fatal(err)
+	}
+	service, _ := newOutputService(test, database)
+	ctx := prepareCtx(mineID, userID)
+	preview, err := service.PreviewReport(ctx, mineID, PreviewRequest{DataSource: srcQuantity})
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(preview.Rows) != 1 || len(preview.Rows[0]) < 12 || preview.Rows[0][9] != "S-TRACE" || preview.Rows[0][10] == "" || preview.Rows[0][11] == "" || preview.Rows[0][1] != "0 中段" || preview.Rows[0][2] != "T1" {
+		test.Errorf("trace: %+v", preview.Rows)
+	}
+}
+
 func TestIntegrationPreviewQuantity(t *testing.T) {
 	db := openTestDB(t)
 	mineID, userID := setupMine(t, db)

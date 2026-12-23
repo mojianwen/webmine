@@ -68,8 +68,20 @@ type ExitRing struct {
 	Normal [3]float64
 	// EdgeCount 环的边数（= 顶点数）。设计算例里的 24 / 18 就是它。
 	EdgeCount int
-	// Distance 环心到最近中线端点的距离 d（m）。
+	// Distance 端面沿巷道走向偏离最近中线端点的距离 d（m）。
+	//
+	// 为什么是"沿走向"而不是"环心到端点的三维距离"：断面形心天生偏离中线
+	// （拱顶面积大 → 形心在轴线上方，仰拱巷道反之）。三维距离**恒等于**这个
+	// 偏心量，0.5 m 的阈值对拱形断面永远失败——实测拱巷端头 0.829 m，于是
+	// 每条拱巷/高断面巷的端头都被判成疑似破面，必须人工逐条处置才能开闸。
+	// 沿走向投影把两件事分开：「端面在不在设计端点上」才是判据，
+	// 「断面对中线偏心多少」是断面形状的固有属性，不该进阈值。
 	Distance float64
+	// Offset 端面形心相对中线的横向偏移（m）。它是断面的固有偏心，
+	// 只用于显示与自检（端点必须落在环的外接圆内），不参与阈值判定。
+	Offset float64
+	// Radius 环的外接圆半径（m），Offset 的合理性上界。
+	Radius float64
 	// AngleDeg 环法向与中线切向的夹角（度，0~90）。
 	//
 	// 取 |dot| 而不是裸夹角：端盖法向朝外，首端朝 −T、尾端朝 +T，裸夹角会
@@ -167,8 +179,10 @@ func FindExitRingsAt(
 			continue
 		}
 		c := centroid(ring)
-		ep, d := nearestEndpoint(c, endpoints)
+		ep, d3 := nearestEndpoint(c, endpoints)
 		ang := angleDegBetween(n, ep.Tangent)
+		axial, off := axialOffsetOf(c, ep, d3)
+		radius := ringRadius(ring, c)
 
 		// 端面筛选：法向必须与巷道走向平行（|dot| 大），侧壁会被排除在这里。
 		if ang > 90-endFaceNormalTolDeg {
@@ -176,23 +190,35 @@ func FindExitRingsAt(
 		}
 		r := ExitRing{
 			Ring: loop, Center: c, Normal: n, EdgeCount: len(loop),
-			Distance: roundTo(d, 3), AngleDeg: roundTo(ang, 2),
+			Distance: roundTo(axial, 3), Offset: roundTo(off, 3), Radius: roundTo(radius, 3),
+			AngleDeg: roundTo(ang, 2),
 		}
-		dOK := d <= th.CenterTol+1e-9
+		dOK := axial <= th.CenterTol+1e-9
+		// 端点必须落在端面的外接圆内：真端盖上中线穿过断面内部，形心到轴线的
+		// 距离必然小于断面外接圆半径。这一条挡的是"另一条平行巷道的端盖"——
+		// 它的走向也对、端面也正，但整片端面平移到了别处。
+		oOK := radius <= 1e-9 || off <= radius+1e-9
 		aOK := ang <= th.NormalAngleTol+1e-9
 		switch {
-		case dOK && aOK:
+		case dOK && aOK && oOK:
 			r.IsExit = true
-			r.Reason = "环心距中线端点 " + fmtM(d) + " m ≤ " + fmtM(th.CenterTol) +
+			r.Reason = "端面沿走向偏离中线端点 " + fmtM(axial) + " m ≤ " + fmtM(th.CenterTol) +
 				" m，法向夹角 " + fmtA(ang) + "° ≤ " + fmtA(th.NormalAngleTol) + "°"
-		case dOK:
+			if off > 1e-6 {
+				r.Reason += "（断面形心相对中线偏心 " + fmtM(off) + " m，已按走向投影扣除）"
+			}
+		case !dOK:
+			r.Suspect = true
+			r.Reason = "端面沿走向偏离中线端点 " + fmtM(axial) + " m 超限 " + fmtM(th.CenterTol) +
+				" m：端盖不在设计端点上，疑似破面或中线画多了，需人工判断"
+		case !oOK:
+			r.Suspect = true
+			r.Reason = "端面形心偏离中线 " + fmtM(off) + " m，超出断面外接圆半径 " +
+				fmtM(radius) + " m：这不是本巷道的端盖"
+		default:
 			r.Suspect = true
 			r.Reason = "法向夹角 " + fmtA(ang) + "° 超限 " + fmtA(th.NormalAngleTol) +
 				"°：疑似破面，需人工判断"
-		default:
-			r.Suspect = true
-			r.Reason = "环心距中线端点 " + fmtM(d) + " m 超限 " + fmtM(th.CenterTol) +
-				" m：疑似破面，需人工判断"
 		}
 		r.Seq = gi // 先按组序占位，排序后重编
 		rings = append(rings, r)
@@ -396,6 +422,41 @@ func nearestEndpoint(c [3]float64, eps []ExitEndpoint) (ExitEndpoint, float64) {
 		}
 	}
 	return best, bestD
+}
+
+// axialOffsetOf 把「环心 − 中线端点」分解成两个分量：
+//
+//	axial 沿走向（也就是端面法向）的距离 —— 判据用它；
+//	offset 垂直走向的距离 —— 断面对中线的固有偏心，只做自检与显示。
+//
+// 端盖所在的平面本来就穿过中线端点，所以真端盖的 axial ≈ 0；而断面的形心
+// 天生偏离轴线（拱顶面积大），offset 是零点几米到一米。把两者混成三维距离，
+// 等于拿"断面形状"去判"端面位置"，拱形断面上必然误判。
+func axialOffsetOf(c [3]float64, ep ExitEndpoint, d3 float64) (axial, offset float64) {
+	t := ep.Tangent
+	if norm3(t) < 1e-9 {
+		// 退化中线（两点重合）：没有走向可投影，只能退回三维距离。
+		return d3, 0
+	}
+	v := sub3(c, ep.Pos)
+	axial = dot3(v, t)
+	offset = norm3(sub3(v, scale3(t, axial)))
+	return math.Abs(axial), offset
+}
+
+// ringRadius 环的外接圆半径（环心到最远顶点的距离）。
+func ringRadius(ring [][3]float64, c [3]float64) float64 {
+	var r float64
+	for _, p := range ring {
+		if d := dist3(p, c); d > r {
+			r = d
+		}
+	}
+	return r
+}
+
+func scale3(v [3]float64, k float64) [3]float64 {
+	return [3]float64{v[0] * k, v[1] * k, v[2] * k}
 }
 
 // endpointTangent 端点处沿中线"向外"的切向。

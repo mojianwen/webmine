@@ -102,9 +102,9 @@ describe('侧边栏分组折叠', () => {
 
     expect(groupToggles(wrapper)).toHaveLength(2)
     expect(visibleHrefs(wrapper)).toEqual(['/projects', '/settings/crs', '/settings/users'])
-    // 每个分组标题后面跟一个项数，方便收起时判断值不值得展开
-    expect(groupToggles(wrapper)[0].text()).toContain('2')
-    expect(groupToggles(wrapper)[1].text()).toContain('1')
+    // 分组标题不再显示项数（2026-11 UI 精装：数字抢视线，已按需求移除）
+    expect(groupToggles(wrapper)[0].text()).not.toContain('2')
+    expect(groupToggles(wrapper)[1].text()).not.toContain('1')
   })
 
   it('点分组标题收起该组，再点展开', async () => {

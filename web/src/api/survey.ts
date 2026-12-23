@@ -452,7 +452,10 @@ export interface ExitView {
   status: 'pending' | 'confirmed' | 'rejected'
   controlObjectId: number | null
   note?: string
+  /** 端面沿巷道走向偏离中线端点的距离（m）——出口判定用的就是它 */
   distance?: number
+  /** 断面形心相对中线的横向偏心（m）：拱形断面 0.8 m 量级，属形状不属缺陷 */
+  offset?: number
   angleDeg?: number
   edgeCount?: number
   neighborRef?: string

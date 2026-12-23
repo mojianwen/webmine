@@ -503,23 +503,16 @@ func (r *Repo) DensityAvg(ctx context.Context, mineID int64, lithCodes []string)
 	return row.Avg, row.N, err
 }
 
-// SegmentThick 矿段的真厚度、岩性与品位（块段厚度的 measured_avg 来源）。
 type SegmentThick struct {
-	SegmentID int64   `gorm:"column:id"`
-	SegLength float64 `gorm:"column:seg_length"`
-	LithCode  string  `gorm:"column:lith_code"`
-	Grades    []byte  `gorm:"column:grades"`
-	// HoleDip 该矿段所属钻孔的倾角（度）。近垂直孔（|dip|≥80°）时沿孔长 ≈ 垂直厚度，
-	// 块段计算据此决定「把 seg_length 当真厚度」还是「当垂直厚度」（B 方案）。
-	// 无钻孔（手工矿段）或倾角缺失时为 nil。
-	HoleDip *float64 `gorm:"column:hole_dip"`
+	SegmentID           int64    `gorm:"column:id"`
+	SegLength           float64  `gorm:"column:seg_length"`
+	LithCode            string   `gorm:"column:lith_code"`
+	Grades              []byte   `gorm:"column:grades"`
+	HoleDip             *float64 `gorm:"column:hole_dip"`
+	HoleAzimuth         *float64 `gorm:"column:hole_azimuth"`
+	VariableOrientation bool     `gorm:"column:variable_orientation"`
 }
 
-// SegmentsThickByIDs 批量取矿段真厚度、岩性与品位。
-//
-// seg_length 是 res_segment 的生成列（由深度区间 × 折算系数算出），
-// 也是块段厚度 measured_avg 的唯一来源——厚度不从矿段来就必然是人填的。
-// 顺带 JOIN geo_hole 取孔倾角：这是块段计算判断「近垂直孔」的依据。
 func (r *Repo) SegmentsThickByIDs(ctx context.Context, mineID int64, ids []int64) (map[int64]SegmentThick, error) {
 	out := make(map[int64]SegmentThick, len(ids))
 	if len(ids) == 0 {
@@ -528,9 +521,12 @@ func (r *Repo) SegmentsThickByIDs(ctx context.Context, mineID int64, ids []int64
 	var rows []SegmentThick
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT s.id, s.seg_length, COALESCE(s.lith_code, '') AS lith_code, s.grades,
-		       h.dip AS hole_dip
+		       h.dip AS hole_dip, h.azimuth AS hole_azimuth,
+		       EXISTS (SELECT 1 FROM geo_hole_survey sv
+		               WHERE sv.mine_id = h.mine_id AND sv.hole_id = h.id
+		                 AND (sv.dip <> h.dip OR (abs(h.dip) <> 90 AND sv.azimuth <> h.azimuth))) AS variable_orientation
 		FROM res_segment s
-		LEFT JOIN geo_hole h ON h.id = s.hole_id AND h.deleted_at IS NULL
+		LEFT JOIN geo_hole h ON h.id = s.hole_id AND h.mine_id = s.mine_id AND h.deleted_at IS NULL
 		WHERE s.mine_id = ? AND s.deleted_at IS NULL AND s.id = ANY(?::bigint[])`,
 		mineID, Int64Slice(ids)).Scan(&rows).Error
 	if err != nil {

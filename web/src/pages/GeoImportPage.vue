@@ -311,7 +311,7 @@ function onMappingChange() {
   if (!applyScheme(mappingId.value)) {
     toast({
       title: '该方案没有可用的字段对应关系',
-      description: '请先到「建库与字段映射」页把方案 JSON 补齐，或改用自动映射',
+      description: '请到「钻孔库总览 → 建库与字段映射」把方案 JSON 补齐，或改用自动映射',
       variant: 'error',
     })
   }
@@ -513,7 +513,7 @@ function statusVariant(s: string): 'default' | 'outline' | 'destructive' {
           <FileUp class="h-8 w-8 text-muted-foreground" />
           <span class="text-sm">{{ fileName || (source === 'excel' ? '点击选择 .xlsx 文件' : source === 'cad' ? '点击选择 ASCII DXF 文件' : '点击选择 CASS 点位文本') }}</span>
           <span class="text-xs text-muted-foreground">
-            {{ source === 'excel' ? '支持多页签，首行为列名（老 .xls 请先另存为 .xlsx）' : source === 'cad' ? '仅支持 POINT / LINE 图元' : '每行：点号,编码,E,N[,Z]' }}
+            {{ source === 'excel' ? '首行为列名；化验列请注明单位，如 Au(g/t)、Cu(%)' : source === 'cad' ? '仅支持 POINT / LINE 图元' : '无表头：点号,编码,N,E[,Z]（北在前）。东在前请加表头：点号,编码,E,N,Z' }}
           </span>
           <input type="file" class="hidden" :accept="source === 'excel' ? '.xlsx,.xlsm' : '.dxf,.dat,.txt,.csv'" @change="onFileChange" />
         </label>
@@ -577,7 +577,7 @@ function statusVariant(s: string): 'default' | 'outline' | 'destructive' {
 
           <p class="text-xs text-muted-foreground">
             已按表头自动预填，一般不用动。留空表示该字段不从文件取；品位列写成
-            <code class="font-mono">grade:TFe</code>，多元素会自动展开成多行品位记录。
+            <code class="font-mono">grade:Au@g/t</code>；单位不明时请在表头或映射方案中明确指定。
           </p>
           <Table>
             <TableHeader>

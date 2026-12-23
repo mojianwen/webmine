@@ -149,8 +149,6 @@ type ExportResult struct {
 // ExportDataset 生成导出文件。
 //
 // 版本语义：数据集是"当前态"表结构，没有逐版本快照表，所以一期导出的是**当前数据**，
-// 但会把请求的版本号写进文件名与「导出说明」页，明确"这份文件对应哪一版"；
-// 逐版本重建导出留到 M3 计算链引入 manifest 快照后一并解决。
 func (s *Service) ExportDataset(ctx context.Context, mineID, userID int64, in ExportRequest) (*ExportResult, error) {
 	ds, err := s.repo.DatasetGet(ctx, mineID, in.DatasetID)
 	if err != nil {
@@ -183,13 +181,16 @@ func (s *Service) ExportDataset(ctx context.Context, mineID, userID int64, in Ex
 	f.SetSheetName("Sheet1", "导出说明")
 
 	rows := map[string]int{}
-	versionNo := 0
-	if in.VersionID != nil && *in.VersionID > 0 {
-		v, err := s.versionOfDataset(ctx, mineID, in.DatasetID, *in.VersionID)
+	versionLabel := "未提交"
+	if in.VersionID != nil && *in.VersionID > 0 && (ds.CurrentVersionID == nil || *in.VersionID != *ds.CurrentVersionID) {
+		return nil, errs.New(errs.CodeStateConflict, "当前导出仅支持当前版本，请刷新版本列表后重试")
+	}
+	if ds.CurrentVersionID != nil && *ds.CurrentVersionID > 0 {
+		version, err := s.versionOfDataset(ctx, mineID, in.DatasetID, *ds.CurrentVersionID)
 		if err != nil {
 			return nil, err
 		}
-		versionNo = v.VersionNo
+		versionLabel = fmt.Sprintf("v%d", version.VersionNo)
 	}
 
 	// 导出说明页：任何一份导出的文件都要能自证来源（否则拿到文件的人无从判断新旧）
@@ -197,7 +198,7 @@ func (s *Service) ExportDataset(ctx context.Context, mineID, userID int64, in Ex
 		{"数据集", ds.Name},
 		{"数据集编码", ds.Code},
 		{"矿山", mineID},
-		{"对应版本", fmt.Sprintf("v%d", versionNo)},
+		{"对应版本", versionLabel},
 		{"导出人", userID},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
 		{"反向导出", boolYesNo(in.ReverseExport)},
@@ -240,7 +241,7 @@ func (s *Service) ExportDataset(ctx context.Context, mineID, userID int64, in Ex
 	if err := f.Write(&buf); err != nil {
 		return nil, err
 	}
-	name := fmt.Sprintf("%s_数据导出_v%d_%s.xlsx", ds.Code, versionNo, time.Now().Format("20060102"))
+	name := fmt.Sprintf("%s_数据导出_%s_%s.xlsx", ds.Code, versionLabel, time.Now().Format("20060102"))
 	return &ExportResult{FileName: name, Content: buf.Bytes(), Rows: rows, Tables: tables}, nil
 }
 

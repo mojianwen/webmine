@@ -7,11 +7,77 @@ package output
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
 )
+
+func TestQuantityUnknownLength(test *testing.T) {
+	source := dataSourceByCode(srcQuantity)
+	mapping, _, _ := defaultMapping(source)
+	spec, err := parseMapping(source, mapping)
+	if err != nil {
+		test.Fatal(err)
+	}
+	input := RenderInput{DataSource: source, Mapping: spec, Rows: []DataRow{{"period": "2026-12", "volume": "499.45"}}, Dims: []SummaryDimView{{By: "period", Label: "期间"}}}
+	raw, err := Render(input)
+	if err != nil {
+		test.Fatal(err)
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(raw))
+	if err != nil {
+		test.Fatal(err)
+	}
+	defer book.Close()
+	for _, addr := range []string{"F7", "F8"} {
+		if value, err := book.GetCellValue(source.Label, addr); err != nil || value != "" {
+			test.Errorf("%s: %q %v", addr, value, err)
+		}
+	}
+}
+
+func TestRenderLegacyFooterPreservesRows(t *testing.T) {
+	for _, count := range []int{94, 95, 96, 100} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			rows := make([]DataRow, count)
+			for index := range rows {
+				rows[index] = DataRow{"blockNo": fmt.Sprintf("B-%03d", index+1), "volume": "100"}
+			}
+			input := buildRenderInput(t, rows, []SummaryDimView{{By: "level", Label: "中段"}})
+			input.HeaderCells["footer"] = "A99"
+			input.HeaderVals["footer"] = input.FooterText
+			raw, err := Render(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			book, err := excelize.OpenReader(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer book.Close()
+			cells, err := book.GetRows(input.DataSource.Label)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, row := range rows {
+				if got := cells[input.Mapping.RowStart-1+index][0]; got != row["blockNo"] {
+					t.Errorf("row %d: got %q, want %q", index+5, got, row["blockNo"])
+				}
+			}
+			footers := 0
+			for _, row := range cells {
+				if len(row) > 0 && row[0] == input.FooterText {
+					footers++
+				}
+			}
+			if footers != 1 {
+				t.Errorf("expected one footer, got %d", footers)
+			}
+		})
+	}
+}
 
 // buildRenderInput 造一份 block 数据源的渲染输入。
 func buildRenderInput(t *testing.T, rows []DataRow, dims []SummaryDimView) RenderInput {
@@ -228,6 +294,12 @@ func TestRenderFromCustomerTemplate(t *testing.T) {
 		HeaderVals:   map[string]string{"mineName": "红旗铁矿"},
 		HeaderCells:  map[string]string{},
 		TemplateXLSX: tplBuf.Bytes(),
+	}
+	conflict := in
+	conflict.HeaderCells = map[string]string{"footer": "D6"}
+	conflict.HeaderVals = map[string]string{"footer": "单位说明"}
+	if _, err := Render(conflict); err == nil {
+		t.Fatal("客户模板的固定页脚不能覆盖业务数据")
 	}
 	raw, err := Render(in)
 	if err != nil {

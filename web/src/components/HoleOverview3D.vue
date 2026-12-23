@@ -79,6 +79,9 @@ const ready = ref(false)
 const mounting = ref(false)
 const autoRotate = ref(false)
 const labelsOn = ref(false)
+const ticksOn = ref(true)
+/** 立面标高标尺：俯视下没有意义（退化成一根线 + 重叠数字），切到俯视时自动关 */
+const rulerOn = ref(true)
 
 const rawHoles = ref<HoleView[]>([])
 const selected = ref<HoleTraceInfo | null>(null)
@@ -276,6 +279,8 @@ function rebuild(resetCamera = true) {
     v.scene.add(built.group)
     scene.value = built
     built.setLabelsVisible(labelsOn.value)
+    built.setTicksVisible(ticksOn.value)
+    built.setRulerVisible(rulerOn.value)
     if (built.stats.droppedCount > 0) {
       tips.value = [
         ...tips.value,
@@ -322,7 +327,16 @@ async function init(): Promise<boolean> {
     ovMod.value = om
     threeMod.value = tm
     viewerMod.value = vm
-    viewer.value = vm.createViewer(el)
+    // 制图风三件套，为什么必须显式给：
+    //   · grid: false —— 底座自带的 GridHelper 是等分格，与本场景的 50 m 基准格会错位重影；
+    //   · toneMapping: 'none' —— ACES 会把 #1d4ed8 压成灰蓝，2.3 px 的细线直接"褪墨"；
+    //   · fog: false —— 雾把远处细线冲淡成纸色，整张图看起来像没渲染完。
+    viewer.value = vm.createViewer(el, {
+      grid: false,
+      background: 0xf7f9fc,
+      toneMapping: 'none',
+      fog: false,
+    })
     // 屏幕恒定粗细：管状柱的半径要按"当前 1 px 等于多少米"每帧算一次，
     // 否则拉远到整库视角就细成看不见的线、拉近又粗成管子。
     offFrame = viewer.value.onBeforeRender((cam, size) => {
@@ -571,7 +585,7 @@ function addLabel(g: import('three').Group, text: string, at: Vec3, size: number
   const mod = viewerMod.value
   if (!mod || !text) return
   try {
-    const label = mod.makeLabel(text, { size, color, bg: 'rgba(8,25,45,0.78)' })
+    const label = mod.makeLabel(text, { size, color, bg: 'rgba(255,255,255,0.94)' })
     label.position.set(at.x, at.y, at.z)
     g.add(label)
   } catch {
@@ -585,8 +599,10 @@ function renderMeasure() {
   if (!THREE || !g) return
   clearMeasureObjects()
 
-  const color = 0xfde047
-  const draftColor = 0xfbbf24
+  // 白纸底上的测量色：琥珀 600 是"记号笔"色，与孔身的蓝/紫/墨黑都不撞；
+  // 草稿用中性灰，一眼能分清"还没完成"与"已记一条"。
+  const color = 0xd97706
+  const draftColor = 0x64748b
   const pointR = (scene.value?.markerRadius ?? 2) * 0.9
   const markerLabelSize = pointR * 3.2
   const markerLabelLift = pointR * 1.6
@@ -665,7 +681,7 @@ function renderMeasure() {
         y: d.points.reduce((s, p) => s + p.y, 0) / n + markerLabelLift,
         z: d.points.reduce((s, p) => s + p.z, 0) / n,
       }
-      addLabel(g, d.label, at, markerLabelSize, d.color === draftColor ? '#fde68a' : '#fef3c7')
+      addLabel(g, d.label, at, markerLabelSize, d.color === draftColor ? '#475569' : '#92400e')
     }
   }
 
@@ -685,6 +701,9 @@ function setView(preset: ViewPreset) {
   // 长焦把视差压到 ~3%，看起来才像一张工程平面图；轴测仍用 42° 保留立体感。
   v.camera.fov = preset === 'iso' ? 42 : 14
   v.camera.updateProjectionMatrix()
+  // 平面图不带立面标尺：俯视下标尺退化成一根线加一串重叠数字，还压着左下角图例
+  rulerOn.value = preset !== 'top'
+  scene.value?.setRulerVisible(rulerOn.value)
   v.setView(preset, scene.value?.box)
 }
 
@@ -695,6 +714,8 @@ function resetView() {
   autoRotate.value = false
   v.camera.fov = 42 // 复位回轴测视角，把长焦还回去
   v.camera.updateProjectionMatrix()
+  rulerOn.value = true
+  s.setRulerVisible(true)
   v.setView('iso')
   v.fit(s.box, 1.08)
 }
@@ -746,6 +767,12 @@ function toggleLabels() {
   viewer.value?.requestRender()
 }
 
+function toggleTicks() {
+  ticksOn.value = !ticksOn.value
+  scene.value?.setTicksVisible(ticksOn.value)
+  viewer.value?.requestRender()
+}
+
 watch(autoRotate, (val) => {
   const v = viewer.value
   if (!v) return
@@ -761,45 +788,53 @@ defineExpose({ reload: load, focusHole: selectHole })
 
 <template>
   <div
-    class="overflow-hidden rounded-xl border border-border bg-slate-950 shadow-sm"
+    class="overflow-hidden rounded-xl border border-border bg-white shadow-sm"
     :class="fill ? 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : ''"
   >
     <!-- 工具条 -->
-    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 px-3 py-2">
-      <div class="flex items-center gap-2 text-xs text-slate-300">
-        <span class="font-medium text-slate-100">钻孔三维总览</span>
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
+      <div class="flex items-center gap-2 text-xs text-slate-600">
+        <span class="font-medium text-slate-900">钻孔三维总览</span>
         <span class="text-slate-500">·</span>
-        <span class="text-slate-400">孔底按「孔口 + 方位/倾角 + 孔深」推算，真实轨迹见单孔详情</span>
+        <span class="text-slate-500">孔底按「孔口 + 方位/倾角 + 孔深」推算，真实轨迹见单孔详情</span>
       </div>
       <div class="flex flex-wrap items-center gap-1">
-        <Button variant="outline" size="sm" class="h-7 px-2 text-[11px] text-slate-300" :disabled="loading" @click="load()">
+        <Button variant="outline" size="sm" class="h-7 px-2 text-[11px] text-slate-600" :disabled="loading" @click="load()">
           <RefreshCw class="h-3 w-3" :class="loading ? 'animate-spin' : ''" />
           重载
         </Button>
-        <span class="mx-1 h-4 w-px bg-slate-700" />
-        <button class="h-7 rounded border border-slate-700 px-2 text-[11px] text-slate-300 hover:bg-slate-800" @click="setView('iso')">轴测</button>
-        <button class="h-7 rounded border border-slate-700 px-2 text-[11px] text-slate-300 hover:bg-slate-800" @click="setView('top')">俯视</button>
-        <button class="h-7 rounded border border-slate-700 px-2 text-[11px] text-slate-300 hover:bg-slate-800" @click="setView('front')">正视</button>
+        <span class="mx-1 h-4 w-px bg-slate-300" />
+        <button class="h-7 rounded border border-slate-300 px-2 text-[11px] text-slate-600 hover:bg-slate-100" @click="setView('iso')">轴测</button>
+        <button class="h-7 rounded border border-slate-300 px-2 text-[11px] text-slate-600 hover:bg-slate-100" @click="setView('top')">俯视</button>
+        <button class="h-7 rounded border border-slate-300 px-2 text-[11px] text-slate-600 hover:bg-slate-100" @click="setView('front')">正视</button>
         <button
           class="h-7 rounded border px-2 text-[11px]"
-          :class="labelsOn ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200' : 'border-slate-700 text-slate-300 hover:bg-slate-800'"
+          :class="labelsOn ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-100'"
           @click="toggleLabels"
         >
           孔号
         </button>
         <button
           class="h-7 rounded border px-2 text-[11px]"
-          :class="autoRotate ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200' : 'border-slate-700 text-slate-300 hover:bg-slate-800'"
+          :class="ticksOn ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-100'"
+          title="每 50 m 一道孔深刻度环"
+          @click="toggleTicks"
+        >
+          刻度
+        </button>
+        <button
+          class="h-7 rounded border px-2 text-[11px]"
+          :class="autoRotate ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-100'"
           @click="autoRotate = !autoRotate"
         >
           自转
         </button>
-        <button class="h-7 rounded border border-slate-700 px-2 text-[11px] text-slate-300 hover:bg-slate-800" @click="resetView">复位</button>
+        <button class="h-7 rounded border border-slate-300 px-2 text-[11px] text-slate-600 hover:bg-slate-100" @click="resetView">复位</button>
       </div>
     </div>
 
     <!-- 数据提醒 -->
-    <div v-if="tips.length" class="shrink-0 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200/90">
+    <div v-if="tips.length" class="shrink-0 border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
       <ul class="space-y-0.5">
         <li v-for="(t, i) in tips.slice(0, 3)" :key="i">· {{ t }}</li>
       </ul>
@@ -809,19 +844,19 @@ defineExpose({ reload: load, focusHole: selectHole })
       <!-- 视口：lg 下由 flex 吃掉剩余高度；窄屏是竖向排列，给固定高度（此处不能带 flex-1，
            否则 flex-basis:0 会盖掉 height，视口被压成 0、HUD 溢出糊在工具条上） -->
       <div
-        class="relative min-w-0 lg:flex-1"
+        class="relative min-w-0 overflow-hidden rounded-lg border border-slate-200 lg:flex-1"
         :class="fill ? 'h-[420px] lg:h-auto lg:min-h-0' : 'max-h-[70vh]'"
         :style="fill ? undefined : { height: `${height ?? 560}px` }"
       >
         <div
           ref="host"
           class="absolute inset-0"
-          style="background: radial-gradient(120% 90% at 30% 0%, #10233c 0%, #0a1220 45%, #05080f 100%)"
+          style="background: linear-gradient(180deg, #ffffff 0%, #f2f6fb 100%)"
         />
 
-        <div v-if="errorMsg" class="absolute inset-0 flex items-center justify-center p-6 text-center text-xs leading-relaxed text-slate-400">
+        <div v-if="errorMsg" class="absolute inset-0 flex items-center justify-center p-6 text-center text-xs leading-relaxed text-slate-500">
           <div>
-            <p class="mb-1 font-medium text-slate-300">钻孔三维总览不可用</p>
+            <p class="mb-1 font-medium text-slate-600">钻孔三维总览不可用</p>
             <p>{{ errorMsg }}</p>
             <p class="mt-2 text-slate-500">切到「列表视图」照常浏览与检索钻孔。</p>
           </div>
@@ -835,27 +870,29 @@ defineExpose({ reload: load, focusHole: selectHole })
             { label: '直孔/斜孔', value: `${stats.verticalCount}/${stats.inclinedCount}` },
             { label: '跨度', value: `${fmt(stats.spanE, 0)}×${fmt(stats.spanN, 0)} m` },
             { label: '孔口标高', value: `${fmt(stats.minCollarZ, 0)}~${fmt(stats.maxCollarZ, 0)}` },
-          ]" :key="item.label" class="rounded-md border border-slate-700/60 bg-slate-900/65 px-2 py-1 backdrop-blur-sm">
-            <div class="text-[10px] leading-none text-slate-400">{{ item.label }}</div>
-            <div class="mt-0.5 text-[12px] font-medium leading-none text-slate-100">{{ item.value }}</div>
+          ]" :key="item.label" class="rounded-md border border-slate-200 bg-white/85 px-2 py-1 backdrop-blur-sm">
+            <div class="text-[10px] leading-none text-slate-500">{{ item.label }}</div>
+            <div class="mt-0.5 text-[12px] font-medium leading-none text-slate-900">{{ item.value }}</div>
           </div>
         </div>
 
         <!-- 测量提示条 -->
         <div
           v-if="ready && mode !== 'off'"
-          class="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] text-amber-100 backdrop-blur"
+          class="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] text-amber-800 shadow-sm"
         >
           {{ MODE_LABEL[mode] }}测量 · {{ live?.hint }}
         </div>
 
         <!-- 图例 -->
-        <div v-if="ready" class="pointer-events-none absolute bottom-3 left-3 text-[10px] leading-4 text-slate-400">
+        <div v-if="ready" class="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/75 px-2 py-1 text-[10px] leading-4 text-slate-600 backdrop-blur-sm">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#22d3ee" />直孔</span>
-            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#a78bfa" />斜孔</span>
-            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#f59e0b" />超范围</span>
-            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#fde047" />选中/测量</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#1d4ed8" />直孔</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#5b21b6" />斜孔</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#dc2626" />超范围</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#0f172a" />选中</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm" style="background:#d97706" />测量</span>
+            <span class="flex items-center gap-1"><span class="inline-block h-px w-2.5" style="background:#a6b3c4" />50 m 刻度</span>
           </div>
           <div class="mt-1 text-slate-500">拖拽旋转 · 滚轮缩放 · 右键平移 · 单击选中钻孔（触屏：单指旋转 / 双指缩放平移）</div>
         </div>
@@ -871,9 +908,9 @@ defineExpose({ reload: load, focusHole: selectHole })
         :class="fill ? 'lg:h-full lg:overflow-y-auto lg:pr-0.5' : ''"
       >
         <!-- 搜索定位 -->
-        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-2">
+        <div class="rounded-lg border border-slate-200 bg-white p-2">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-200">搜索与定位</span>
+            <span class="text-[11px] font-medium text-slate-800">搜索与定位</span>
             <span class="text-[10px] text-slate-500">共 {{ rawHoles.length }} 孔</span>
           </div>
           <div class="flex gap-1">
@@ -883,13 +920,13 @@ defineExpose({ reload: load, focusHole: selectHole })
               placeholder="孔号，如 ZK-12"
               @keyup.enter="locateFirstMatch"
             />
-            <button class="h-7 shrink-0 rounded border border-slate-700 px-2 text-[11px] text-slate-300 hover:bg-slate-800" @click="locateFirstMatch">定位</button>
+            <button class="h-7 shrink-0 rounded border border-slate-300 px-2 text-[11px] text-slate-600 hover:bg-slate-100" @click="locateFirstMatch">定位</button>
           </div>
           <ul v-if="matches.length" class="mt-1.5 max-h-40 space-y-0.5 overflow-y-auto">
             <li v-for="(h, i) in matches" :key="h.id">
               <button
-                class="flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[11px] hover:bg-slate-800"
-                :class="i === activeMatch ? 'bg-slate-800 text-slate-100' : 'text-slate-300'"
+                class="flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[11px] hover:bg-slate-100"
+                :class="i === activeMatch ? 'bg-slate-100 text-slate-900' : 'text-slate-600'"
                 @click="activeMatch = i; selectHole(h.id)"
               >
                 <span class="font-mono">{{ h.holeNo }}</span>
@@ -904,26 +941,26 @@ defineExpose({ reload: load, focusHole: selectHole })
         </div>
 
         <!-- 选中孔 -->
-        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-2">
+        <div class="rounded-lg border border-slate-200 bg-white p-2">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-200">当前钻孔</span>
+            <span class="text-[11px] font-medium text-slate-800">当前钻孔</span>
             <div v-if="matches.length > 1" class="flex gap-1">
-              <button class="rounded border border-slate-700 px-1.5 text-[10px] text-slate-300 hover:bg-slate-800" @click="stepMatch(-1)">上一条</button>
-              <button class="rounded border border-slate-700 px-1.5 text-[10px] text-slate-300 hover:bg-slate-800" @click="stepMatch(1)">下一条</button>
+              <button class="rounded border border-slate-300 px-1.5 text-[10px] text-slate-600 hover:bg-slate-100" @click="stepMatch(-1)">上一条</button>
+              <button class="rounded border border-slate-300 px-1.5 text-[10px] text-slate-600 hover:bg-slate-100" @click="stepMatch(1)">下一条</button>
             </div>
           </div>
-          <div v-if="selected" class="space-y-1 text-[11px] text-slate-300">
+          <div v-if="selected" class="space-y-1 text-[11px] text-slate-600">
             <div class="flex items-center gap-1.5">
-              <span class="font-mono text-[12px] font-medium text-slate-100">{{ selected.holeNo }}</span>
+              <span class="font-mono text-[12px] font-medium text-slate-900">{{ selected.holeNo }}</span>
               <Badge variant="outline" class="h-4 px-1 text-[10px]">{{ holeTypeLabel(selected.holeType) }}</Badge>
             </div>
-            <div class="font-mono text-[10px] text-slate-400">
+            <div class="font-mono text-[10px] text-slate-500">
               孔口 E {{ fmt(selected.collar.e, 2) }} · N {{ fmt(selected.collar.n, 2) }} · Z {{ fmt(selected.collar.z, 2) }}
             </div>
-            <div class="text-slate-400">
+            <div class="text-slate-500">
               孔深 {{ fmt(selected.depthMax, 1) }} m · 方位 {{ fmt(selected.azimuth, 1) }}° · 倾角 {{ fmt(selected.dip, 1) }}°
             </div>
-            <div class="text-slate-400">
+            <div class="text-slate-500">
               孔底（推算）Z {{ fmt(selected.endZ, 2) }} m · 水平偏移 {{ fmt(selected.deviation, 1) }} m
             </div>
             <div class="flex gap-1 pt-1">
@@ -941,17 +978,17 @@ defineExpose({ reload: load, focusHole: selectHole })
         </div>
 
         <!-- 测量 -->
-        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-2">
+        <div class="rounded-lg border border-slate-200 bg-white p-2">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-200">测量</span>
-            <button v-if="records.length" class="text-[10px] text-slate-400 hover:text-slate-200" @click="clearMeasure">清除全部</button>
+            <span class="text-[11px] font-medium text-slate-800">测量</span>
+            <button v-if="records.length" class="text-[10px] text-slate-500 hover:text-slate-800" @click="clearMeasure">清除全部</button>
           </div>
           <div class="flex flex-wrap gap-1">
             <button
               v-for="m in (['distance', 'triangle', 'area', 'volume'] as MeasureMode[])"
               :key="m"
               class="h-6 rounded border px-2 text-[11px]"
-              :class="mode === m ? 'border-amber-400/70 bg-amber-400/15 text-amber-200' : 'border-slate-700 text-slate-300 hover:bg-slate-800'"
+              :class="mode === m ? 'border-amber-600 bg-amber-600 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-100'"
               @click="setMode(mode === m ? 'off' : m)"
             >
               {{ MODE_LABEL[m] }}
@@ -959,37 +996,37 @@ defineExpose({ reload: load, focusHole: selectHole })
           </div>
 
           <div v-if="mode !== 'off'" class="mt-1.5 space-y-1">
-            <label v-if="mode === 'area' || mode === 'volume'" class="flex items-center gap-1 text-[10px] text-slate-400">
+            <label v-if="mode === 'area' || mode === 'volume'" class="flex items-center gap-1 text-[10px] text-slate-500">
               工作平面 Z
-              <input v-model.number="workZ" type="number" class="h-6 w-20 rounded border border-slate-700 bg-slate-950 px-1 text-[11px] text-slate-200" />
+              <input v-model.number="workZ" type="number" class="h-6 w-20 rounded border border-slate-300 bg-white px-1 text-[11px] text-slate-800" />
               <span class="text-slate-500">m（点击落点所在水平面）</span>
             </label>
             <template v-if="mode === 'volume'">
-              <label class="flex items-center gap-1 text-[10px] text-slate-400">
+              <label class="flex items-center gap-1 text-[10px] text-slate-500">
                 底标高
-                <input v-model.number="volBottom" type="number" class="h-6 w-20 rounded border border-slate-700 bg-slate-950 px-1 text-[11px] text-slate-200" />
+                <input v-model.number="volBottom" type="number" class="h-6 w-20 rounded border border-slate-300 bg-white px-1 text-[11px] text-slate-800" />
                 顶标高
-                <input v-model.number="volTop" type="number" class="h-6 w-20 rounded border border-slate-700 bg-slate-950 px-1 text-[11px] text-slate-200" />
+                <input v-model.number="volTop" type="number" class="h-6 w-20 rounded border border-slate-300 bg-white px-1 text-[11px] text-slate-800" />
               </label>
             </template>
-            <div class="rounded border border-amber-400/25 bg-amber-400/5 px-2 py-1">
-              <div class="text-[12px] font-medium text-amber-200">{{ live?.summary }}</div>
-              <div v-for="(d, i) in live?.details ?? []" :key="i" class="text-[10px] leading-4 text-slate-400">{{ d }}</div>
+            <div class="rounded border border-amber-300 bg-amber-50/70 px-2 py-1">
+              <div class="text-[12px] font-medium text-amber-800">{{ live?.summary }}</div>
+              <div v-for="(d, i) in live?.details ?? []" :key="i" class="text-[10px] leading-4 text-slate-500">{{ d }}</div>
               <div class="mt-1 flex gap-1">
-                <button class="h-6 rounded border border-slate-700 px-2 text-[10px] text-slate-300 hover:bg-slate-800" @click="finishMeasure">完成</button>
-                <button class="h-6 rounded border border-slate-700 px-2 text-[10px] text-slate-300 hover:bg-slate-800" @click="cancelMeasure">取消</button>
+                <button class="h-6 rounded border border-slate-300 px-2 text-[10px] text-slate-600 hover:bg-slate-100" @click="finishMeasure">完成</button>
+                <button class="h-6 rounded border border-slate-300 px-2 text-[10px] text-slate-600 hover:bg-slate-100" @click="cancelMeasure">取消</button>
               </div>
             </div>
           </div>
 
           <ul v-if="records.length" class="mt-1.5 space-y-1">
-            <li v-for="(r, i) in records" :key="r.id" class="rounded border border-slate-800 bg-slate-950/60 px-2 py-1">
+            <li v-for="(r, i) in records" :key="r.id" class="rounded border border-slate-200 bg-slate-50 px-2 py-1">
               <div class="flex items-start justify-between gap-1">
                 <div>
-                  <div class="text-[11px] font-medium text-amber-200">{{ i + 1 }}. {{ MODE_LABEL[r.mode] }} · {{ r.summary }}</div>
+                  <div class="text-[11px] font-medium text-amber-700">{{ i + 1 }}. {{ MODE_LABEL[r.mode] }} · {{ r.summary }}</div>
                   <div v-for="(d, j) in r.details" :key="j" class="text-[10px] leading-4 text-slate-500">{{ d }}</div>
                 </div>
-                <button class="shrink-0 text-slate-500 hover:text-slate-200" title="删除这条测量" @click="removeRecord(r.id)">
+                <button class="shrink-0 text-slate-500 hover:text-slate-800" title="删除这条测量" @click="removeRecord(r.id)">
                   <X class="h-3 w-3" />
                 </button>
               </div>
@@ -1002,7 +1039,7 @@ defineExpose({ reload: load, focusHole: selectHole })
         </div>
 
         <!-- 统计与说明 -->
-        <div v-if="stats" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2 text-[10px] leading-4 text-slate-500">
+        <div v-if="stats" class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] leading-4 text-slate-500">
           <p>离群隐藏 {{ stats.droppedCount }} 孔 · 超范围 {{ stats.outOfRangeCount }} 孔 · 最大孔深 {{ fmt(stats.maxDepth, 0) }} m</p>
           <p>孔底为推算值（直线口径）。看完整体分布后，点「进详情」可看真实测斜轨迹与样品。</p>
         </div>

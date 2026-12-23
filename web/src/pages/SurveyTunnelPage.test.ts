@@ -314,8 +314,10 @@ describe('SurveyTunnelPage（PG-62）', () => {
     expect(text).toContain('出口检查')
     expect(text).toContain('真 1')
     expect(text).toContain('假 1')
-    // 判定依据必须逐项给出：距离、夹角、边数、找到的邻居
-    expect(text).toContain('距中线 1.870 m')
+    // 判定依据必须逐项给出：沿走向偏离、夹角、边数、找到的邻居。
+    // 措辞是「沿走向偏离」而不是「距中线」：距离指端面在走向上的位置偏差，
+    // 断面形心相对中线的偏心是另一个数（offset），两者混用会让人以为断面画歪了。
+    expect(text).toContain('沿走向偏离 1.870 m')
     expect(text).toContain('夹角 12.4°')
     expect(text).toContain('24 条边')
     expect(text).toContain('section:K2-NEIGH#2')

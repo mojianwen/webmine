@@ -110,15 +110,38 @@ func (r *Repo) PrepareSolid(ctx context.Context, tx *gorm.DB, s *TunnelSolid) (i
 // 也可能是某次两两合并里的一半，两种都必须让位给新结果，否则同一条巷道会
 // 同时挂着"独立实体"和"合并实体"，算量把它们加起来就是重复计量（BR-30 存在的
 // 全部意义）。必须在同一个事务里先软删再插新行，否则中途失败会留下两份。
+//
+// **台账要在同一句里一并作废**（2026-12-05）。实体让位只解决了"当前实体"重复，
+// 没有解决"验收量"重复：sur_quantity 的唯一索引是
+// (mine_id, tunnel_id, period, support_type)，而 tunnel_id 在 M5 恒为 NULL
+// （sur_tunnel 表还不存在）——PG 的唯一索引不约束 NULL，同一巷道同一期次
+// 能插出无数行。旧行指向已软删的实体，任何 sum(volume) 的地方都会把同一段
+// 巷道算两遍（实测虚增 499.452 m³），而每一行的字段都合法、账面看不出异常。
+//
+// 这里是**物理删除**而不是软删：sur_quantity 没有 deleted_at 列，而且这一行的
+// 语义已经被新实体的行完全取代，留着只会在报表里重新冒出来。删除范围严格
+// 限定在“刚刚被我们软删的那些实体”上，不动其它期次、其它实体的行。
 func (r *Repo) SupersedeByTraverse(ctx context.Context, tx *gorm.DB, mineID int64, traverseIDs []int64) error {
 	if len(traverseIDs) == 0 {
 		return nil
 	}
-	return r.conn(tx).WithContext(ctx).Exec(
-		`UPDATE sur_solid SET deleted_at = now(), updated_at = now()
+	// 数据修改型 CTE 在 PG 里保证各执行一次，与主查询是否引用无关；
+	// 但仍然把两边都 count 出来，读的人不用去记这条冷知识，也能顺手拿到规模。
+	const q = `WITH gone AS (
+		UPDATE sur_solid SET deleted_at = now(), updated_at = now()
 		 WHERE mine_id = ? AND deleted_at IS NULL
-		   AND merged_tunnel_ids && ?::bigint[]`,
-		mineID, int64ArrayLiteral(traverseIDs)).Error
+		   AND merged_tunnel_ids && ?::bigint[]
+		 RETURNING id
+	), purged AS (
+		DELETE FROM sur_quantity q USING gone g WHERE q.solid_id = g.id
+		 RETURNING q.id
+	)
+	SELECT (SELECT count(*) FROM gone) AS solids, (SELECT count(*) FROM purged) AS quantities`
+	var n struct {
+		Solids     int64 `gorm:"column:solids"`
+		Quantities int64 `gorm:"column:quantities"`
+	}
+	return r.conn(tx).WithContext(ctx).Raw(q, mineID, int64ArrayLiteral(traverseIDs)).Scan(&n).Error
 }
 
 // UpdateSolidResult 回填实体结果（体积、面数、几何、校验状态）。
@@ -233,6 +256,11 @@ func (r *Repo) ListSolids(ctx context.Context, mineID int64, status string, limi
 //
 // CG_MakeSolid 把 PolyhedralSurface 声明成 solid。少了这一步，SFCGAL 会把输入
 // 当成"一叠面片"，体积按面片包围处理，结果可能是 0 或没有意义的小数。
+//
+// **不要在构体主链路上调它**（2026-12-03 实测，v1.3）：650 面 / 351 点的拱巷实体
+// 一次调用要 **4 分 38 秒**（98 面只要 1.5 s，随面数超线性；降到 3 位小数 5 分 08 秒、
+// 三角化后 5 分 09 秒，与精度和面形状都无关）。构体体积已改用 pkg/geom 的棱柱公式
+// （ALG-21 的规定口径，与这里的结果一致到 1e-6）。本方法保留给离线核对/排查用。
 func (r *Repo) SolidVolume(ctx context.Context, polyhedralWKT string) (float64, error) {
 	const q = `SELECT CG_Volume(CG_MakeSolid(ST_GeomFromText(?, 0)))`
 	var v float64

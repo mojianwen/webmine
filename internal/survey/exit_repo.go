@@ -32,7 +32,11 @@ type ExitCheckRow struct {
 	Distance        *float64 `gorm:"column:distance"`
 	AngleDeg        *float64 `gorm:"column:angle_deg"`
 	EdgeCount       *int     `gorm:"column:edge_count"`
-	NeighborRef     *string  `gorm:"column:neighbor_ref"`
+	// Offset 端面形心相对中线的横向偏移（m）：断面形状的固有偏心，
+	// 不参与阈值判定，但必须与 Distance 一起显示——否则用户看到
+	// "沿走向偏离 0.004 m" 会以为哪里不对（现场那个 0.829 m 的偏心是真数）。
+	Offset      *float64 `gorm:"column:offset_m"`
+	NeighborRef *string  `gorm:"column:neighbor_ref"`
 }
 
 // SolidGeomRow 实体的几何与归属导线。
@@ -161,6 +165,7 @@ func (r *Repo) ListExitChecks(ctx context.Context, mineID, solidID int64) ([]Exi
 		(check_meta->>'distance')::float8 AS distance,
 		(check_meta->>'angleDeg')::float8 AS angle_deg,
 		(check_meta->>'edgeCount')::int AS edge_count,
+		(check_meta->>'offset')::float8 AS offset_m,
 		check_meta->>'neighborRef' AS neighbor_ref
 		FROM sur_exit_check
 		WHERE mine_id = ? AND solid_id = ?
@@ -399,7 +404,13 @@ func exitMetaJSON(row *ExitCheckRow) string {
 	if row.NeighborRef != nil {
 		ref = *row.NeighborRef
 	}
+	// offset 与 distance 分开存：distance 是判据（沿走向偏离），
+	// offset 是断面固有偏心。两者混成一个数就会重演"拱巷端头全判假出口"。
+	off := 0.0
+	if row.Offset != nil {
+		off = *row.Offset
+	}
 	return toJSONString(map[string]any{
-		"distance": d, "angleDeg": a, "edgeCount": e, "neighborRef": ref,
+		"distance": d, "angleDeg": a, "edgeCount": e, "offset": off, "neighborRef": ref,
 	})
 }

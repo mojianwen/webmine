@@ -54,7 +54,7 @@ describe('HoleOverview3D（降级边界）', () => {
 
     expect(wrapper.text()).toContain('钻孔三维总览')
     expect(wrapper.text()).toContain('孔底按')
-    for (const label of ['轴测', '俯视', '正视', '孔号', '自转', '复位']) {
+    for (const label of ['轴测', '俯视', '正视', '孔号', '刻度', '自转', '复位']) {
       expect(wrapper.text()).toContain(label)
     }
     // 右栏的搜索/测量面板属"控件"，降级时仍在（用户可以先看懂这里能做什么）

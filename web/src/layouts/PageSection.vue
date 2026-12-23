@@ -12,9 +12,11 @@ const props = withDefaults(
     title?: string
     description?: string
     bare?: boolean
+    /** 紧凑头部：标题区下边距收窄，给正文让高度（满屏页面用） */
+    compact?: boolean
     class?: HTMLAttributes['class']
   }>(),
-  { bare: false },
+  { bare: false, compact: false },
 )
 </script>
 
@@ -34,7 +36,9 @@ const props = withDefaults(
       :class="
         bare
           ? 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4'
-          : 'mb-6'
+          : props.compact
+            ? 'mb-3'
+            : 'mb-6'
       "
       :style="bare ? { marginBottom: '5px' } : undefined"
     >

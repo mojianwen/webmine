@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "vitest run --no-file-parallelism"
+    "test": "vitest run --no-file-parallelism",
+    "test:e2e": "playwright test",
+    "verify": "npm run lint && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.58.2",
     "@tailwindcss/vite": "^4.0.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "^5.2.0",

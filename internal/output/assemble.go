@@ -24,21 +24,27 @@ import (
 // nowFn 时钟钩子：图签日期要在单测里可控，否则"日期"这一项永远只能断言"非空"。
 var nowFn = time.Now
 
-// 要素类型（与设计 7.3.32 的 elements[].type 一致）。
+// 要素类型（与设计 7.3.32 的 elements[].type 一致；drillhole / ore_block 见 Q4 的答复）。
 const (
-	elTraverse = "traverse"
-	elSection  = "tunnel_section"
-	elGrade    = "grade_line"
-	elPoint    = "sample_point"
-	elText     = "text"
-	elLegend   = "legend"
-	elGrid     = "coord_net"
-	elTitle    = "title_block"
+	elTraverse  = "traverse"
+	elSection   = "tunnel_section"
+	elGrade     = "grade_line"
+	elPoint     = "sample_point"
+	elDrillhole = "drillhole"
+	elBlock     = "ore_block"
+	elText      = "text"
+	elLegend    = "legend"
+	elGrid      = "coord_net"
+	elTitle     = "title_block"
 )
 
-// 主图要素类型（参与要素统计）。坐标网/图例/图签是装饰，不计入统计——
-// 设计示例的 total 就是四类主图要素之和，用户拿它跟"图上有多少条线"对不上才有问题。
-var mainTypes = []string{elTraverse, elSection, elGrade, elPoint, elText}
+// 主图要素类型（参与要素统计，也决定绘制顺序）。坐标网/图例/图签是装饰，不计入统计——
+// 设计示例的 total 就是主图要素之和，用户拿它跟"图上有多少条线"对不上才有问题。
+//
+// 顺序是**固定**的，不按用户勾选顺序：勾选顺序变了图就变了字节，而"两次出图
+// 完全一致"是可复现性的验收条件。钻孔/块段插在测量点之后、注记之前——注记
+// 永远画在最上层，否则手写的说明会被图形压住。
+var mainTypes = []string{elTraverse, elSection, elGrade, elPoint, elDrillhole, elBlock, elText}
 
 // layerSpec 一个图层的出图属性。
 type layerSpec struct {
@@ -52,14 +58,16 @@ type layerSpec struct {
 // defaultLayers 内置图层。矿山没建 prj_layer 字典时用它，
 // 保证"新矿第一次出图"也有一张图层规范的图，而不是所有线挤在 0 层。
 var defaultLayers = map[string]layerSpec{
-	elTraverse: {"SUR-TRAVERSE", "导线", 0xFF0000, "CONTINUOUS", true},
-	elSection:  {"SUR-SECTION", "巷道断面", 0x00AA00, "CONTINUOUS", true},
-	elGrade:    {"SUR-GRADE", "腰线", 0x0000FF, "DASHED", true},
-	elPoint:    {"SUR-POINT", "测量点", 0x000000, "CONTINUOUS", true},
-	elText:     {"SUR-ANNO", "注记", 0x000000, "CONTINUOUS", false},
-	elGrid:     {"DRW-GRID", "坐标网", 0x888888, "CONTINUOUS", false},
-	elLegend:   {"DRW-LEGEND", "图例", 0x000000, "CONTINUOUS", false},
-	elTitle:    {"DRW-TITLE", "图签", 0x000000, "CONTINUOUS", false},
+	elTraverse:  {"SUR-TRAVERSE", "导线", 0xFF0000, "CONTINUOUS", true},
+	elSection:   {"SUR-SECTION", "巷道断面", 0x00AA00, "CONTINUOUS", true},
+	elGrade:     {"SUR-GRADE", "腰线", 0x0000FF, "DASHED", true},
+	elPoint:     {"SUR-POINT", "测量点", 0x000000, "CONTINUOUS", true},
+	elDrillhole: {"GEO-DRILL", "钻孔", 0x008080, "CONTINUOUS", true},
+	elBlock:     {"RES-BLOCK", "矿段边界", 0xCC00CC, "DASHED", true},
+	elText:      {"SUR-ANNO", "注记", 0x000000, "CONTINUOUS", false},
+	elGrid:      {"DRW-GRID", "坐标网", 0x888888, "CONTINUOUS", false},
+	elLegend:    {"DRW-LEGEND", "图例", 0x000000, "CONTINUOUS", false},
+	elTitle:     {"DRW-TITLE", "图签", 0x000000, "CONTINUOUS", false},
 }
 
 // geoItem 从库里读出来的一项要素（世界坐标）。
@@ -82,11 +90,12 @@ type enrich struct {
 
 // sheetEnt 图纸上的一个图元（**图纸毫米**）。
 type sheetEnt struct {
-	Kind string // polyline / text / circle
-	Pts  [][2]float64
-	Text string
-	H    float64
-	Rot  float64
+	Closed bool
+	Kind   string // polyline / text / circle
+	Pts    [][2]float64
+	Text   string
+	H      float64
+	Rot    float64
 }
 
 // sheetLayer 一个图层。
@@ -206,8 +215,14 @@ func buildSheet(ai assembleInput) (*sheet, error) {
 		types[e.Type] = true
 	}
 	if len(types) == 0 {
+		// 中文名取自 defaultLayers，不手写：加一类要素时这里自动跟着变，
+		// 免得提示里少一项、用户以为那类要素不存在。
+		names := make([]string, 0, len(mainTypes))
+		for _, t := range mainTypes {
+			names = append(names, defaultLayers[t].Name)
+		}
 		return nil, errs.New(errs.CodeBadParam,
-			"要素清单为空：请至少勾选一类要素（导线 / 巷道断面 / 腰线 / 测量点 / 注记）")
+			"要素清单为空：请至少勾选一类要素（"+strings.Join(names, " / ")+"）")
 	}
 
 	// ---- 阶段 0.5：算世界窗口（要先把几何捞进来，所以放在体检之后）----
@@ -392,17 +407,44 @@ func (s *sheet) drawCoordNet(spacing float64) {
 	}
 }
 
-// drawGeometry 画一类几何（导线/断面/腰线/点）。
+// drawGeometry 画一类几何（导线/断面/腰线/点/钻孔/块段）。
 //
 // 断面是竖直平面上的多边形：投影到平面上退化成一条线，这是中段平面图的正确画法
 // （断面在平面图上就是一条轮廓线）。想画"双线巷道"要按断面的左右帮点生成，
 // 那是实体剪影的活，不在本批。
+//
+// 单点要素（测量点/钻孔）必须**先于** `len(Pts) < 2` 那一步处理：它们的 Pts
+// 只有 1 个点，放进多段线分支会被直接跳过——图上一个十字都画不出来，而统计
+// 里照样计数（曾经就是这样：entity_stats 有值、图上空白）。
 func (s *sheet) drawGeometry(spec layerSpec, typ string, items []geoItem) {
 	if len(items) == 0 {
 		return
 	}
 	l := s.addLayer(spec)
 	for _, it := range items {
+		if len(it.Pts) == 0 {
+			continue
+		}
+		// 测量点 / 钻孔孔口：画成十字。R12 的 POINT 实体在多数 CAD 里看不见
+		// （无点样式），十字线是工程图里"点"的通行画法。
+		if typ == elPoint || typ == elDrillhole {
+			c := s.toPaper(it.Pts[0][0], it.Pts[0][1])
+			d := 1.5
+			if typ == elDrillhole {
+				d = 1.2
+			}
+			l.Ents = append(l.Ents,
+				sheetEnt{Kind: "polyline", Pts: [][2]float64{{c[0] - d, c[1]}, {c[0] + d, c[1]}}},
+				sheetEnt{Kind: "polyline", Pts: [][2]float64{{c[0], c[1] - d}, {c[0], c[1] + d}}})
+			// 钻孔必须带孔号：图上十几个十字没有名字，现场对不上是哪一孔。
+			if typ == elDrillhole && strings.TrimSpace(it.Name) != "" {
+				l.Ents = append(l.Ents, sheetEnt{
+					Kind: "text", Pts: [][2]float64{{c[0] + 1.8, c[1] + 1.8}},
+					Text: it.Name, H: 2.5,
+				})
+			}
+			continue
+		}
 		if len(it.Pts) < 2 {
 			continue
 		}
@@ -410,23 +452,24 @@ func (s *sheet) drawGeometry(spec layerSpec, typ string, items []geoItem) {
 		for _, p := range it.Pts {
 			pts = append(pts, s.toPaper(p[0], p[1]))
 		}
-		closed := typ == elSection
-		l.Ents = append(l.Ents, sheetEnt{Kind: "polyline", Pts: pts})
-		if closed {
-			// 闭合：断面环首尾点重合，CAD 里 Closed 标志比"补一个重复点"更规范，
-			// 但 R12 的 POLYLINE 70=1 就够；预览端靠首尾点判断闭合。
-			if len(pts) > 2 {
-				l.Ents[len(l.Ents)-1].Pts = append(pts, pts[0])
-			}
+		closed := typ == elSection || typ == elBlock
+		if closed && len(pts) > 2 && pts[0] != pts[len(pts)-1] {
+			pts = append(pts, pts[0])
 		}
-		if typ == elPoint {
-			// 点位画成十字：R12 的 POINT 实体在多数 CAD 里看不见（无点样式），
-			// 十字线是工程图里"测量点"的通行画法。
-			c := s.toPaper(it.Pts[0][0], it.Pts[0][1])
-			d := 1.5
-			l.Ents = append(l.Ents,
-				sheetEnt{Kind: "polyline", Pts: [][2]float64{{c[0] - d, c[1]}, {c[0] + d, c[1]}}},
-				sheetEnt{Kind: "polyline", Pts: [][2]float64{{c[0], c[1] - d}, {c[0], c[1] + d}}})
+		l.Ents = append(l.Ents, sheetEnt{Kind: "polyline", Pts: pts, Closed: closed})
+		// 块段号放在外接矩形中心：块段边界是任意多边形，形心可能落在凹口外面，
+		// 外接矩形中心对"图上一眼找到这块"这个用途更稳。
+		if typ == elBlock && strings.TrimSpace(it.Name) != "" {
+			minX, maxX := pts[0][0], pts[0][0]
+			minY, maxY := pts[0][1], pts[0][1]
+			for _, p := range pts[1:] {
+				minX, maxX = math.Min(minX, p[0]), math.Max(maxX, p[0])
+				minY, maxY = math.Min(minY, p[1]), math.Max(maxY, p[1])
+			}
+			l.Ents = append(l.Ents, sheetEnt{
+				Kind: "text", Pts: [][2]float64{{(minX + maxX) / 2, (minY + maxY) / 2}},
+				Text: it.Name, H: 2.5,
+			})
 		}
 	}
 	s.Stats[typ] += len(items)
@@ -564,6 +607,7 @@ func (s *sheet) drawTitleBlock(anchors map[string][2]float64) {
 // toDXF 把 sheet 写成 DXF 字节（GBK 代码页，图签中文才能显示）。
 func toDXF(s *sheet) ([]byte, error) {
 	w := dxf.NewWriter()
+	w.SetUnit(dxf.Millimeters)
 	// 图签九项含矿名/图名/中段/审核人，必须走 GBK 代码页（见 pkg/dxf.SetCodePage）。
 	w.SetCodePage(dxf.CodePageGBK)
 	for _, l := range s.Layers {
@@ -586,7 +630,7 @@ func toDXF(s *sheet) ([]byte, error) {
 				for _, p := range e.Pts {
 					pts = append(pts, dxf.Point{X: p[0], Y: p[1], Z: 0})
 				}
-				w.Polyline3D(l.Spec.Code, pts, false)
+				w.Polyline3D(l.Spec.Code, pts, e.Closed)
 			}
 		}
 	}
@@ -646,6 +690,10 @@ func aciOf(rgb int) int {
 		return 7 // 白
 	case r < 60 && g < 60 && b < 60:
 		return 7 // 近黑（CAD 黑底上 7 号是白，浅底上自动反色）
+	case r < 80 && g > 120 && b > 120 && math.Abs(float64(g-b)) <= 60:
+		return 4 // 青（钻孔：ACI 4 是青，R12 里最接近 0x008080 的索引色）
+	case r > 120 && b > 120 && g < 80 && math.Abs(float64(r-b)) <= 60:
+		return 6 // 洋红（矿段边界：ACI 6）
 	case r > g && r > b:
 		return 1 // 红
 	case g > r && g > b:
@@ -668,6 +716,19 @@ func today() string {
 
 // ===== 从库里读要素（跨模块只读，走原生 SQL）=====
 
+// isGeometryType 这一要素类型是否要真的从库里捞几何（注记由调用方给坐标，
+// 坐标网/图例/图签是装饰，都不走 SQL）。
+//
+// 抽成函数而不是在循环里连写五个 != ：加一类新要素时，漏掉一处就是
+// "勾了但图上是空的"，而这种空图能正常导出、能通过所有格式校验。
+func isGeometryType(t string) bool {
+	switch t {
+	case elTraverse, elSection, elGrade, elPoint, elDrillhole, elBlock, elText:
+		return true
+	}
+	return false
+}
+
 // loadGeometry 按要素类型读几何。
 //
 // 全部原生 SQL：出图是跨模块只读（sur_* / geo_* 都不该被 output import），
@@ -683,7 +744,7 @@ func (s *Service) loadGeometry(ctx context.Context, mineID int64, in PrepareRequ
 
 	for _, e := range in.Elements {
 		t := e.Type
-		if t != elTraverse && t != elSection && t != elGrade && t != elPoint && t != elText {
+		if !isGeometryType(t) {
 			continue
 		}
 		switch t {
@@ -812,6 +873,79 @@ func (s *Service) loadGeometry(ctx context.Context, mineID int64, in PrepareRequ
 					continue
 				}
 				out[t] = append(out[t], geoItem{ID: r.ID, Name: r.Name, Pts: [][3]float64{p}})
+			}
+
+		case elDrillhole:
+			// 钻孔孔口（Q4 决议：中段平面图必画钻孔）。只取孔口点：平面图上
+			// 孔迹投影成一条从孔口出发的斜线，画出来会和导线糊在一起，
+			// 而现场真正要的是"孔在哪、叫什么"——孔号跟着十字走。
+			rows := []struct {
+				ID   int64
+				Name string
+				E    float64
+				N    float64
+			}{}
+			// geo_hole 没有 project_id，项目过滤只能走数据集；
+			// 数据集被删（SET NULL 不存在的场景）时仍保留钻孔——图不能因为
+			// 一个数据集归档就少画一排孔。
+			q := `SELECT h.id, h.hole_no AS name,
+					ST_X(h.collar) AS e, ST_Y(h.collar) AS n
+				FROM geo_hole h
+				LEFT JOIN geo_dataset d ON d.id = h.dataset_id
+				WHERE h.mine_id = ? AND h.deleted_at IS NULL`
+			args := []any{mineID}
+			if proj != nil {
+				q += ` AND d.project_id = ?`
+				args = append(args, *proj)
+			}
+			if lvl != nil {
+				q += ` AND h.level_id = ?`
+				args = append(args, *lvl)
+			}
+			q += ` ORDER BY h.id`
+			if err := db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {
+				return nil, err
+			}
+			for _, r := range rows {
+				out[t] = append(out[t], geoItem{
+					ID: r.ID, Name: r.Name, Pts: [][3]float64{{r.E, r.N, 0}},
+				})
+			}
+
+		case elBlock:
+			// 矿段/块段边界（Q4 决议：必画）。取 res_block.boundary 的水平投影——
+			// res_segment 只有"钻孔上的深度区间"，没有自己的平面几何，画不出线。
+			//
+			// ST_Force3D 是必需的：boundary 是二维 geometry(Polygon,0)，
+			// 直接 ST_AsText 得到 "POLYGON((x y,...))"，而断面解析器要求三维环，
+			// 会以"坐标点缺少 Z 值"整批跳过——图上一根线都没有，日志也看不出错。
+			rows := []struct {
+				ID   int64
+				Name string
+				WKT  string
+			}{}
+			q := `SELECT b.id, b.block_no AS name, ST_AsText(ST_Force3D(b.boundary)) AS wkt
+				FROM res_block b
+				WHERE b.mine_id = ? AND b.deleted_at IS NULL AND b.boundary IS NOT NULL`
+			args := []any{mineID}
+			if proj != nil {
+				q += ` AND b.project_id = ?`
+				args = append(args, *proj)
+			}
+			if lvl != nil {
+				q += ` AND b.level_id = ?`
+				args = append(args, *lvl)
+			}
+			q += ` ORDER BY b.id`
+			if err := db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {
+				return nil, err
+			}
+			for _, r := range rows {
+				pts, err := geom.ParsePolygonZWKT(r.WKT)
+				if err != nil || len(pts) < 3 {
+					continue
+				}
+				out[t] = append(out[t], geoItem{ID: r.ID, Name: r.Name, Pts: pts})
 			}
 
 		case elText:

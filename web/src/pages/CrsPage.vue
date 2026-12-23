@@ -175,11 +175,11 @@ function jumpTo(name?: string) {
 
 <template>
   <!--
-    满屏布局：桌面端锁成一屏（100dvh 减去内容区 p-5 的上下 2.5rem），
-    页面本身不出现纵向滚动条；两栏各自在内部滚动。
+    满屏布局：桌面端锁成一屏（h-full 参照布局层撑满包裹块的剩余视口高度，
+    头部栏/边距再调也不用改这里），页面本身不出现纵向滚动条；两栏各自在内部滚动。
     移动端（<lg）不锁高度，仍按普通文档流滚动——小屏强行锁高会把内容压成一条缝。
   -->
-  <div class="flex flex-col gap-3 lg:h-[calc(100dvh-2.5rem)]">
+  <div class="flex flex-col gap-3 lg:h-full">
     <PageSection
       title="坐标系配置"
       description="平面坐标系与投影参数。被项目引用后只能「新建版本」，不允许原地修改，否则历史成果无法复现。"

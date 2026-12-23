@@ -730,6 +730,16 @@ func (s *Service) CompareCRS(ctx context.Context, mineID int64, in CompareCRSInp
 
 // ===== 高程基准 =====
 
+func (service *Service) SetCurrentVdatum(ctx context.Context, mineID, userID, id int64) (*Vdatum, error) {
+	err := service.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return service.repo.VdatumSetCurrent(ctx, tx, mineID, id, userID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return service.repo.VdatumGet(ctx, mineID, id)
+}
+
 // ListVdatums 基准列表（API-046）。
 func (s *Service) ListVdatums(ctx context.Context, mineID int64) ([]Vdatum, error) {
 	return s.repo.VdatumList(ctx, mineID)
@@ -1029,6 +1039,7 @@ func (s *Service) SaveLayerMap(ctx context.Context, mineID, userID int64, in Lay
 		LayerID: in.LayerID, EntityTypes: in.EntityTypes, UnitScale: in.UnitScale,
 		CreatedBy: userID,
 	}
+	m.Version = 1
 	if err := s.repo.LayerMapInsert(ctx, m); err != nil {
 		if isUniqueViolation(err) {
 			return nil, errBadParam("该方案下源图层 %q 的映射已存在", in.SrcLayer)
@@ -1039,6 +1050,62 @@ func (s *Service) SaveLayerMap(ctx context.Context, mineID, userID int64, in Lay
 }
 
 // ===== 中段 =====
+
+func (service *Service) UpdateLayerMap(ctx context.Context, mineID, id int64, version int, input LayerMapInput) (*LayerMap, error) {
+	if err := input.Validate(); err != nil {
+		return nil, err
+	}
+	if _, err := service.repo.LayerGet(ctx, mineID, input.LayerID); err != nil {
+		return nil, err
+	}
+	var mapping LayerMap
+	err := service.updateConfig(ctx, &mapping, mineID, id, version, map[string]any{
+		"code": strings.TrimSpace(input.Code), "name": strings.TrimSpace(input.Name), "direction": input.Direction,
+		"src_layer": strings.TrimSpace(input.SrcLayer), "layer_id": input.LayerID, "entity_types": input.EntityTypes, "unit_scale": input.UnitScale,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &mapping, nil
+}
+
+func (service *Service) UpdateLevel(ctx context.Context, mineID, id int64, version int, input LevelInput) (*Level, error) {
+	if err := input.Validate(); err != nil {
+		return nil, err
+	}
+	fields := map[string]any{"code": strings.TrimSpace(input.Code), "name": strings.TrimSpace(input.Name), "elevation": input.Elevation}
+	if input.LevelType != "" {
+		fields["level_type"] = input.LevelType
+	}
+	if input.SortNo != nil {
+		fields["sort_no"] = *input.SortNo
+	}
+	if input.IsActive != nil {
+		fields["is_active"] = *input.IsActive
+	}
+	var level Level
+	if err := service.updateConfig(ctx, &level, mineID, id, version, fields); err != nil {
+		return nil, err
+	}
+	return &level, nil
+}
+
+func (service *Service) updateConfig(ctx context.Context, target any, mineID, id int64, version int, fields map[string]any) error {
+	if version < 0 {
+		return errBadParam("请提供当前记录版本号")
+	}
+	updated, err := service.repo.updateConfig(ctx, target, mineID, id, version, fields)
+	if isUniqueViolation(err) {
+		return errBadParam("中段编号或方案下的源图层已存在")
+	}
+	if err != nil {
+		return err
+	}
+	if !updated {
+		return errs.New(errs.CodeStateConflict, "记录已变更或不可用，请刷新后重试")
+	}
+	return nil
+}
 
 // ListLevels 中段列表（API-057）：按标高数值排序。
 func (s *Service) ListLevels(ctx context.Context, mineID int64) ([]Level, error) {
@@ -1064,6 +1131,7 @@ func (s *Service) CreateLevel(ctx context.Context, mineID, userID int64, in Leve
 	if in.IsActive != nil {
 		l.IsActive = *in.IsActive
 	}
+	l.Version = 1
 	if err := s.repo.LevelInsert(ctx, l); err != nil {
 		if isUniqueViolation(err) {
 			return nil, errBadParam("中段代号 %q 已存在", in.Code)

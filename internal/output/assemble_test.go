@@ -351,3 +351,98 @@ func TestSafeFileName(t *testing.T) {
 		t.Errorf("空名应回落 drawing，实得 %q", got)
 	}
 }
+
+// TestBuildSheetDrillholeAndBlock 钻孔与矿段（Q4 决议：中段平面图必画）真的落图。
+//
+// 这两类要素的失败方式很隐蔽：统计里有数（Stats 按 len(items) 计），图上一个
+// 图元都没有——导出的 DXF 格式完全合法，用户要到 CAD 里打开才发现是空白。
+// 所以断言必须落在图层的图元上，不能只看统计。
+func TestBuildSheetDrillholeAndBlock(t *testing.T) {
+	in := baseInput()
+	in.In.Elements = append(in.In.Elements, ElementInput{Type: elDrillhole}, ElementInput{Type: elBlock})
+	in.Geo[elDrillhole] = []geoItem{
+		{ID: 1, Name: "ZK001", Pts: [][3]float64{{500010, 3200000, 0}}},
+		{ID: 2, Name: "ZK002", Pts: [][3]float64{{500020, 3200010, 0}}},
+	}
+	// 矿段边界：10 m × 10 m 的方框（顺时针/逆时针都该能画，这里用逆时针）
+	in.Geo[elBlock] = []geoItem{{ID: 3, Name: "B-01", Pts: [][3]float64{
+		{500000, 3200000, 0}, {500010, 3200000, 0}, {500010, 3200010, 0}, {500000, 3200010, 0},
+	}}}
+
+	sh, err := buildSheet(in)
+	if err != nil {
+		t.Fatalf("buildSheet: %v", err)
+	}
+
+	drill := sh.layerByCode(defaultLayers[elDrillhole].Code)
+	if drill == nil {
+		t.Fatal("钻孔图层没建：勾了钻孔却图上全空，DXF 依然合法，打开才发现是白图")
+	}
+	// 每个钻孔 2 条十字线 + 1 条孔号
+	if got, want := len(drill.Ents), 6; got != want {
+		t.Errorf("2 个钻孔应有 %d 个图元（十字×2 + 孔号×1 各一个），实得 %d", want, got)
+	}
+	var holeNames []string
+	for _, e := range drill.Ents {
+		if e.Kind == "text" {
+			holeNames = append(holeNames, e.Text)
+		}
+	}
+	if strings.Join(holeNames, ",") != "ZK001,ZK002" {
+		t.Errorf("孔号必须跟着孔口走，实得 %v", holeNames)
+	}
+
+	blk := sh.layerByCode(defaultLayers[elBlock].Code)
+	if blk == nil {
+		t.Fatal("矿段图层没建")
+	}
+	// 1 条闭合边界 + 1 个块段号
+	if got, want := len(blk.Ents), 2; got != want {
+		t.Fatalf("1 个矿段应有 %d 个图元，实得 %d", want, got)
+	}
+	ring := blk.Ents[0]
+	raw, exportErr := toDXF(sh)
+	if exportErr != nil {
+		t.Fatal(exportErr)
+	}
+	if !strings.Contains(string(raw), "$INSUNITS\n70\n4\n") {
+		t.Error("图纸未声明毫米")
+	}
+	if !strings.Contains(string(raw), "POLYLINE\n8\nRES-BLOCK\n66\n1\n70\n9\n") {
+		t.Error("块段未设置闭合位")
+	}
+	if len(ring.Pts) != 5 {
+		t.Fatalf("块段边界应闭合（4 点 + 首点重复 = 5），实得 %d 点", len(ring.Pts))
+	}
+	if ring.Pts[0] != ring.Pts[4] {
+		t.Error("块段边界首尾必须重合：不闭合的多段线在 CAD 里是开口折线")
+	}
+	if blk.Ents[1].Kind != "text" || blk.Ents[1].Text != "B-01" {
+		t.Errorf("块段号应画在多边形中心，实得 %+v", blk.Ents[1])
+	}
+
+	// 统计只算主图要素，装饰类不进 total 的来源
+	if sh.Stats[elDrillhole] != 2 || sh.Stats[elBlock] != 1 {
+		t.Errorf("统计应 drillhole=2 ore_block=1，实得 %v", sh.Stats)
+	}
+}
+
+// TestBuildSheetSamplePointDrawsCross 测量点是**单点**要素，必须绕过"至少两点"的
+// 多段线分支——早期实现把它放在分支之后，统计有值、图上永远空白。
+func TestBuildSheetSamplePointDrawsCross(t *testing.T) {
+	in := baseInput()
+	in.In.Elements = append(in.In.Elements, ElementInput{Type: elPoint})
+	in.Geo[elPoint] = []geoItem{{ID: 9, Name: "S1", Pts: [][3]float64{{500010, 3200000, 100}}}}
+
+	sh, err := buildSheet(in)
+	if err != nil {
+		t.Fatalf("buildSheet: %v", err)
+	}
+	l := sh.layerByCode(defaultLayers[elPoint].Code)
+	if l == nil || len(l.Ents) != 2 {
+		t.Fatalf("测量点应画成 2 条十字线，实得 %+v", l)
+	}
+	if sh.Stats[elPoint] != 1 {
+		t.Errorf("统计应为 1，实得 %d", sh.Stats[elPoint])
+	}
+}

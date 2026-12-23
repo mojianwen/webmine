@@ -111,7 +111,7 @@ type DatasetVersion struct {
 	Note        string     `gorm:"column:note" json:"note"`
 	Status      string     `gorm:"column:status" json:"status"`
 	CommittedBy int64      `gorm:"column:committed_by" json:"-"`
-	CommittedAt time.Time  `gorm:"column:committed_at" json:"committedAt"`
+	CommittedAt time.Time  `gorm:"column:committed_at;default:now()" json:"committedAt"`
 	LockedAt    *time.Time `gorm:"column:locked_at" json:"lockedAt"`
 	IsUsed      bool       `gorm:"column:is_used" json:"isUsed"`
 }

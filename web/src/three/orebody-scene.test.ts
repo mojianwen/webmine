@@ -118,10 +118,12 @@ describe('矿体棱柱几何', () => {
     expect(s.stats.prismCount).toBe(0)
     expect(s.stats.outlineOnlyCount).toBe(1)
     expect(s.stats.unlocatedCount).toBe(1)
+    expect(s.stats.missingThicknessCount).toBe(0)
   })
 
   it('没有厚度只画虚线轮廓，不挤出实体', () => {
     const s = buildOrebodyScene({ blocks: [block({ thicknessVertical: null })], labels: false })
+    expect(s.stats.missingThicknessCount).toBe(1)
     expect(s.stats.prismCount).toBe(0)
     expect(s.stats.outlineOnlyCount).toBe(1)
     let meshes = 0

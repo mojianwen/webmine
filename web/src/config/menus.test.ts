@@ -7,11 +7,25 @@ describe('menuGroups（从路由派生）', () => {
     expect(menuGroups.map((group) => group.label)).toEqual(routeGroups.map((group) => group.label))
   })
 
-  it('菜单项总数 = 51 条路由 - 登录页 - 3 条隐藏项（PG-11 弹窗、PG-22/PG-52 带 id）= 47', () => {
+  it('菜单项总数 = 51 条路由 - 登录页 - 7 条隐藏项 = 43', () => {
+    // 隐藏项：PG-11 弹窗、PG-21 建库与字段映射（并入总览页按钮）、
+    // PG-22/PG-52 带 id 的详情、PG-30/PG-31 导入（并入批量导入）、PG-51 DTM 向导
     const hiddenCount = appRoutes.filter((route) => route.hidden).length
     expect(menuItemCount).toBe(appRoutes.length - 1 - hiddenCount)
-    expect(hiddenCount).toBe(3)
-    expect(menuItemCount).toBe(47)
+    expect(hiddenCount).toBe(7)
+    expect(menuItemCount).toBe(43)
+  })
+
+  it('2026-11-29 收敛的四个入口不再出现在菜单里（能力仍在，入口在别的页面）', () => {
+    const paths = menuGroups.flatMap((group) => group.items).map((item) => item.path)
+    for (const removed of [
+      '/geo/holes/mapping', // → 钻孔库总览右上角按钮
+      '/geo/import/cad', // → 批量导入·数据来源
+      '/geo/import/cass', // → 批量导入·数据来源
+      '/surface/dtm/new', // → DTM 列表右上角「新建 DTM」
+    ]) {
+      expect(paths, `${removed} 仍在菜单里`).not.toContain(removed)
+    }
   })
 
   it('隐藏路由不进菜单，但仍在路由清单里（老链接不能失效）', () => {
@@ -58,9 +72,9 @@ describe('visibleMenuGroups', () => {
     expect(groups[0].items.map((item) => item.title)).toEqual(['任务中心'])
   })
 
-  it('有全部权限时保留全部 47 项', () => {
+  it('有全部权限时保留全部 43 项', () => {
     const groups = visibleMenuGroups(menuGroups, () => true)
-    expect(groups.flatMap((group) => group.items)).toHaveLength(47)
+    expect(groups.flatMap((group) => group.items)).toHaveLength(43)
   })
 
   it('一项都不可见时整组丢弃（现在没有无权限码的菜单项）', () => {

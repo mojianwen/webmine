@@ -373,3 +373,76 @@ func TestIntegrationRebuildSupersedesPrevious(t *testing.T) {
 		t.Error("含该导线的合并实体应被软删：它已经不能代表当前巷道形状了")
 	}
 }
+
+// TestIntegrationSupersedePurgesQuantities 实体让位必须连带作废旧台账行。
+//
+// 只软删实体解决不了重复计量：sur_quantity 的唯一索引是
+// (mine_id, tunnel_id, period, support_type)，而 tunnel_id 在 M5 恒为 NULL
+// （sur_tunnel 表还不存在）——PG 的唯一索引不约束 NULL，同一巷道同一期次能
+// 插出无数行。旧行指向已软删实体，任何 sum(volume) 的地方都会把同一段巷道按
+// "旧实体 + 新实体"算两遍，而每一行的字段都合法，账面看不出异常。
+func TestIntegrationSupersedePurgesQuantities(t *testing.T) {
+	db := openTestDB(t)
+	mineID := setupMine(t, db)
+	svc, _ := newSurveyService(t, db)
+	ctx := context.Background()
+
+	traverseID := seedTraverse(t, svc, mineID, "K1-QTY", "7# 沿脉")
+	otherTrav := seedTraverse(t, svc, mineID, "K1-QTY2", "8# 沿脉")
+
+	mk := func(code string, trav int64) int64 {
+		id, err := svc.repo.PrepareSolid(ctx, nil, &TunnelSolid{
+			MineID: mineID, Code: code, Status: "building", CreatedBy: 1,
+			MergedTunnelIDs: []int64{trav},
+		})
+		if err != nil {
+			t.Fatalf("预建 %s 失败：%v", code, err)
+		}
+		return id
+	}
+	oldID := mk("Q-OLD", traverseID)
+	keepID := mk("Q-KEEP", otherTrav)
+
+	addQty := func(solidID int64, period string, vol float64) {
+		t.Helper()
+		if err := db.Exec(`INSERT INTO sur_quantity
+			(mine_id, period, volume, solid_id, method, created_by)
+			VALUES (?, ?, ?, ?, 'solid_volume', 1)`,
+			mineID, period, vol, solidID).Error; err != nil {
+			t.Fatalf("造台账行失败：%v", err)
+		}
+	}
+	// 同一实体两个期次：几何被新结果替代后，它在任何期次的量都不再成立，
+	// 留着只会在报表里被重新加一遍。
+	addQty(oldID, "2026-11", 499.452)
+	addQty(oldID, "2026-09", 300)
+	addQty(keepID, "2026-11", 120)
+
+	if err := svc.repo.SupersedeByTraverse(ctx, nil, mineID, []int64{traverseID}); err != nil {
+		t.Fatalf("让位失败：%v", err)
+	}
+
+	var gone, kept int64
+	db.Raw(`SELECT count(*) FROM sur_quantity WHERE mine_id = ? AND solid_id = ?`,
+		mineID, oldID).Scan(&gone)
+	db.Raw(`SELECT count(*) FROM sur_quantity WHERE mine_id = ? AND solid_id = ?`,
+		mineID, keepID).Scan(&kept)
+	if gone != 0 {
+		t.Errorf("被替代实体 %d 的台账行应全部作废，实得 %d 行", oldID, gone)
+	}
+	if kept != 1 {
+		t.Errorf("未涉及的实体 %d 的台账行必须保留 1 行，实得 %d 行", keepID, kept)
+	}
+
+	// 读取侧兜底：指向已软删实体的孤儿行（手工 SQL、旧版本遗留）不许进报表。
+	if err := db.Exec(`UPDATE sur_solid SET deleted_at = now() WHERE id = ?`, keepID).Error; err != nil {
+		t.Fatalf("手工软删失败：%v", err)
+	}
+	list, total, err := svc.ListQuantities(ctx, mineID, "2026-11", 20, 0)
+	if err != nil {
+		t.Fatalf("台账列表查询失败：%v", err)
+	}
+	if total != 0 || len(list) != 0 {
+		t.Errorf("指向已软删实体的台账行不应出现在列表里，实得 total=%d len=%d", total, len(list))
+	}
+}

@@ -32,8 +32,7 @@ func buildDrillholeWorkbook(t *testing.T) []byte {
 			{"ZK2", 0.0, 90.0, -60.0},
 		}},
 		{name: "化验表", rows: [][]any{
-			// 两个元素列：TFe（默认 %）与 Au（g/t 由映射指定，这里走默认 %）
-			{"工程号", "从", "至", "样长", "TFe", "Au"},
+			{"工程号", "从", "至", "样长", "TFe(%)", "Au(g/t)"},
 			{"ZK1", 0.0, 2.0, 2.0, 30.5, 0.8},
 			{"ZK1", 2.0, 4.0, 2.0, 32.1, 1.2},
 		}},
@@ -43,6 +42,34 @@ func buildDrillholeWorkbook(t *testing.T) []byte {
 			{"ZK1", 100.0, 262.261, "矿体"},
 		}},
 	})
+}
+
+func TestIntegrationSampleGradeUnits(test *testing.T) {
+	database := openTestDB(test)
+	service := NewService(NewRepo(database))
+	ctx := context.Background()
+	mineID := setupMine(test, database)
+	dataset, err := service.CreateDataset(ctx, mineID, DatasetCreate{
+		Code: "DB-UNITS", Name: "单位核验", DatasetType: "drillhole", ElementCodes: []string{"Au"},
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	sheet := &ExcelSheet{Headers: []string{"工程号", "从", "至", "Au"}}
+	mapping := AutoMapping("sample", sheet.Headers)
+	if _, err := service.buildExcelPlan(ctx, mineID, dataset.ID, "sample", sheet, mapping); err == nil {
+		test.Fatal("无项目配置时不能将缺单位的 Au 当作百分比")
+	}
+	mapping["Au"] = "grade:Au@g/t"
+	if _, err := service.buildExcelPlan(ctx, mineID, dataset.ID, "sample", sheet, mapping); err != nil {
+		test.Fatal(err)
+	}
+	sheet.Headers[3] = "Au(%)"
+	delete(mapping, "Au")
+	mapping["Au(%)"] = "grade:Au@g/t"
+	if _, err := service.buildExcelPlan(ctx, mineID, dataset.ID, "sample", sheet, mapping); err == nil {
+		test.Fatal("单位冲突不能静默覆盖")
+	}
 }
 
 func TestIntegrationWorkbookImportFullDrillholeDB(t *testing.T) {
@@ -151,8 +178,8 @@ func TestIntegrationWorkbookImportFullDrillholeDB(t *testing.T) {
 	for _, g := range firstGrades {
 		units[g.ElementCode] = g.GradeUnit
 	}
-	if units["TFe"] != "%" || units["Au"] != "%" {
-		t.Errorf("未指定单位时应默认 %%，实得 %v", units)
+	if units["TFe"] != "%" || units["Au"] != "g/t" {
+		t.Errorf("未保留源表声明的单位：%v", units)
 	}
 
 	// ===== 岩性分层（新表）=====
@@ -233,7 +260,7 @@ func TestIntegrationWorkbookWithoutLithSheetSkipsBackfill(t *testing.T) {
 			{"NL-1", 100.0, 200.0, 300.0, 80.0},
 		}},
 		{name: "化验表", rows: [][]any{
-			{"工程号", "从", "至", "TFe"},
+			{"工程号", "从", "至", "TFe(%)"},
 			{"NL-1", 0.0, 2.0, 30.0},
 		}},
 	})

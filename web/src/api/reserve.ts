@@ -523,6 +523,7 @@ export interface BlockCalcPayload {
   densityMode?: string
   densityValue?: number
   oreDip: number
+  oreDipDirection?: number
   manifestHash?: string
   elementCode?: string
   moistureEnabled?: boolean

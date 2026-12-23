@@ -201,11 +201,9 @@ func ValidateVolume(in *VolumeRequest, method string) *errs.Error {
 	if in.MinThickness > 10 {
 		return errBad("最小厚度不应超过 10 米（会把真实薄层全部滤掉）")
 	}
-	if len(in.LayerDSL) > calc.MaxLayerDSLLength {
-		// 长度上限跟着落库列（varchar(255)）走，见 calc.MaxLayerDSLLength 的说明。
-		return errBad("分层表达式过长（%d 字符，上限 %d），可用步距写法表达同样的分层",
-			len(in.LayerDSL), calc.MaxLayerDSLLength)
-	}
+	// 长度上限不在这里单独拦：calc.ParseLayerDSL 第一步就是长度校验，
+	// 且把它归为语义错（60008）。这里再拦一次会得到 10001「参数必填」，
+	// 同一个字段写错却有三种错误码（10001/60003/60008），前端没法统一提示。
 	if strings.TrimSpace(in.LayerDSL) != "" && method != VolumeMethodGrid {
 		return errs.New(errs.CodeLayerSemantic, "分层报量只支持格网法（grid）")
 	}

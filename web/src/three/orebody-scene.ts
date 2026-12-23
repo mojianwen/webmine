@@ -137,6 +137,7 @@ export interface OrebodyStats {
   sidesRemoved: number
   /** 只画了轮廓（无厚度）的块数 */
   outlineOnlyCount: number
+  missingThicknessCount: number
   /** 既无底板高程也无中段标高的块数 */
   unlocatedCount: number
   /** 最近一次计算失格的块数 */
@@ -344,6 +345,7 @@ export function buildOrebodyScene(input: OrebodySceneInput): OrebodyScene {
     prismCount: 0,
     sidesRemoved: 0,
     outlineOnlyCount: 0,
+    missingThicknessCount: 0,
     unlocatedCount: 0,
     invalidCount: 0,
     overlapPairCount: 0,
@@ -477,6 +479,7 @@ export function buildOrebodyScene(input: OrebodySceneInput): OrebodyScene {
     const elevation = it.elevation
 
     if (!hasElev) stats.unlocatedCount++
+    if (!hasThickness) stats.missingThicknessCount++
     if (invalid) stats.invalidCount++
     if (b.calcValid === true && b.tonnage !== null) stats.tonnage += b.tonnage
     const g = it.grade

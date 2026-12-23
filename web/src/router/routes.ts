@@ -118,6 +118,11 @@ export const appRoutes: AppRoute[] = [
     id: 11, pg: 'PG-21', path: '/geo/holes/mapping', name: 'geo-hole-mapping', module: 'M2', skeleton: 'D',
     title: '建库与字段映射', permission: 'geo:mapping:update',
     description: '导入模板与字段映射方案的建立与复用。',
+    // 2026-11-29 退出菜单：入口收敛到「钻孔库总览」（PG-20）右上角的
+    // 「建库与字段映射」按钮，以及 40007 错误提示里的「去补字段映射」跳转。
+    // 菜单里再留一条，用户会以为那是另一套独立的建库流程。
+    // 路由保留：上面两个入口都是按 name 跳进来的，删掉即断链。
+    hidden: true,
   },
   {
     id: 12, pg: 'PG-22', path: '/geo/holes/:id', name: 'geo-hole-detail', module: 'M2', skeleton: 'B',
@@ -167,11 +172,18 @@ export const appRoutes: AppRoute[] = [
     id: 20, pg: 'PG-30', path: '/geo/import/cad', name: 'geo-import-cad', module: 'M2', skeleton: 'D',
     title: 'CAD 导入', permission: 'geo:import:run',
     description: 'DXF 图层映射、要素预览与入库。',
+    // 2026-11-29 退出菜单：能力已并入 PG-23「批量导入」的数据来源切换
+    // （Excel / CAD 图纸 / CASS 点位三个按钮，见 GeoImportPage 步骤①）。
+    // 路由保留：① 定位到本路径会直接把来源预选成 CAD，老书签不失效；
+    //          ② 设计 3.1.1 的 49 条清单与 PG 编号追溯不因菜单归并而断掉。
+    hidden: true,
   },
   {
     id: 21, pg: 'PG-31', path: '/geo/import/cass', name: 'geo-import-cass', module: 'M2', skeleton: 'D',
     title: 'CASS 点位导入', permission: 'geo:import:run',
     description: 'CASS 数据字段顺序与编码映射。',
+    // 同 PG-30：并入批量导入，仅保留直达（自动预选 CASS 点位）。
+    hidden: true,
   },
   {
     id: 22, pg: 'PG-32', path: '/geo/versions', name: 'geo-versions', module: 'M2', skeleton: 'B',
@@ -240,6 +252,9 @@ export const appRoutes: AppRoute[] = [
     id: 34, pg: 'PG-51', path: '/surface/dtm/new', name: 'surface-dtm-new', module: 'M4', skeleton: 'D',
     title: 'DTM 生成向导', permission: 'surface:dtm:run',
     description: '点集选择、构网方法、抽稀与分块参数。',
+    // 2026-11-29 退出菜单：入口收敛到「DTM 列表」（PG-50）右上角的「新建 DTM」按钮，
+    // 空列表态的引导文案也指向同一处。向导本身仍在，只是不再作为并列菜单项出现。
+    hidden: true,
   },
   {
     id: 35, pg: 'PG-52', path: '/surface/dtm/:id', name: 'surface-dtm-detail', module: 'M4', skeleton: 'C',

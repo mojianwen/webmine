@@ -667,6 +667,28 @@ func TestIntegrationVolumeTinAndGrid(t *testing.T) {
 
 // TestIntegrationVolumeNoOverlap 两期范围完全不相交必须报 60004，
 // 而不是算出 0 方量（0 方量与"没有重叠"在业务上是两件事）。
+func TestIntegrationVolumeReplayKeepsReference(test *testing.T) {
+	db := openTestDB(test)
+	mineID := setupMine(test, db)
+	files := newFileService(test, db)
+	service := NewService(NewRepo(db)).WithFiles(files)
+	upper := buildPlaneDtm(test, service, files, mineID, "REPLAY-A", 10, func(float64, float64) float64 { return 105 })
+	lower := buildPlaneDtm(test, service, files, mineID, "REPLAY-B", 10, func(float64, float64) float64 { return 100 })
+	params := volumeTaskParams{UpperDtmID: upper, LowerDtmID: lower, Code: "REPLAY", Method: VolumeMethodTin, CreatedBy: 1}
+	ctx := context.Background()
+	original, err := service.ExecuteVolume(ctx, mineID, params, nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	replayed, err := service.ExecuteVolume(ctx, mineID, params, nil)
+	if err != nil || replayed != original {
+		test.Fatalf("original=%d replay=%d err=%v", original, replayed, err)
+	}
+	if _, err := service.GetVolume(ctx, mineID, original); err != nil {
+		test.Fatal(err)
+	}
+}
+
 func TestIntegrationVolumeNoOverlap(t *testing.T) {
 	db := openTestDB(t)
 	mineID := setupMine(t, db)

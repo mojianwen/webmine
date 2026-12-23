@@ -98,6 +98,7 @@ func (s *Service) ExportContoursDxf(ctx context.Context, mineID, dtmID int64, q 
 	textH := clampFloat(math.Hypot(e1-e0, n1-n0)/1200, 0.5, 20)
 
 	w := dxf.NewWriter()
+	w.SetUnit(dxf.Meters)
 	w.AddLayer(dxf.Layer{Name: layerContour, Color: 8})
 	w.AddLayer(dxf.Layer{Name: layerIndex, Color: 3})
 	w.AddLayer(dxf.Layer{Name: layerContourText, Color: 7})
@@ -197,6 +198,7 @@ func (s *Service) ExportSectionDxf(ctx context.Context, mineID, dtmID int64, q S
 	margin := textH * 6
 
 	w := dxf.NewWriter()
+	w.SetUnit(dxf.Meters)
 	w.AddLayer(dxf.Layer{Name: layerProfile, Color: 1})
 	w.AddLayer(dxf.Layer{Name: layerProfileGrid, Color: 8, LineType: dxf.LineDashed})
 	w.AddLayer(dxf.Layer{Name: layerFrame, Color: 7})

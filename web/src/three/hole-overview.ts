@@ -3,13 +3,20 @@
  *
  * 这个文件回答一个问题：**把整个钻孔库一次摆进一个场景里，用什么画？**
  *
- * 三条取舍：
+ * 视觉口径：**简洁专业风 · 工程制图**（2026-11 定稿，见 demo/hole-styles.ts 的 C 方案）
+ *   —— 白纸底、2.3 px 细杆、孔口空心圆、孔底实心点、50 m 一道"卷尺"刻度、标高标尺；
+ *   选中变墨黑 + 拉出投影虚线标偏移量。
+ *   为什么不用写实/发光那两套：这一页是天天坐着看的作业界面，不是汇报配图。制图符号与
+ *   右侧表格、CAD 出图是同一套语言（空心圆=孔口、实心点=孔底、点划线=投影），读图成本最低；
+ *   白底截屏进报告、打印出来也不失真。
+ *
+ * 三条几何取舍：
  *   ① **不取测斜轨迹，按"孔口 + 方位/倾角 + 孔深"拉直线。**
  *      总览要的是一眼看清"孔怎么分布、往哪边打、打多深"，逐孔取最小曲率轨迹是
  *      N 次请求，首屏直接卡死；真实轨迹留给单孔详情页。偏差会在孔底标出来（斜孔），
  *      用户看到"这个孔偏得厉害"就点进去看真轨迹。
- *   ② **孔口/孔底用小八面体与小球，不画圆柱管。** 200 个孔各带一根 10 面圆柱就是
- *      200×10 个面片、且互相穿插；总览阶段管子只会糊在一起。管径留给选中那一个孔。
+ *   ② **孔身是"屏幕恒定粗细"的细管，不是固定米数的柱。** 半径若写成米，拉远到整库视角
+ *      就细成看不见的线、拉近又粗成管子；按像素给（2.3 px），远近都符合"钻孔在图上该多粗"。
  *   ③ **离群孔必须滤掉。** 库里真实存在过孔口在 48 km 外的残留数据（见 frame.ts），
  *      不滤的话相机会为了容纳它把整个矿区缩成一个像素。
  *
@@ -18,7 +25,6 @@
 
 import * as THREE from 'three'
 import { findOutliers, makeFrame, type LocalFrame, type WorldPoint } from './frame'
-import { makeLabel } from './viewer'
 
 export interface OverviewHole {
   id: number
@@ -82,71 +88,180 @@ export interface HoleOverviewScene {
   stats: HoleOverviewStats
   /** 孔号标签（默认不建：先建 200 个 canvas 是白花钱，用户要开才建） */
   setLabelsVisible(v: boolean): void
-  /** 高亮一个孔：它变亮、其余降透明；传 null 恢复。 */
+  /** 孔深刻度环（50 m 一道）。孔密的时候关掉能少一大片横纹。 */
+  setTicksVisible(v: boolean): void
+  /**
+   * 标高标尺。俯视下它退化成一根线+一堆重叠数字（且与左下角图例打架），
+   * 所以按视角关掉——平面图本来就没有"立面标尺"这回事。
+   */
+  setRulerVisible(v: boolean): void
+  /** 高亮一个孔：它变墨黑并拉出投影虚线，其余降透明；传 null 恢复。 */
   highlight(id: number | null): void
   /** 某个孔的场景包围盒（相机定位用），孔不存在返回 null。 */
   boxOf(id: number): THREE.Box3 | null
   /** 从拾取命中的对象往上找孔 id。 */
   holeIdOf(obj: THREE.Object3D | null): number | null
-  /** 标记半径（米）：孔口环/孔底盘的初始尺寸，也用于相机贴脸保护。 */
+  /** 标记半径（米）：孔口环/孔底点的初始尺寸，也用于相机贴脸保护。 */
   readonly markerRadius: number
   /**
    * 按相机换算"屏幕恒定粗细"，每帧渲染前调用。
    *
-   * 管状柱的半径若写成固定米数，拉远到整库视角就细成一条看不见的线；按像素给，
-   * 不管远近都是 3~4 px，符合"钻孔在图上该有多粗"的直觉。
+   * 除了孔身/孔口/孔底，孔号、标尺、刻度环、选中标签也在这里按像素还原——
+   * 它们一旦写死世界尺寸，缩放到整库视角就全糊成一片。
    */
   updateScreenScale(camera: THREE.PerspectiveCamera, heightPx: number): void
   dispose(): void
 }
 
-const COLOR_VERTICAL = 0x22d3ee
-const COLOR_INCLINED = 0xa78bfa
-const COLOR_WARN = 0xf59e0b
-const COLOR_SELECTED = 0xfde047
-/** 未选中时的透明度：既保留"整库分布"的观感，又让选中的孔跳出来。 */
-const DIM_OPACITY = 0.22
+/* ---- 制图口径的调色板：与页面图例、表格里的强调色是同一套 ---- */
+const COLOR_VERTICAL = 0x1d4ed8 // 蓝：直孔
+const COLOR_INCLINED = 0x5b21b6 // 紫：斜孔
+const COLOR_WARN = 0xdc2626 // 红：超范围
+const COLOR_SELECTED = 0x0f172a // 墨黑：选中（图纸上"加深加粗"）
+const COLOR_GRID_FINE = 0xdbe4ef
+const COLOR_GRID_BOLD = 0xbfcbdb
+const COLOR_GRID_EDGE = 0xcbd5e1
+const COLOR_RULER = 0x94a3b8
+/** 投影虚线：#94a3b8 在白纸上几乎看不见，压深到 slate-600 才读得出"打歪了多少" */
+const COLOR_PROJ = 0x475569
+
+/** 选中某个孔时，其余孔的透明度。孔口/孔底再压一点，避免一堆圆圈抢眼。 */
+const DIM_BODY = 0.62
+const DIM_ACCENT = 0.5
+const TICK_OPACITY = 0.55
+const TICK_OPACITY_DIM = 0.12
+/** 选中孔的线条加粗倍数：制图惯例就是"选中加深加粗"，只变黑在整库视角里不够看 */
+const SEL_BOLD = 1.45
+
+/* ---- 屏幕恒定粗细（像素半径）：孔身 / 孔口空心圆 / 孔底点 / 深度刻度 ---- */
+const BODY_PX = 2.3
+/** RingGeometry 内径 1、外径 1.55：换算后内径 4.2 px、外径 6.5 px，正好把 2.3 px 的杆包在中间 */
+const RING_PX = 4.2
+const DOT_PX = 2.2
+/**
+ * 深度刻度半径。**必须比孔身明显宽**（2.3 → 4.8）：只宽一点点时，
+ * 每 50 m 一道环会把杆身糊成"螺纹/蛇皮"，一串孔看下去全是锯齿；
+ * 宽出去才读得成"一根杆上打了几道卡子"。
+ */
+const TICK_PX = 4.8
+/** 深度刻度间隔（m）：与钻探班报的"每 50 m 一盘"一致 */
+const TICK_STEP = 50
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-/* ---- 屏幕恒定粗细（像素半径）：孔身 / 孔口环 / 孔底盘 / 选中辉光 ---- */
-const BODY_PX = 2.6
-const RING_PX = 5.6
-const DISC_PX = 3.6
-/** 选中辉光半径 = 孔身半径 × 该倍数 */
-const HALO_SCALE = 2.6
+/** 工程上习惯的千分位；标尺与偏移量标签用它，避免 1,234 写成 1234 读错位 */
+const num = (v: number, d = 0) => v.toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d })
 
 /** 复用朝向基准向量：200 个孔各 new 一个就是 400 个临时对象 */
 const UP = new THREE.Vector3(0, 1, 0)
 const Z_AXIS = new THREE.Vector3(0, 0, 1)
 
-/** 一个孔的可见部件（每帧只需要改 scale 里的 x/z，长度与朝向是固定的） */
-interface HoleSkin {
-  body: THREE.Mesh
-  ring: THREE.Mesh
-  disc: THREE.Mesh | null
-  mid: THREE.Vector3
-  len: number
+/** 1 px 在该距离下等于多少米（屏幕恒定粗细的唯一口径）。 */
+function worldPerPx(cam: THREE.PerspectiveCamera, heightPx: number, dist: number): number {
+  return (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(heightPx, 1)
+}
+
+/* ===== 文字牌：面向相机、按像素还原（制图风靠它读孔号/标高，不能随缩放变形） ===== */
+
+interface TagLook {
+  color: string
+  bg: string
+  border?: string
+  mono?: boolean
+  /** 目标屏幕字高（px），每帧按相机距离换算成世界尺寸 */
+  px?: number
+  weight?: number
+}
+
+function makeTag(text: string, look: TagLook): THREE.Sprite {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const fontPx = 40
+  const padX = 14
+  const padY = 9
+  const lines = text.split('\n')
+  const family = look.mono
+    ? '"JetBrains Mono", ui-monospace, Consolas, monospace'
+    : 'ui-sans-serif, system-ui, "Microsoft YaHei", sans-serif'
+  const font = `${look.weight ?? 600} ${fontPx}px ${family}`
+
+  const cv = document.createElement('canvas')
+  const ctx = cv.getContext('2d')
+  if (!ctx) throw new Error('无法创建 2D 画布')
+  ctx.font = font
+  const textW = Math.max(...lines.map((l) => ctx.measureText(l).width))
+  const lh = fontPx * 1.28
+  const w = Math.ceil(textW) + padX * 2
+  const h = Math.ceil(lh * lines.length) + padY * 2
+  cv.width = Math.ceil(w * dpr)
+  cv.height = Math.ceil(h * dpr)
+  ctx.scale(dpr, dpr)
+
+  ctx.fillStyle = look.bg
+  ctx.beginPath()
+  ctx.roundRect(0, 0, w, h, Math.min(8, h * 0.26))
+  ctx.fill()
+  if (look.border) {
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = 1.4
+    ctx.stroke()
+  }
+  ctx.font = font
+  ctx.fillStyle = look.color
+  ctx.textBaseline = 'middle'
+  lines.forEach((l, i) => ctx.fillText(l, padX, padY + lh * (i + 0.5)))
+
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.minFilter = THREE.LinearFilter
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })
+  const sp = new THREE.Sprite(mat)
+  sp.userData.px = look.px ?? 12
+  sp.userData.aspect = w / h
+  sp.renderOrder = 5
+  return sp
+}
+
+/** 按相机距离把文字牌换算成"屏幕字高恒为 px"的世界尺寸。 */
+function syncTag(sp: THREE.Sprite, cam: THREE.PerspectiveCamera, hPx: number) {
+  const k = worldPerPx(cam, hPx, cam.position.distanceTo(sp.position))
+  const worldH = (sp.userData.px as number) * k
+  sp.scale.set(worldH * (sp.userData.aspect as number), worldH, 1)
 }
 
 /**
- * 给单位圆柱烘一层顶点色，做出"越深越暗"的进深提示。
+ * 清空一个组并释放其中的材质与纹理（选中标签/投影线每次点选都重建，不释放就是持续泄漏）。
  *
- * 局部 +Y 经 quaternion 旋转后指向**孔底**（旋转基准是 collar→foot 方向），
- * 所以 +Y 端压暗、-Y 端（孔口）最亮。`MeshBasicMaterial` 会拿顶点色乘材质色，
- * 因此高亮时只改 `material.color`，不必重算顶点色。
+ * **不释放几何**：这里面的球（孔底投影点）用的是全局共享的 dotGeo，释放一次会把
+ * 200 个孔的孔底点一起变成空白；线几何是每次新建的细小对象，交给 GC 即可。
  */
-function applyDepthShade(geo: THREE.CylinderGeometry) {
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute
-  const colors = new Float32Array(pos.count * 3)
-  for (let i = 0; i < pos.count; i++) {
-    // y ∈ [-0.5, 0.5] → k ∈ [1.0, 0.45]，孔底端压到 45%（够看出进深，又不至于断成两截）
-    const k = 1 - (pos.getY(i) + 0.5) * 0.55
-    colors[i * 3] = k
-    colors[i * 3 + 1] = k
-    colors[i * 3 + 2] = k
+function clearGroup(g: THREE.Group) {
+  for (const child of [...g.children]) {
+    g.remove(child)
+    const mat = (child as THREE.Mesh).material
+    const disposeMat = (x: THREE.Material) => {
+      ;(x as THREE.SpriteMaterial).map?.dispose()
+      x.dispose()
+    }
+    if (Array.isArray(mat)) mat.forEach(disposeMat)
+    else if (mat) disposeMat(mat)
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+}
+
+/** 一个孔的可见部件（每帧只改 scale 的 x/z 与刻度半径，长度与朝向固定） */
+interface HolePart {
+  holeId: number
+  base: number
+  p0: THREE.Vector3
+  p1: THREE.Vector3
+  dir: THREE.Vector3
+  mid: THREE.Vector3
+  len: number
+  qz: THREE.Quaternion
+  body: THREE.Mesh
+  ring: THREE.Mesh
+  dot: THREE.Mesh | null
+  mBody: THREE.MeshBasicMaterial
+  mAccent: THREE.MeshBasicMaterial
 }
 
 /**
@@ -202,23 +317,24 @@ export function buildHoleOverview(
   const spanE = hasAny ? maxE - minE : 0
   const spanN = hasAny ? maxN - minN : 0
   const diag = Math.hypot(spanE, spanN) || 100
-  // 标记尺寸跟着矿区跨度走：500 m 的库用 5 m 的八面体，5 km 的库封顶 10 m，
+  // 标记尺寸跟着矿区跨度走：500 m 的库用 5 m 的圆，5 km 的库封顶 10 m，
   // 但绝不小于 2 m——否则 200 个孔口在整库视角下只是几个像素的点，既看不清也点不中。
   const markerRadius = clamp(diag * 0.01, 2, 10)
+  /** 制图尺度单位：孔号上浮高度、标尺离边距离都按它缩放，换库时不至于错得离谱 */
+  const u = clamp(diag / 555, 0.35, 4)
 
-  /* ---- ② 共享几何：200 个孔共用 4 份，只做缩放与旋转 ---- */
+  /* ---- ③ 共享几何：200 个孔共用 4 份，只做缩放与旋转 ---- */
   // 单位圆柱：沿 +Y、高 1、半径 1。每根孔只改 scale 与 quaternion，不新建顶点缓冲。
-  const bodyGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 3, true)
-  applyDepthShade(bodyGeo)
-  const ringGeo = new THREE.TorusGeometry(1, 0.26, 6, 18)
-  const discGeo = new THREE.CircleGeometry(1, 14)
-  const haloGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true)
+  // 两端封口：拉近看单孔时若敞口，会看穿成一根玻璃管（C 方案不加套管，封口是唯一的"实心"）
+  const bodyGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false)
+  const ringGeo = new THREE.RingGeometry(1, 1.55, 22)
+  const dotGeo = new THREE.SphereGeometry(1, 10, 8)
 
   const traces = new Map<number, HoleTraceInfo>()
   const nodes = new Map<number, THREE.Group>()
-  const skins: HoleSkin[] = []
+  const parts: HolePart[] = []
   const snaps: SnapPoint[] = []
-  const disposables: { dispose(): void }[] = [bodyGeo, ringGeo, discGeo, haloGeo]
+  const disposables: { dispose(): void }[] = [bodyGeo, ringGeo, dotGeo]
 
   let totalLength = 0
   let maxDepth = 0
@@ -226,6 +342,9 @@ export function buildHoleOverview(
   let inclinedCount = 0
   let outOfRangeCount = 0
   let maxCollarZ = -Infinity
+
+  /** 孔身只由孔口/孔底两点决定：包围盒也手算，不让地面/标尺/刻度把它撑大 */
+  const box = new THREE.Box3()
 
   for (const h of visible) {
     const end = straightEndPoint(h)
@@ -254,54 +373,52 @@ export function buildHoleOverview(
     const len = Math.max(axis.length(), 1e-3)
     const dir = axis.clone().normalize()
     const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5)
+    const qy = new THREE.Quaternion().setFromUnitVectors(UP, dir)
+    const qz = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, dir)
 
-    // 孔身：管状柱（共享单位圆柱 + 缩放/旋转）。比 1px 的线有体积感，够 200 孔的量级
-    const bodyMat = new THREE.MeshBasicMaterial({
-      color: baseColor,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.96,
-    })
-    const body = new THREE.Mesh(bodyGeo, bodyMat)
+    // 孔身：细管。**不加顶点色渐变**——制图风里深度靠"50 m 刻度"读，不靠明暗
+    const mBody = new THREE.MeshBasicMaterial({ color: baseColor, transparent: true, opacity: 1 })
+    const body = new THREE.Mesh(bodyGeo, mBody)
     body.position.copy(mid)
-    body.quaternion.setFromUnitVectors(UP, dir)
+    body.quaternion.copy(qy)
     body.userData.holeId = h.id
     body.userData.part = 'trace'
     node.add(body)
-    disposables.push(bodyMat)
 
-    // 孔口环与孔底盘共用一个材质：高亮时一起变色，少 200 份材质
-    const accentMat = new THREE.MeshBasicMaterial({
+    // 孔口空心圆 + 孔底实心点共用一个材质：高亮时一起变墨黑，少 200 份材质
+    const mAccent = new THREE.MeshBasicMaterial({
       color: baseColor,
       transparent: true,
       opacity: 1,
       side: THREE.DoubleSide,
     })
-    const ring = new THREE.Mesh(ringGeo, accentMat)
+    const ring = new THREE.Mesh(ringGeo, mAccent)
     ring.position.copy(p0)
-    ring.quaternion.setFromUnitVectors(Z_AXIS, dir)
+    ring.quaternion.copy(qz)
     ring.userData.holeId = h.id
     ring.userData.part = 'collar'
     node.add(ring)
 
-    // 孔底盘只在"有深度"时画：斜孔的孔底比孔口更值得看（偏移量）
-    let disc: THREE.Mesh | null = null
+    // 孔底点只在"有深度"时画：斜孔的孔底比孔口更值得看（偏移量）
+    let dot: THREE.Mesh | null = null
     if (h.depthMax > 0) {
-      disc = new THREE.Mesh(discGeo, accentMat)
-      disc.position.copy(p1)
-      disc.quaternion.copy(ring.quaternion)
-      disc.userData.holeId = h.id
-      disc.userData.part = 'bottom'
-      node.add(disc)
+      dot = new THREE.Mesh(dotGeo, mAccent)
+      dot.position.copy(p1)
+      dot.userData.holeId = h.id
+      dot.userData.part = 'bottom'
+      node.add(dot)
     }
-    disposables.push(accentMat)
+
     // 初始尺寸：在第一次 updateScreenScale 之前也不该是一根 1 m 粗的柱子
-    // （样张/演示页直接用了这个场景，不一定有帧回调）
+    // （截图/导出不必有帧回调，也会直接读这个场景）
     const r0 = Math.max(diag * 0.0006, 1e-4)
     body.scale.set(r0, len, r0)
     ring.scale.setScalar(r0 * (RING_PX / BODY_PX))
-    disc?.scale.setScalar(r0 * (DISC_PX / BODY_PX))
-    skins.push({ body, ring, disc, mid, len })
+    dot?.scale.setScalar(r0 * (DOT_PX / BODY_PX))
+
+    parts.push({ holeId: h.id, base: baseColor, p0, p1, dir, mid, len, qz, body, ring, dot, mBody, mAccent })
+    box.expandByPoint(p0)
+    box.expandByPoint(p1)
 
     group.add(node)
     nodes.set(h.id, node)
@@ -321,24 +438,134 @@ export function buildHoleOverview(
     if (h.depthMax > 0) snaps.push({ holeId: h.id, holeNo: h.holeNo, kind: 'bottom', world: end })
   }
 
-  /* ---- ③ 孔号标签：懒建。总览阶段 200 个标签只会糊成一片，默认不建 ---- */
+  if (!box.isEmpty()) box.expandByScalar(markerRadius)
+  const floorY = box.isEmpty() ? 0 : box.min.y
+
+  /* ---- ④ 地面：50 m 方格（100 m 加重）+ 边框。给"米"一个参照，又不抢孔 ---- */
+  const ground = new THREE.Group()
+  ground.name = 'hole-ground'
+  if (!box.isEmpty()) {
+    const half = Math.max(Math.max(spanE, spanN) * 0.78, 50)
+    const fine: THREE.Vector3[] = []
+    const bold: THREE.Vector3[] = []
+    // 从 50 的整数倍起步：否则半宽是 475.8 这种数，整张格子会整体错开半格
+    for (let v = Math.ceil(-half / TICK_STEP) * TICK_STEP; v <= half; v += TICK_STEP) {
+      const arr = Math.abs(v % 100) < 1e-6 ? bold : fine
+      arr.push(new THREE.Vector3(v, floorY, -half), new THREE.Vector3(v, floorY, half))
+      arr.push(new THREE.Vector3(-half, floorY, v), new THREE.Vector3(half, floorY, v))
+    }
+    const mFine = new THREE.LineBasicMaterial({ color: COLOR_GRID_FINE })
+    const mBold = new THREE.LineBasicMaterial({ color: COLOR_GRID_BOLD })
+    const mEdge = new THREE.LineBasicMaterial({ color: COLOR_GRID_EDGE })
+    disposables.push(mFine, mBold, mEdge)
+    ground.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fine), mFine))
+    ground.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(bold), mBold))
+    ground.add(
+      new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-half, floorY, -half), new THREE.Vector3(half, floorY, -half),
+          new THREE.Vector3(half, floorY, -half), new THREE.Vector3(half, floorY, half),
+          new THREE.Vector3(half, floorY, half), new THREE.Vector3(-half, floorY, half),
+          new THREE.Vector3(-half, floorY, half), new THREE.Vector3(-half, floorY, -half),
+        ]),
+        mEdge,
+      ),
+    )
+  }
+  group.add(ground)
+
+  /* ---- ⑤ 孔深刻度：每 50 m 一道细环，用 InstancedMesh 一次画完（1 个 draw call） ---- */
+  const tickItems: { p: THREE.Vector3; q: THREE.Quaternion; k: number }[] = []
+  for (const p of parts) {
+    for (let d = TICK_STEP; d <= p.len - TICK_STEP * 0.35; d += TICK_STEP) {
+      tickItems.push({ p: p.p0.clone().addScaledVector(p.dir, d), q: p.qz, k: d / p.len })
+    }
+  }
+  const tickGeo = new THREE.TorusGeometry(1, 0.07, 4, 12)
+  const tickMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TICK_OPACITY })
+  disposables.push(tickGeo, tickMat)
+  let tickMesh: THREE.InstancedMesh | null = null
+  if (tickItems.length) {
+    tickMesh = new THREE.InstancedMesh(tickGeo, tickMat, tickItems.length)
+    tickMesh.name = 'hole-ticks'
+    tickMesh.frustumCulled = false
+    const c0 = new THREE.Color('#93a1b3')
+    const c1 = new THREE.Color('#c2ccda')
+    const tmp = new THREE.Color()
+    tickItems.forEach((it, i) => {
+      tmp.copy(c0).lerp(c1, it.k)
+      tickMesh!.setColorAt(i, tmp)
+    })
+    if (tickMesh.instanceColor) tickMesh.instanceColor.needsUpdate = true
+    group.add(tickMesh)
+  }
+
+  /* ---- ⑥ 标高标尺：竖线 + 50 m 短刻度 + 每 100 m 一个字。放在西南角，不挡孔 ---- */
+  const rulerTags: THREE.Sprite[] = []
+  const ruler = new THREE.Group()
+  ruler.name = 'hole-ruler'
+  if (!box.isEmpty()) {
+    const inset = 30 * u
+    const rx = box.min.x - inset
+    const rz = box.max.z + inset
+    const tickLen = 12 * u
+    const zTop = Math.floor((box.max.y + originZ) / TICK_STEP) * TICK_STEP
+    const zBot = Math.ceil((box.min.y + originZ) / TICK_STEP) * TICK_STEP
+    if (zTop - zBot >= TICK_STEP) {
+      const mat = new THREE.LineBasicMaterial({ color: COLOR_RULER, transparent: true, opacity: 0.85 })
+      disposables.push(mat)
+      const yTop = zTop - originZ
+      const yBot = zBot - originZ
+      ruler.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(rx, yBot, rz), new THREE.Vector3(rx, yTop, rz)]),
+          mat,
+        ),
+      )
+      const tickPts: THREE.Vector3[] = []
+      for (let z = zBot; z <= zTop; z += TICK_STEP) {
+        const y = z - originZ
+        const major = Math.abs(z % 100) < 1e-6
+        tickPts.push(new THREE.Vector3(rx, y, rz), new THREE.Vector3(rx + (major ? tickLen * 1.9 : tickLen), y, rz))
+        // 只给整百米挂字：50 m 一根刻度是给"读深"用的，全都挂字会糊成一片
+        if (!major) continue
+        try {
+          const tag = makeTag(num(z), {
+            color: '#64748b', bg: 'rgba(255,255,255,0.92)', border: '#e2e8f0', mono: true, px: 12, weight: 500,
+          })
+          tag.position.set(rx + tickLen * 2.1, y, rz)
+          ruler.add(tag)
+          rulerTags.push(tag)
+        } catch {
+          /* 无 2D 画布：只画刻度线，标尺数值可从右侧面板读 */
+        }
+      }
+      ruler.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tickPts), mat))
+    }
+  }
+  group.add(ruler)
+
+  /* ---- ⑦ 孔号标签：懒建。总览阶段 200 个标签只会糊成一片，默认不建 ---- */
   const labelGroup = new THREE.Group()
   labelGroup.name = 'hole-labels'
   labelGroup.visible = false
   group.add(labelGroup)
   let labelsBuilt = false
   let labelsFailed = false
-  const labelSize = clamp(diag * 0.006, 3, 12)
+  const labelTags: THREE.Sprite[] = []
 
   function buildLabels() {
     if (labelsBuilt || labelsFailed) return
     try {
       for (const h of visible) {
         const s = frame.toScene(h.collar)
-        const label = makeLabel(h.holeNo, { size: labelSize, color: '#cbd5e1' })
-        label.position.set(s.x, s.y + labelSize * 1.4, s.z)
-        label.userData.holeId = h.id
-        labelGroup.add(label)
+        const tag = makeTag(h.holeNo, {
+          color: '#334155', bg: 'rgba(255,255,255,0.94)', border: '#dbe3ee', mono: true, px: 10, weight: 600,
+        })
+        tag.position.set(s.x, s.y + 15 * u, s.z)
+        tag.userData.holeId = h.id
+        labelGroup.add(tag)
+        labelTags.push(tag)
       }
       labelsBuilt = true
     } catch {
@@ -351,27 +578,12 @@ export function buildHoleOverview(
     labelGroup.visible = labelsBuilt
   }
 
-  const box = new THREE.Box3().setFromObject(group)
-
-  /* ---- ④ 选中辉光：全局一个复用体，只有被选中时才可见（不选中时零开销） ---- */
-  const haloMat = new THREE.MeshBasicMaterial({
-    color: COLOR_SELECTED,
-    transparent: true,
-    opacity: 0.26,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  })
-  const halo = new THREE.Mesh(haloGeo, haloMat)
-  halo.name = 'hole-halo'
-  halo.visible = false
-  halo.renderOrder = 2
-  // 不参与包围盒计算，否则未选中时那根单位圆柱会挂在原点附近干扰视野
-  halo.scale.setScalar(0)
-  group.add(halo)
-
-  const haloMid = new THREE.Vector3()
-  let haloLen = 1
+  /* ---- ⑧ 选中标注：墨黑标签 + 投影虚线（孔底垂直投到地面，再横到孔口正下方） ---- */
+  const selGroup = new THREE.Group()
+  selGroup.name = 'hole-selection'
+  group.add(selGroup)
+  let selTag: THREE.Sprite | null = null
+  let projLabel: THREE.Sprite | null = null
 
   const stats: HoleOverviewStats = {
     holeCount: visible.length,
@@ -388,19 +600,21 @@ export function buildHoleOverview(
   }
 
   let selectedId: number | null = null
+  let ticksOn = true
 
-  /** 改一个孔所有部件的颜色/透明度（基点、线、孔底统一处理）。 */
-  function paint(node: THREE.Group, color: number, opacity: number) {
-    node.traverse((obj) => {
-      const mat = (obj as THREE.Mesh).material as THREE.Material | undefined
-      if (!mat || Array.isArray(mat)) return
-      const anyMat = mat as THREE.Material & { color?: THREE.Color; opacity: number; transparent: boolean }
-      if (anyMat.color) anyMat.color.setHex(color)
-      anyMat.transparent = true
-      anyMat.opacity = opacity
-      // Sprite 的透明是"文本遮罩"，压到 0.22 会连字都看不清，标签不进这套调色
-      anyMat.needsUpdate = true
-    })
+  /** 一个孔的孔身/孔口/孔底配色。选中=墨黑，其余=本色压淡。 */
+  function paint() {
+    for (const p of parts) {
+      const isSel = selectedId !== null && p.holeId === selectedId
+      const dim = selectedId !== null && !isSel
+      const c = isSel ? COLOR_SELECTED : p.base
+      p.mBody.color.setHex(c)
+      p.mAccent.color.setHex(c)
+      p.mBody.opacity = dim ? DIM_BODY : 1
+      p.mAccent.opacity = dim ? DIM_ACCENT : 1
+    }
+    if (tickMesh) tickMesh.visible = ticksOn
+    tickMat.opacity = selectedId === null ? TICK_OPACITY : TICK_OPACITY_DIM
   }
 
   return {
@@ -416,49 +630,102 @@ export function buildHoleOverview(
       if (v && !labelsBuilt) buildLabels()
       labelGroup.visible = v && labelsBuilt && !labelsFailed
     },
+    setTicksVisible(v: boolean) {
+      ticksOn = v
+      if (tickMesh) tickMesh.visible = v
+    },
+    setRulerVisible(v: boolean) {
+      ruler.visible = v
+    },
     highlight(id: number | null) {
       selectedId = id
-      for (const [holeId, node] of nodes) {
-        const base = (node.userData.baseColor as number) ?? COLOR_VERTICAL
-        if (selectedId === null) paint(node, base, 1)
-        else if (holeId === selectedId) paint(node, COLOR_SELECTED, 1)
-        else paint(node, base, DIM_OPACITY)
+      paint()
+      clearGroup(selGroup)
+      selTag = null
+      projLabel = null
+      if (id === null) return
+      const trace = traces.get(id)
+      const part = parts.find((p) => p.holeId === id)
+      if (!trace || !part) return
+
+      try {
+        selTag = makeTag(`${trace.holeNo} · ${num(trace.depthMax, 1)}m`, {
+          color: '#0f172a', bg: 'rgba(255,255,255,0.97)', border: '#94a3b8', mono: true, px: 12, weight: 600,
+        })
+        selTag.position.copy(part.p0).addScaledVector(UP, 28 * u)
+        selGroup.add(selTag)
+      } catch {
+        /* 无画布：只画投影虚线 */
       }
-      const skin = selectedId === null ? undefined : skins.find((s) => s.body.userData.holeId === selectedId)
-      if (!skin) {
-        halo.visible = false
-        return
+
+      // 投影：孔底 → 地面同点（竖直），再 → 孔口正下方（水平），末端标偏移量。
+      // 斜孔的"打歪了多少"在图上就是这一小段水平虚线，不用去读数字。
+      const foot = new THREE.Vector3(part.p1.x, floorY, part.p1.z)
+      const dash = { color: COLOR_PROJ, dashSize: 9 * u, gapSize: 7 * u, transparent: true }
+      const vline = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([part.p1.clone(), foot]),
+        new THREE.LineDashedMaterial({ ...dash, opacity: 0.95 }),
+      )
+      vline.computeLineDistances()
+      selGroup.add(vline)
+      const footDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: COLOR_PROJ }))
+      footDot.position.copy(foot)
+      footDot.scale.setScalar(Math.max(2.4 * u, 0.6))
+      selGroup.add(footDot)
+
+      // 直孔/近直孔（偏移 < 0.5 m）的"水平虚线 + 偏移量"只是把一个点画成一条线，
+      // 白白多两处文字和图元——只在真的打歪了才画。
+      if (trace.deviation >= 0.5) {
+        const hline = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([foot, new THREE.Vector3(part.p0.x, floorY, part.p0.z)]),
+          new THREE.LineDashedMaterial({ ...dash, opacity: 0.8 }),
+        )
+        hline.computeLineDistances()
+        selGroup.add(hline)
+        try {
+          projLabel = makeTag(`偏移 ${num(trace.deviation, 1)} m`, {
+            color: '#334155', bg: 'rgba(255,255,255,0.94)', border: '#cbd5e1', mono: true, px: 11, weight: 500,
+          })
+          projLabel.position.copy(foot).add(new THREE.Vector3(0, 14 * u, 0))
+          selGroup.add(projLabel)
+        } catch {
+          /* 无画布：跳过 */
+        }
       }
-      // 位置与朝向一次性写好；粗细由 updateScreenScale 每帧跟着相机算
-      halo.position.copy(skin.mid)
-      halo.quaternion.copy(skin.body.quaternion)
-      haloMid.copy(skin.mid)
-      haloLen = skin.len
-      halo.scale.set(BODY_PX * HALO_SCALE * 0.02, haloLen, BODY_PX * HALO_SCALE * 0.02)
-      halo.visible = true
     },
     updateScreenScale(camera: THREE.PerspectiveCamera, heightPx: number) {
-      // 1 px 在该距离下等于多少米：可见高度 = 2·d·tan(fov/2)，再除以画布像素高
-      const worldPerPxAt = (d: number) => (2 * d * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(heightPx, 1)
-      for (const s of skins) {
-        const k = worldPerPxAt(camera.position.distanceTo(s.mid))
-        const r = Math.max(BODY_PX * k, 1e-4)
-        s.body.scale.set(r, s.len, r)
-        s.ring.scale.setScalar(Math.max(RING_PX * k, 1e-4))
-        s.disc?.scale.setScalar(Math.max(DISC_PX * k, 1e-4))
+      const wp = (d: number) => worldPerPx(camera, heightPx, d)
+      for (const p of parts) {
+        const k = wp(camera.position.distanceTo(p.mid))
+        const bold = p.holeId === selectedId ? SEL_BOLD : 1
+        const r = Math.max(BODY_PX * bold * k, 1e-4)
+        p.body.scale.set(r, p.len, r)
+        p.ring.scale.setScalar(Math.max(RING_PX * k * (bold > 1 ? 1.12 : 1), 1e-4))
+        p.dot?.scale.setScalar(Math.max(DOT_PX * bold * k, 1e-4))
       }
-      if (halo.visible) {
-        const k = worldPerPxAt(camera.position.distanceTo(haloMid))
-        const r = Math.max(BODY_PX * HALO_SCALE * k, 1e-4)
-        halo.scale.set(r, haloLen, r)
+      if (tickMesh && tickMesh.visible) {
+        const m4 = new THREE.Matrix4()
+        const sc = new THREE.Vector3()
+        for (let i = 0; i < tickItems.length; i++) {
+          const it = tickItems[i]
+          const r = Math.max(TICK_PX * wp(camera.position.distanceTo(it.p)), 1e-4)
+          sc.set(r, r, r)
+          m4.compose(it.p, it.q, sc)
+          tickMesh.setMatrixAt(i, m4)
+        }
+        tickMesh.instanceMatrix.needsUpdate = true
       }
+      if (labelGroup.visible) for (const t of labelTags) syncTag(t, camera, heightPx)
+      if (ruler.visible) for (const t of rulerTags) syncTag(t, camera, heightPx)
+      if (selTag) syncTag(selTag, camera, heightPx)
+      if (projLabel) syncTag(projLabel, camera, heightPx)
     },
     boxOf(id: number) {
       if (!traces.has(id)) return null
       const node = nodes.get(id)
       if (!node) return null
       const b = new THREE.Box3().setFromObject(node)
-      // 线是零厚度，Box3 只有一条线段；给一点余量，避免相机贴到孔上
+      // 细管是零厚度余光：给一点余量，避免相机贴到孔上
       const pad = Math.max(markerRadius * 4, b.isEmpty() ? markerRadius : b.getSize(new THREE.Vector3()).length() * 0.25)
       return b.expandByScalar(pad)
     },
@@ -488,6 +755,8 @@ export function buildHoleOverview(
       nodes.clear()
       traces.clear()
       snaps.length = 0
+      parts.length = 0
+      tickItems.length = 0
     },
   }
 }
