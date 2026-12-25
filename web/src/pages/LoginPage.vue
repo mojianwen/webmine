@@ -5,7 +5,8 @@ import { Box, Eye, EyeOff, Layers, Route, Users } from 'lucide-vue-next'
 import { toast } from '@mo/components'
 import { ApiError } from '../api/request'
 import { login } from '../stores/session'
-import loginBg from '../assets/login-bg.png'
+import loginBg from '../assets/login-bg.jpg'
+import brandLogo from '../assets/logo-tianhe.png'
 
 const router = useRouter()
 const route = useRoute()
@@ -67,22 +68,18 @@ const features = [
 
     <div class="relative z-[1] flex min-h-screen flex-col">
       <!-- 顶部品牌标识 -->
-      <header class="flex items-center gap-2.5 px-7 py-[22px] lg:px-12 lg:py-[30px]">
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-          <path
-            d="M3 16 L8 16 L11 7 L15 21 L18 12 L23 12"
-            stroke="#14b8a6"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span class="text-xl font-bold tracking-wide">webMine</span>
+      <header class="flex items-center px-7 py-[22px] lg:px-12 lg:py-[30px]">
+        <img
+          :src="brandLogo"
+          alt="天河道云"
+          class="h-10 w-auto select-none lg:h-11"
+          draggable="false"
+        />
       </header>
 
       <!-- 主区域：左文案 + 右登录卡片 -->
       <main
-        class="mx-auto grid w-full max-w-[1320px] flex-1 grid-cols-1 items-center gap-8 px-7 py-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-16"
+        class="mx-auto grid w-full max-w-[1320px] flex-1 -translate-y-10 grid-cols-1 items-center gap-8 px-7 py-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-16"
       >
         <!-- 区域 1：系统标题与特性说明 -->
         <section class="max-w-[560px]">
@@ -166,17 +163,10 @@ const features = [
               </button>
             </form>
 
-            <p class="mt-5 rounded-[10px] bg-[#f1f7fa]/70 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#71849a]">
-              演示账号：demo · 密码：123456（接真实后端后此提示移除）
-            </p>
+            <p class="mt-5 text-center text-[12.5px] text-[#71849a]">© 2026 天河道云科技 · 内部演示环境</p>
           </div>
         </section>
       </main>
-
-      <!-- 区域 3：版权信息 -->
-      <footer class="px-7 pb-6 pt-[22px] text-[13px] text-[#71849a] lg:px-12">
-        © 2026 天河道云科技 · 内部演示环境
-      </footer>
     </div>
   </div>
 </template>
