@@ -314,7 +314,7 @@ const summary = computed(() => ({
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="矿段列表"
     description="按方案与孔查看圈出的矿段，逐段核对理由链；切错的地方可以拆分、合并或手工改边界——每次手工操作都会留理由。"
     bare
@@ -357,7 +357,7 @@ const summary = computed(() => ({
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -369,7 +369,7 @@ const summary = computed(() => ({
       </p>
     </div>
 
-    <div v-else class="space-y-3 px-6 py-4">
+    <div v-else class="space-y-3 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <p v-if="selected.length" class="text-xs text-muted-foreground">
         已选 {{ selected.length }} 条：{{ mergeBlocker ?? '可以合并' }}
       </p>

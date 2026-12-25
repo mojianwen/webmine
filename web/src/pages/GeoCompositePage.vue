@@ -186,7 +186,7 @@ const elements = computed(() => Object.keys(runResult.value?.metalBefore ?? {}))
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="组合样品"
     description="按固定长度把不等长样品按累计金属量守恒切分为组合样；残段可并入、单独成段或丢弃。"
     bare
@@ -214,7 +214,7 @@ const elements = computed(() => Object.keys(runResult.value?.metalBefore ?? {}))
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -226,7 +226,7 @@ const elements = computed(() => Object.keys(runResult.value?.metalBefore ?? {}))
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!schemes.length && !loading"
         title="还没有组合方案"

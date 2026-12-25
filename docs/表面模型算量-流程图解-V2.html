@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>表面模型 + 体积计算 · 业务流程图解 V2</title>
+<style>
+  :root{
+    --ink:#1c2b39; --ink-2:#4a5d6e; --ink-3:#8595a5;
+    --teal:#0e8f9b;  --teal-deep:#0b6f78;  --teal-bg:#e6f6f3;  --teal-line:#7fdcc8;
+    --purple:#8b5fc9; --purple-deep:#6f46a8; --purple-bg:#f1eafb; --purple-line:#c3a6ea;
+    --blue:#2f6fd6;  --blue-deep:#255ab3;   --blue-bg:#e8f0fb;   --blue-line:#9cc4ef;
+    --green:#2ba05a; --green-bg:#e9f7ef;
+    --dash:#46586a;
+    --card-shadow:0 10px 26px rgba(20,60,70,.10);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:linear-gradient(160deg,#eef3f4 0%,#e7eef2 100%);
+    color:var(--ink); padding:36px 20px; overflow-x:auto;
+  }
+  .head{max-width:1240px;margin:0 auto 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;}
+  .head h1{font-size:27px;font-weight:800;letter-spacing:1px;}
+  .head h1 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(90deg,#0d9488,#16a34a);
+    border-radius:999px;padding:4px 12px;margin-right:12px;vertical-align:4px;letter-spacing:2px;}
+  .head p{font-size:14px;color:var(--ink-2);margin-top:10px;line-height:1.7;}
+  .stage-pills{display:flex;gap:10px;flex:0 0 auto;}
+  .pill{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:9px 16px;border-radius:999px;border:1.5px solid;}
+  .pill i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .pill.p1{color:var(--teal-deep);border-color:var(--teal-line);background:var(--teal-bg);}
+  .pill.p1 i{background:var(--teal);}
+  .pill.p2{color:var(--purple-deep);border-color:var(--purple-line);background:var(--purple-bg);}
+  .pill.p2 i{background:var(--purple);}
+  .pill.p3{color:var(--blue-deep);border-color:var(--blue-line);background:var(--blue-bg);}
+  .pill.p3 i{background:var(--blue);}
+
+  .board{
+    position:relative;width:1240px;height:880px;margin:0 auto;
+    background:#fff;
+    background-image:
+      linear-gradient(rgba(13,148,136,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(13,148,136,.045) 1px,transparent 1px);
+    background-size:28px 28px;
+    border-radius:26px;
+    box-shadow:0 24px 60px rgba(20,60,70,.16);
+    overflow:hidden;
+  }
+  /* 三条阶段色带（右侧渐隐，弱化底、强化内容） */
+  .band{position:absolute;left:14px;right:14px;border-radius:20px;}
+  .band.b1{top:18px;height:244px;background:linear-gradient(90deg,var(--teal-bg) 0%,rgba(230,246,243,0) 62%);}
+  .band.b2{top:272px;height:244px;background:linear-gradient(90deg,var(--purple-bg) 0%,rgba(241,234,251,0) 62%);}
+  .band.b3{top:526px;height:244px;background:linear-gradient(90deg,var(--blue-bg) 0%,rgba(232,240,251,0) 62%);}
+
+  /* 左侧阶段轨 */
+  .cat{
+    position:absolute;left:20px;width:196px;height:196px;border-radius:20px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    border:2px solid;position:absolute;
+    box-shadow:var(--card-shadow);
+  }
+  .cat.a{top:42px;background:linear-gradient(165deg,#ffffff 55%,var(--teal-bg));border-color:var(--teal-line);}
+  .cat.b{top:296px;background:linear-gradient(165deg,#ffffff 55%,var(--purple-bg));border-color:var(--purple-line);}
+  .cat.c{top:550px;background:linear-gradient(165deg,#ffffff 55%,var(--blue-bg));border-color:var(--blue-line);}
+  .cat .cat-icon{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 14px rgba(20,60,70,.12),inset 0 1px 0 #fff;}
+  .cat.a .cat-icon{background:var(--teal-bg);}
+  .cat.b .cat-icon{background:var(--purple-bg);}
+  .cat.c .cat-icon{background:var(--blue-bg);}
+  .cat .cat-label{font-size:22px;font-weight:800;line-height:1.3;text-align:center;letter-spacing:1px;}
+  .cat .cat-en{font-size:11px;font-weight:600;letter-spacing:2px;color:var(--ink-3);}
+  .cat .cat-step{position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+    font-size:11px;font-weight:800;color:#fff;padding:3px 14px;border-radius:999px;letter-spacing:1px;white-space:nowrap;}
+  .cat.a .cat-step{background:var(--teal);}
+  .cat.b .cat-step{background:var(--purple);}
+  .cat.c .cat-step{background:var(--blue);}
+
+  /* 节点卡片 */
+  .node{position:absolute;width:216px;perspective:800px;}
+  .node .card{
+    background:linear-gradient(180deg,#ffffff 0%,#fbfefd 100%);
+    border-radius:18px;border:1px solid #e2edf0;
+    box-shadow:0 8px 20px rgba(20,60,70,.10),0 2px 4px rgba(20,60,70,.06),inset 0 1px 0 #fff;
+    overflow:hidden;transform-style:preserve-3d;
+    transition:transform .3s ease, box-shadow .3s ease;
+  }
+  .node:hover .card{transform:translateY(-8px) rotateX(6deg);box-shadow:0 26px 44px rgba(20,60,70,.18);}
+  .node .pic{position:relative;height:112px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .node .pic::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+    background-size:16px 16px;
+  }
+  .node .pic svg{width:100%;height:100%;display:block;position:relative;
+    filter:drop-shadow(0 7px 9px rgba(15,60,70,.20));
+    animation:floaty 4.5s ease-in-out infinite alternate;}
+  @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+  .node.n1 .pic{background:linear-gradient(180deg,#d9f3ee 0%,#f2fbf9 100%);}
+  .node.n2 .pic{background:linear-gradient(180deg,#e3d9f7 0%,#f7f4fd 100%);}
+  .node.n3 .pic{background:linear-gradient(180deg,#e3d9f7 0%,#f7f4fd 100%);}
+  .node.n4 .pic{background:linear-gradient(180deg,#e3d9f7 0%,#f7f4fd 100%);}
+  .node.n5 .pic{background:linear-gradient(180deg,#d8e7fa 0%,#f2f7fe 100%);}
+  .node.n6 .pic{background:linear-gradient(180deg,#d8e7fa 0%,#f2f7fe 100%);}
+  .node .accent{height:4px;position:relative;overflow:hidden;}
+  .node .accent::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.6) 50%,transparent 100%);
+    background-size:60px 100%;background-position:-60px 0;
+    animation:sheen 3s linear infinite;}
+  @keyframes sheen{to{background-position:180px 0;}}
+  .node.n1 .accent{background:var(--teal);}
+  .node.n2 .accent,.node.n3 .accent,.node.n4 .accent{background:var(--purple);}
+  .node.n5 .accent,.node.n6 .accent{background:var(--blue);}
+  .node .txt{padding:12px 16px 14px;text-align:center;}
+  .node .title{font-size:17px;font-weight:800;letter-spacing:.5px;}
+  .node.n1 .title{color:var(--teal-deep);}
+  .node.n2 .title,.node.n3 .title,.node.n4 .title{color:var(--purple-deep);}
+  .node.n5 .title,.node.n6 .title{color:var(--blue-deep);}
+  .node .sub{font-size:12.5px;color:var(--ink-2);line-height:1.65;margin-top:6px;}
+  .node .badge{
+    position:absolute;top:100px;left:50%;transform:translateX(-50%);z-index:4;
+    width:34px;height:34px;border-radius:50%;color:#fff;
+    font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;
+    border:3px solid #fff;
+  }
+  .node .badge::after{content:"";position:absolute;inset:-7px;border-radius:50%;
+    border:2px dashed rgba(255,255,255,.9);opacity:.35;animation:spin 9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .node.n1 .badge{background:var(--teal);box-shadow:0 6px 14px rgba(14,143,155,.4);}
+  .node.n2 .badge,.node.n3 .badge,.node.n4 .badge{background:var(--purple);box-shadow:0 6px 14px rgba(139,95,201,.4);}
+  .node.n5 .badge,.node.n6 .badge{background:var(--blue);box-shadow:0 6px 14px rgba(47,111,214,.4);}
+
+  /* 成果盒 */
+  .artifact{
+    position:absolute;width:300px;height:96px;border-radius:18px;
+    background:linear-gradient(165deg,#ffffff 60%,rgba(255,255,255,0));
+    border:1px solid #e2edf0;box-shadow:0 8px 20px rgba(20,60,70,.10),inset 0 1px 0 #fff;
+    display:flex;align-items:center;gap:16px;padding:0 20px;
+    border-left-width:5px;
+  }
+  .artifact.k1{border-left-color:var(--teal);}
+  .artifact.k2{border-left-color:var(--purple);}
+  .artifact.k3{border-left-color:var(--blue);}
+  .artifact .a-icon{flex:0 0 54px;width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;}
+  .artifact.k1 .a-icon{background:var(--teal-bg);}
+  .artifact.k2 .a-icon{background:var(--purple-bg);}
+  .artifact.k3 .a-icon{background:var(--blue-bg);}
+  .artifact .a-title{font-size:16px;font-weight:800;}
+  .artifact .a-sub{font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5;}
+  .artifact .a-tag{margin-left:auto;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;flex:0 0 auto;}
+  .artifact.k1 .a-tag{color:var(--teal-deep);background:var(--teal-bg);}
+  .artifact.k2 .a-tag{color:var(--purple-deep);background:var(--purple-bg);}
+  .artifact.k3 .a-tag{color:var(--blue-deep);background:var(--blue-bg);}
+
+  /* 连线层 */
+  #links{position:absolute;inset:0;z-index:1;pointer-events:none;}
+  .flow{fill:none;stroke-width:2.8;stroke-dasharray:9 7;animation:march 1s linear infinite;}
+  .flow.c1{stroke:var(--teal);}
+  .flow.c2{stroke:var(--purple);}
+  .flow.c3{stroke:var(--blue);}
+  .flow.green{stroke:var(--green);stroke-dasharray:12 9;animation:march 1.5s linear infinite;}
+  @keyframes march{to{stroke-dashoffset:-16;}}
+
+  .feedback-tag{
+    position:absolute;left:470px;bottom:56px;z-index:2;
+    font-size:13px;font-weight:700;color:var(--green);
+    background:var(--green-bg);border:1.5px dashed var(--green);
+    padding:7px 16px;border-radius:999px;
+  }
+  .legend{position:absolute;left:44px;bottom:22px;display:flex;gap:28px;font-size:13px;color:var(--ink-2);align-items:center;z-index:2;}
+  .legend .lg{display:flex;align-items:center;gap:8px;}
+  .legend .line{width:36px;height:0;border-top:2.8px dashed var(--dash);}
+  .legend .line.c1{border-top-color:var(--teal);}
+  .legend .line.c2{border-top-color:var(--purple);}
+  .legend .line.c3{border-top-color:var(--blue);}
+  .legend .line.g{border-top-color:var(--green);}
+
+  /* 入场动画 */
+  .node,.cat,.artifact{opacity:0;transform:translateY(14px);animation:enter .6s ease forwards;position:absolute;z-index:2;}
+  .cat.a,.node.n1{animation-delay:.05s;} .node.n2,.artifact.k1{animation-delay:.18s;}
+  .cat.b,.node.n3{animation-delay:.31s;} .node.n4,.artifact.k2{animation-delay:.44s;}
+  .cat.c,.node.n5{animation-delay:.57s;} .node.n6,.artifact.k3{animation-delay:.70s;}
+  @keyframes enter{to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div>
+    <h1><span class="tag">流程图解 V2</span>表面模型 + 体积计算 · 矿山地质业务流程</h1>
+    <p>按「数据准备 → 建模分析 → 算量出图」三个阶段编排，六个节点沿数据链逐级流转，阶段成果实时沉淀，最终成果反哺地表模型形成迭代闭环。</p>
+  </div>
+  <div class="stage-pills">
+    <div class="pill p1"><i></i>① 数据准备</div>
+    <div class="pill p2"><i></i>② 建模分析</div>
+    <div class="pill p3"><i></i>③ 算量出图</div>
+  </div>
+</header>
+
+<div class="board">
+  <div class="band b1"></div>
+  <div class="band b2"></div>
+  <div class="band b3"></div>
+
+  <!-- 左侧阶段卡 -->
+  <div class="cat a">
+    <span class="cat-step">阶段一</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0e8f9b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="9" width="8" height="6" rx="1.5"/>
+        <path d="M8 10L4 7M8 14l-4 3M16 10l4-3M16 14l4 3"/>
+        <circle cx="4" cy="7" r="1.4"/><circle cx="4" cy="17" r="1.4"/>
+        <circle cx="20" cy="7" r="1.4"/><circle cx="20" cy="17" r="1.4"/>
+        <path d="M12 15v3"/>
+      </svg>
+    </div>
+    <div class="cat-label">数据<br/>准备</div>
+    <div class="cat-en">DATA READY</div>
+  </div>
+
+  <div class="cat b">
+    <span class="cat-step">阶段二</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#8b5fc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 17l5-7 4 5 3-4 6 6"/>
+        <path d="M3 20h18"/>
+        <path d="M8 10l2-3 3 3"/>
+      </svg>
+    </div>
+    <div class="cat-label">建模<br/>分析</div>
+    <div class="cat-en">MODELING</div>
+  </div>
+
+  <div class="cat c">
+    <span class="cat-step">阶段三</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#2f6fd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20V8l8-4 8 4v12"/>
+        <path d="M4 20h16M9 20v-6h6v6"/>
+        <path d="M12 4v4"/>
+      </svg>
+    </div>
+    <div class="cat-label">算量<br/>出图</div>
+    <div class="cat-en">VOLUME &amp; OUTPUT</div>
+  </div>
+
+  <!-- 节点 1：数据采集 -->
+  <div class="node n1" style="left:242px;top:40px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 地形面 -->
+          <polygon points="38,78 108,52 178,78 108,104" fill="#bfe9e0"/>
+          <polygon points="38,78 108,64 178,78 108,92" fill="#a3ded1" opacity=".7"/>
+          <!-- 测点 -->
+          <g fill="#0e8f9b">
+            <circle cx="70" cy="80" r="3"/><circle cx="95" cy="72" r="3"/>
+            <circle cx="122" cy="78" r="3"/><circle cx="146" cy="82" r="3"/>
+            <circle cx="108" cy="88" r="3"/><circle cx="84" cy="90" r="3"/><circle cx="132" cy="92" r="3"/>
+          </g>
+          <!-- 无人机 -->
+          <g stroke="#0b6f78" stroke-width="2" fill="#fff">
+            <rect x="96" y="18" width="24" height="12" rx="4" fill="#0e8f9b"/>
+            <line x1="86" y1="16" x2="106" y2="16"/><line x1="110" y1="16" x2="130" y2="16"/>
+            <line x1="86" y1="30" x2="106" y2="30"/><line x1="110" y1="30" x2="130" y2="30"/>
+          </g>
+          <circle cx="86" cy="16" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="106" cy="16" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="110" cy="16" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="130" cy="16" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="86" cy="30" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="106" cy="30" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="110" cy="30" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <circle cx="130" cy="30" r="4" fill="none" stroke="#0b6f78" stroke-width="1.6"/>
+          <!-- 扫描射线 -->
+          <g stroke="#0e8f9b" stroke-width="1.4" stroke-dasharray="4 4" opacity=".8">
+            <line x1="98" y1="34" x2="70" y2="78"/><line x1="108" y1="34" x2="108" y2="86"/>
+            <line x1="118" y1="34" x2="146" y2="80"/>
+          </g>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">数据采集</div>
+        <div class="sub">无人机航测 · 地形测点<br/>钻孔数据统一汇入</div>
+      </div>
+    </div>
+    <span class="badge">1</span>
+  </div>
+
+  <!-- 节点 2：数据预处理 -->
+  <div class="node n2" style="left:542px;top:40px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 左侧散乱点云 -->
+          <g fill="#8b5fc9" opacity=".55">
+            <circle cx="34" cy="46" r="3"/><circle cx="48" cy="34" r="3"/><circle cx="42" cy="62" r="3"/>
+            <circle cx="60" cy="52" r="3"/><circle cx="56" cy="74" r="3"/><circle cx="38" cy="82" r="3"/>
+          </g>
+          <g stroke="#c9b3ec" stroke-width="1.2"><line x1="40" y1="42" x2="44" y2="58"/><line x1="52" y1="38" x2="58" y2="70"/></g>
+          <!-- 漏斗过滤器 -->
+          <path d="M84 28 L140 28 L122 54 L122 78 L102 78 L102 54 Z" fill="#fff" stroke="#8b5fc9" stroke-width="2.2" stroke-linejoin="round"/>
+          <line x1="112" y1="60" x2="112" y2="74" stroke="#8b5fc9" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- 右侧规整点云网格 -->
+          <g fill="#8b5fc9">
+            <circle cx="164" cy="46" r="3"/><circle cx="180" cy="46" r="3"/><circle cx="196" cy="46" r="3"/>
+            <circle cx="164" cy="62" r="3"/><circle cx="180" cy="62" r="3"/><circle cx="196" cy="62" r="3"/>
+            <circle cx="164" cy="78" r="3"/><circle cx="180" cy="78" r="3"/><circle cx="196" cy="78" r="3"/>
+          </g>
+          <g stroke="#c9b3ec" stroke-width="1">
+            <line x1="164" y1="46" x2="196" y2="46"/><line x1="164" y1="62" x2="196" y2="62"/><line x1="164" y1="78" x2="196" y2="78"/>
+            <line x1="164" y1="46" x2="164" y2="78"/><line x1="180" y1="46" x2="180" y2="78"/><line x1="196" y1="46" x2="196" y2="78"/>
+          </g>
+          <!-- 剔除的噪点 -->
+          <g stroke="#e08a8a" stroke-width="1.6">
+            <line x1="30" y1="20" x2="38" y2="28"/><line x1="38" y1="20" x2="30" y2="28"/>
+            <line x1="66" y1="24" x2="74" y2="32"/><line x1="74" y1="24" x2="66" y2="32"/>
+          </g>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">数据预处理</div>
+        <div class="sub">点云去噪 · 粗差剔除<br/>坐标配准与高程校正</div>
+      </div>
+    </div>
+    <span class="badge">2</span>
+  </div>
+
+  <!-- 节点 3：地表建模 -->
+  <div class="node n3" style="left:242px;top:294px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- TIN 三角网曲面 -->
+          <polygon points="30,84 108,44 186,84 108,104" fill="#e6dcf7"/>
+          <g stroke="#8b5fc9" stroke-width="1.6" fill="none">
+            <path d="M30,84 L108,44 L186,84 L108,104 Z"/>
+            <path d="M30,84 L78,66 L108,44 M78,66 L108,104 M108,44 L138,64 L186,84 M138,64 L108,104"/>
+            <path d="M78,66 L138,64"/>
+          </g>
+          <g fill="#6f46a8">
+            <circle cx="30" cy="84" r="3"/><circle cx="108" cy="44" r="3"/><circle cx="186" cy="84" r="3"/>
+            <circle cx="108" cy="104" r="3"/><circle cx="78" cy="66" r="3"/><circle cx="138" cy="64" r="3"/>
+          </g>
+          <!-- 等高线 -->
+          <g stroke="#c3a6ea" stroke-width="1.4" fill="none" stroke-dasharray="5 4">
+            <path d="M52,82 Q108,58 164,82"/>
+            <path d="M70,90 Q108,72 146,90"/>
+          </g>
+          <!-- 高程标注 -->
+          <g font-family="inherit" font-size="10" fill="#6f46a8" font-weight="700">
+            <text x="112" y="40">H₁</text><text x="82" y="62">H₂</text><text x="142" y="60">H₃</text>
+          </g>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">地表建模</div>
+        <div class="sub">TIN 三角网构网<br/>生成三维地表曲面与等高线</div>
+      </div>
+    </div>
+    <span class="badge">3</span>
+  </div>
+
+  <!-- 节点 4：边界圈定 -->
+  <div class="node n4" style="left:542px;top:294px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 地形面 -->
+          <polygon points="30,80 108,48 186,80 108,102" fill="#e6dcf7"/>
+          <!-- 开采边界 -->
+          <polygon points="62,78 108,56 158,74 124,94 78,94" fill="rgba(139,95,201,.16)"
+                   stroke="#8b5fc9" stroke-width="2.4" stroke-dasharray="7 5" stroke-linejoin="round"/>
+          <!-- 边界拐点桩 -->
+          <g fill="#fff" stroke="#6f46a8" stroke-width="2">
+            <circle cx="62" cy="78" r="4.5"/><circle cx="108" cy="56" r="4.5"/>
+            <circle cx="158" cy="74" r="4.5"/><circle cx="124" cy="94" r="4.5"/><circle cx="78" cy="94" r="4.5"/>
+          </g>
+          <!-- 边坡线示意 -->
+          <g stroke="#c3a6ea" stroke-width="1.4">
+            <line x1="62" y1="78" x2="46" y2="88"/><line x1="158" y1="74" x2="174" y2="84"/>
+          </g>
+          <!-- 标题旗 -->
+          <line x1="108" y1="56" x2="108" y2="34" stroke="#6f46a8" stroke-width="2"/>
+          <polygon points="108,34 128,39 108,44" fill="#8b5fc9"/>
+          <text x="112" y="28" font-size="10" fill="#6f46a8" font-weight="700">开采范围</text>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">边界圈定</div>
+        <div class="sub">圈定开采范围<br/>布置设计边坡线与计算单元</div>
+      </div>
+    </div>
+    <span class="badge">4</span>
+  </div>
+
+  <!-- 节点 5：土方算量 -->
+  <div class="node n5" style="left:242px;top:548px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 挖方块 -->
+          <g>
+            <polygon points="30,52 66,40 102,52 66,64" fill="#7fb2e8"/>
+            <polygon points="30,52 66,64 66,92 30,80" fill="#4a86cf"/>
+            <polygon points="102,52 66,64 66,92 102,80" fill="#3568ab"/>
+            <line x1="66" y1="22" x2="66" y2="38" stroke="#2f6fd6" stroke-width="2.4" marker-end="url(#arrD)"/>
+            <text x="54" y="18" font-size="11" fill="#255ab3" font-weight="800">挖方 −</text>
+          </g>
+          <!-- 填方块 -->
+          <g>
+            <polygon points="118,58 154,46 190,58 154,70" fill="#7fb2e8"/>
+            <polygon points="118,58 154,70 154,94 118,82" fill="#4a86cf"/>
+            <polygon points="190,58 154,70 154,94 190,82" fill="#3568ab"/>
+            <line x1="154" y1="38" x2="154" y2="26" stroke="#2f6fd6" stroke-width="2.4"/>
+            <polygon points="154,20 149,30 159,30" fill="#2f6fd6"/>
+            <text x="140" y="18" font-size="11" fill="#255ab3" font-weight="800">填方 +</text>
+          </g>
+          <!-- 中间平衡符号 -->
+          <g stroke="#255ab3" stroke-width="2" fill="none">
+            <line x1="108" y1="62" x2="108" y2="86"/>
+            <path d="M100,74 L108,86 L116,74" fill="none"/>
+          </g>
+          <defs>
+            <marker id="arrD" viewBox="0 0 10 10" refX="5" refY="8" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0L10 0L5 10z" fill="#2f6fd6"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">土方算量</div>
+        <div class="sub">挖方 / 填方分区<br/>DTM 法算体积并平衡比对</div>
+      </div>
+    </div>
+    <span class="badge">5</span>
+  </div>
+
+  <!-- 节点 6：成果输出 -->
+  <div class="node n6" style="left:542px;top:548px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 报表 -->
+          <g>
+            <rect x="58" y="24" width="62" height="76" rx="6" fill="#fff" stroke="#2f6fd6" stroke-width="2"/>
+            <polygon points="106,24 120,38 106,38" fill="#bcd4f2"/>
+            <g stroke="#9cc4ef" stroke-width="2" stroke-linecap="round">
+              <line x1="68" y1="48" x2="110" y2="48"/><line x1="68" y1="58" x2="102" y2="58"/>
+              <line x1="68" y1="68" x2="110" y2="68"/>
+            </g>
+            <!-- 柱状图 -->
+            <g fill="#2f6fd6">
+              <rect x="68" y="80" width="8" height="12" rx="1.5"/>
+              <rect x="80" y="74" width="8" height="18" rx="1.5"/>
+              <rect x="92" y="78" width="8" height="14" rx="1.5"/>
+            </g>
+          </g>
+          <!-- 断面图 -->
+          <g>
+            <rect x="138" y="24" width="56" height="50" rx="6" fill="#fff" stroke="#2f6fd6" stroke-width="2"/>
+            <polyline points="144,62 154,48 164,54 174,40 186,56" fill="none" stroke="#2f6fd6" stroke-width="2"/>
+            <line x1="144" y1="66" x2="186" y2="66" stroke="#9cc4ef" stroke-width="2"/>
+          </g>
+          <!-- 清单勾 -->
+          <circle cx="166" cy="86" r="13" fill="#2f6fd6"/>
+          <polyline points="160,86 165,91 173,81" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">成果输出</div>
+        <div class="sub">土石方报表 · 断面图<br/>工程量清单自动生成</div>
+      </div>
+    </div>
+    <span class="badge">6</span>
+  </div>
+
+  <!-- 成果盒 -->
+  <div class="artifact k1" style="left:828px;top:100px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0e8f9b" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>
+        <path d="M12 4v3M12 17v3M4 12h3M17 12h3"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">原始点云数据集</div>
+      <div class="a-sub">多源测点统一汇入、清洗入库</div>
+    </div>
+    <span class="a-tag">阶段成果 ①</span>
+  </div>
+
+  <div class="artifact k2" style="left:828px;top:332px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8b5fc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 17l5-7 4 5 3-4 6 6"/>
+        <path d="M3 20h18"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">地表模型成果</div>
+      <div class="a-sub">三维曲面、等高线与开采边界</div>
+    </div>
+    <span class="a-tag">阶段成果 ②</span>
+  </div>
+
+  <div class="artifact k3" style="left:828px;top:564px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2f6fd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h9l4 4v14H6z"/>
+        <path d="M14 3v5h5"/>
+        <path d="M9 14l2 2 4-4"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">算量成果包</div>
+      <div class="a-sub">报表图纸清单，反哺模型迭代</div>
+    </div>
+    <span class="a-tag">阶段成果 ③</span>
+  </div>
+
+  <!-- 连线层 -->
+  <svg id="links" width="1240" height="880" viewBox="0 0 1240 880">
+    <defs>
+      <marker id="arrowD" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#46586a"/>
+      </marker>
+      <marker id="arrowT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#0e8f9b"/>
+      </marker>
+      <marker id="arrowP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#8b5fc9"/>
+      </marker>
+      <marker id="arrowB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#2f6fd6"/>
+      </marker>
+      <marker id="arrowG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#2ba05a"/>
+      </marker>
+    </defs>
+
+    <!-- 阶段一：1 → 2，2 → 成果①，2 → 3（绕外侧换行） -->
+    <path class="flow c1" d="M462,144 H538" marker-end="url(#arrowT)"/>
+    <path class="flow c1" d="M762,144 H824" marker-end="url(#arrowT)"/>
+    <path class="flow c1" d="M740,256 V272 H350 V290" marker-end="url(#arrowP)"/>
+
+    <!-- 阶段二：3 → 4，4 → 成果②，4 → 5（绕外侧换行） -->
+    <path class="flow c2" d="M462,378 H538" marker-end="url(#arrowP)"/>
+    <path class="flow c2" d="M762,378 H824" marker-end="url(#arrowP)"/>
+    <path class="flow c2" d="M740,510 V526 H350 V544" marker-end="url(#arrowB)"/>
+
+    <!-- 阶段三：5 → 6，6 → 成果③ -->
+    <path class="flow c3" d="M462,632 H538" marker-end="url(#arrowB)"/>
+    <path class="flow c3" d="M762,632 H824" marker-end="url(#arrowB)"/>
+
+    <!-- 成果反哺闭环 -->
+    <path class="flow green" d="M978,664 V790 H118 V140 H238" marker-end="url(#arrowG)"/>
+  </svg>
+
+  <div class="feedback-tag">⟲ 成果反哺 · 持续迭代闭环</div>
+
+  <div class="legend">
+    <div class="lg"><span class="line c1"></span>主流程 · 数据准备</div>
+    <div class="lg"><span class="line c2"></span>主流程 · 建模分析</div>
+    <div class="lg"><span class="line c3"></span>主流程 · 算量出图</div>
+    <div class="lg"><span class="line g"></span>成果反哺闭环</div>
+  </div>
+</div>
+
+</body>
+</html>

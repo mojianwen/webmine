@@ -168,6 +168,7 @@ async function confirmIgnore() {
     title="数据检查与清理"
     description="体检数据的完整性、一致性与区间合规性；错误级问题未处理前会阻断算量与出图。"
     bare
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <ShieldCheck class="h-5 w-5 text-primary" />
@@ -196,7 +197,7 @@ async function confirmIgnore() {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -205,11 +206,11 @@ async function confirmIgnore() {
       <p class="mt-1">{{ (mineError || pageError)?.message }}</p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 py-4">
       <!-- 阻断警示 -->
       <div
         v-if="errorIssues.length"
-        class="rounded-lg border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm"
+        class="shrink-0 rounded-lg border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm"
       >
         <p class="flex items-center gap-1.5 font-medium text-destructive">
           <TriangleAlert class="h-4 w-4" />
@@ -226,9 +227,9 @@ async function confirmIgnore() {
         description="请先到「钻孔库总览」建库并导入数据，再回来体检。"
       />
 
-      <template v-else>
+      <div v-else class="flex min-h-0 flex-1 flex-col gap-3">
         <!-- 批次条 -->
-        <div v-if="batches.length" class="flex flex-wrap items-center gap-2">
+        <div v-if="batches.length" class="flex shrink-0 flex-wrap items-center gap-2">
           <span class="text-xs text-muted-foreground">体检批次</span>
           <select
             :value="currentBatch?.id ?? 0"
@@ -258,18 +259,18 @@ async function confirmIgnore() {
           </div>
         </div>
 
-        <!-- 问题表 -->
-        <div v-if="filteredIssues.length" class="overflow-x-auto">
-          <Table>
-            <TableHeader>
+        <!-- 问题表：在卡片内滚动，表头吸顶 -->
+        <div v-if="filteredIssues.length" class="min-h-0 flex-1 overflow-hidden">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-24">级别</TableHead>
-                <TableHead class="w-32">问题类型</TableHead>
-                <TableHead class="w-32">对象</TableHead>
-                <TableHead class="w-24">位置</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">级别</TableHead>
+                <TableHead class="w-32 whitespace-nowrap">问题类型</TableHead>
+                <TableHead class="w-32 whitespace-nowrap">对象</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">位置</TableHead>
                 <TableHead>详情</TableHead>
-                <TableHead class="w-56">建议处理</TableHead>
-                <TableHead class="w-24">操作</TableHead>
+                <TableHead class="w-56 whitespace-nowrap">建议处理</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -310,7 +311,7 @@ async function confirmIgnore() {
           title="还没有体检记录"
           :description="canRun ? '点右上角「执行体检」开始第一次检查。' : '当前账号没有体检权限，请联系管理员。'"
         />
-      </template>
+      </div>
     </div>
 
     <!-- 忽略理由 -->

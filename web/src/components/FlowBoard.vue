@@ -381,8 +381,8 @@ onBeforeUnmount(() => ro?.disconnect())
 .row {
   display: grid;
   flex: 1 1 0;
-  /* 行高封顶 = 原 176px × 0.8 */
-  max-height: 141px;
+  /* 行高封顶 = 原 176px × 0.8；再收 10px 给卡片腾呼吸空间（卡片高 = 行高） */
+  max-height: 131px;
   /* 列宽：整体缩小后成果盒最容易挤（标题+标签同排），给它多分一点宽度，
      节点卡仅让出 1fr，保证“数字化测量台账”这类 6 字标题不折行 */
   grid-template-columns: 14fr 16fr 16fr 26fr;
@@ -420,6 +420,8 @@ onBeforeUnmount(() => ro?.disconnect())
   height: 100%;
   min-width: 0;
   min-height: 0;
+  /* 卡片宽 -10px（左右各让 5px） */
+  margin: 0 5px;
   /* 允许“阶段一/二/三”徽标骑在卡片上边框上（不被裁掉） */
   overflow: visible;
   /* 层级最低：细边 + 无投影，只作阶段标识，不与节点卡抢视线 */
@@ -431,13 +433,13 @@ onBeforeUnmount(() => ro?.disconnect())
     display: none;
   }
   .cat-icon {
-    width: 19px;
-    height: 19px;
-    border-radius: 6px;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
   }
   .cat-icon :deep(svg) {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
   }
 }
 .cat-teal {
@@ -457,9 +459,9 @@ onBeforeUnmount(() => ro?.disconnect())
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: clamp(19px, 3.2cqh, 29px);
-  height: clamp(19px, 3.2cqh, 29px);
-  border-radius: clamp(6px, 1.1cqh, 10px);
+  width: clamp(17px, 2.9cqh, 26px);
+  height: clamp(17px, 2.9cqh, 26px);
+  border-radius: clamp(5px, 1cqh, 9px);
   box-shadow:
     0 2px 6px rgba(20, 60, 70, 0.07),
     inset 0 1px 0 #fff;
@@ -474,11 +476,11 @@ onBeforeUnmount(() => ro?.disconnect())
   background: var(--blue-bg);
 }
 .cat-icon :deep(svg) {
-  width: clamp(12px, 2.1cqh, 18px);
-  height: clamp(12px, 2.1cqh, 18px);
+  width: clamp(11px, 1.9cqh, 16px);
+  height: clamp(11px, 1.9cqh, 16px);
 }
 .cat-label {
-  font-size: clamp(10px, 1.6cqh, 13px);
+  font-size: clamp(13px, calc(1.6cqh + 3px), 16px);
   font-weight: 800;
   letter-spacing: 0.4px;
   line-height: 1.25;
@@ -496,8 +498,8 @@ onBeforeUnmount(() => ro?.disconnect())
   top: clamp(-7px, -0.9cqh, -5px);
   left: 50%;
   transform: translateX(-50%);
-  padding: clamp(2px, 0.32cqh, 2px) clamp(6px, 1.1cqh, 9px);
-  font-size: clamp(7px, 0.9cqh, 8px);
+  padding: clamp(2px, 0.32cqh, 3px) clamp(7px, 1.2cqh, 10px);
+  font-size: clamp(9px, calc(0.9cqh + 2px), 10px);
   font-weight: 800;
   letter-spacing: 0.4px;
   color: #fff;
@@ -520,6 +522,8 @@ onBeforeUnmount(() => ro?.disconnect())
   height: 100%;
   min-width: 0;
   min-height: 0;
+  /* 卡片宽 -10px（左右各让 5px） */
+  margin: 0 5px;
 }
 .node .card {
   display: flex;
@@ -584,10 +588,19 @@ onBeforeUnmount(() => ro?.disconnect())
     linear-gradient(90deg, rgba(255, 255, 255, 0.5) 1px, transparent 1px);
   background-size: 16px 16px;
 }
-.pic-inner,
-.pic-inner :deep(svg) {
+.pic-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  padding: 5% 6%;
+}
+/* 示意图四边再收 10px */
+.pic-inner :deep(svg) {
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
 }
 .pic-inner :deep(svg) {
   position: relative;
@@ -680,7 +693,7 @@ onBeforeUnmount(() => ro?.disconnect())
   text-align: center;
 }
 .title {
-  font-size: clamp(10px, 1.3cqh, 12px);
+  font-size: clamp(10.5px, calc(1.3cqh + 0.5px), 12.5px);
   font-weight: 800;
   letter-spacing: 0.2px;
   line-height: 1.3;
@@ -724,6 +737,8 @@ onBeforeUnmount(() => ro?.disconnect())
   height: 100%;
   min-width: 0;
   min-height: 0;
+  /* 卡片宽 -10px（左右各让 5px） */
+  margin: 0 5px;
   overflow: hidden;
   padding: 0 clamp(8px, 1.1cqh, 11px);
   border: 1px solid #e6eff2;
@@ -741,7 +756,7 @@ onBeforeUnmount(() => ro?.disconnect())
     right: 6px;
     margin-left: 0;
     padding: 1px 6px;
-    font-size: 8px;
+    font-size: 11px;
   }
   .a-sub {
     line-height: 1.3;
@@ -761,9 +776,9 @@ onBeforeUnmount(() => ro?.disconnect())
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: clamp(19px, 3.2cqh, 27px);
-  height: clamp(19px, 3.2cqh, 27px);
-  border-radius: clamp(6px, 1cqh, 9px);
+  width: clamp(17px, 2.9cqh, 24px);
+  height: clamp(17px, 2.9cqh, 24px);
+  border-radius: clamp(5px, 0.9cqh, 8px);
 }
 .a-icon-teal {
   background: var(--teal-bg);
@@ -775,14 +790,14 @@ onBeforeUnmount(() => ro?.disconnect())
   background: var(--blue-bg);
 }
 .a-icon :deep(svg) {
-  width: clamp(11px, 1.9cqh, 15px);
-  height: clamp(11px, 1.9cqh, 15px);
+  width: clamp(10px, 1.7cqh, 13px);
+  height: clamp(10px, 1.7cqh, 13px);
 }
 .a-txt {
   min-width: 0;
 }
 .a-title {
-  font-size: clamp(10px, 1.2cqh, 11px);
+  font-size: clamp(13px, calc(1.2cqh + 3px), 14px);
   font-weight: 800;
   line-height: 1.3;
   color: #1c2b39;
@@ -797,7 +812,7 @@ onBeforeUnmount(() => ro?.disconnect())
   flex: 0 0 auto;
   margin-left: auto;
   padding: clamp(1px, 0.32cqh, 2.4px) clamp(6px, 0.8cqh, 7px);
-  font-size: clamp(7px, 0.85cqh, 8px);
+  font-size: clamp(10px, calc(0.85cqh + 3px), 11px);
   font-weight: 700;
   border-radius: 999px;
   white-space: nowrap;

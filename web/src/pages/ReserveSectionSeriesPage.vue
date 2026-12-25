@@ -230,7 +230,7 @@ async function doCreate() {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="断面系列管理"
     description="按方位与间距批量切制断面线。切完每条断面都要画矿体轮廓才能积分；范围优先取块段边界，避免断面线太短切不到边部矿体。"
     bare
@@ -258,7 +258,7 @@ async function doCreate() {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -270,7 +270,7 @@ async function doCreate() {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-[340px_1fr]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-[340px_1fr]">
       <!-- 左：切制参数 -->
       <div class="space-y-3">
         <div class="rounded-lg border border-border p-3">

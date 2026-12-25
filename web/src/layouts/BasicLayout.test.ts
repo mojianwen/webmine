@@ -43,11 +43,16 @@ function createTestRouter(initialPath = '/projects') {
   return router
 }
 
-async function mountLayout(initialPath = '/projects') {
+async function mountLayout(initialPath = '/projects', slots: Record<string, string> = {}) {
   const router = createTestRouter(initialPath)
   await router.push(initialPath).catch(() => {})
   const wrapper = mount(BasicLayout, {
     props: { menuGroups },
+    slots: {
+      logo: '<span data-testid="logo-mark">logo</span>',
+      'logo-text': '地质工程管理系统',
+      ...slots,
+    },
     global: { plugins: [router] },
   })
   await flushPromises()
@@ -147,14 +152,47 @@ describe('侧边栏分组折叠', () => {
     await groupToggles(wrapper)[0].trigger('click')
     expect(visibleHrefs(wrapper)).toEqual(['/settings/users'])
 
-    // 点底部「折叠」把整个侧栏收成图标条
-    const collapseBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === '折叠')
+    // 点头部栏内的「收起菜单」把整个侧栏收成图标条
+    const collapseBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === '收起菜单')
     await collapseBtn!.trigger('click')
     await flushPromises()
 
     // 标题按钮消失（没地方点了），但图标项仍在，不能因为它们所属分组收着就被藏掉
     expect(groupToggles(wrapper)).toHaveLength(0)
     expect(visibleHrefs(wrapper)).toEqual(['/projects', '/settings/crs', '/settings/users'])
+    // 收起成图标条后，分组名称也不再显示（否则窄条里会被挤成竖排）
+    const asideText = wrapper.find('aside').text()
+    expect(asideText).not.toContain('项目与基础数据')
+    expect(asideText).not.toContain('系统管理')
+  })
+
+  it('收起按钮位于头部栏内、面包屑之前；侧栏底部插槽排在菜单之后', async () => {
+    const wrapper = await mountLayout('/projects', {
+      'sidebar-footer': '<div data-testid="sidebar-footer-marker">公司信息</div>',
+    })
+    const header = wrapper.find('header')
+    const aside = wrapper.find('aside')
+    expect(header.exists()).toBe(true)
+
+    // 头部栏内顺序：Logo → 收起按钮 → 面包屑 → 右侧操作区
+    const headerHtml = header.html()
+    const logoIdx = headerHtml.indexOf('data-testid="logo-mark"')
+    const btnIdx = headerHtml.indexOf('收起菜单')
+    const crumbIdx = headerHtml.indexOf('项目列表')
+    expect(logoIdx).toBeGreaterThan(-1)
+    expect(btnIdx).toBeGreaterThan(logoIdx)
+    expect(crumbIdx).toBeGreaterThan(btnIdx)
+    expect(header.find('button[aria-label="收起菜单"]').exists()).toBe(true)
+    expect(aside.find('button[aria-label="收起菜单"]').exists()).toBe(false)
+
+    // 公司信息区不在顶部，而是位于侧栏导航之后（底部）
+    const asideHtml = aside.html()
+    const topMarker = asideHtml.indexOf('data-testid="logo-mark"')
+    const navIdx = asideHtml.indexOf('主导航')
+    const footerIdx = asideHtml.indexOf('data-testid="sidebar-footer-marker"')
+    expect(topMarker).toBeGreaterThan(-1)
+    expect(navIdx).toBeGreaterThan(topMarker)
+    expect(footerIdx).toBeGreaterThan(navIdx)
   })
 
   it('存量脏数据不影响渲染', async () => {

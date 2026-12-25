@@ -1,0 +1,16 @@
+# 复制为 deploy/config.prod.yaml（已在 .gitignore 中，不要提交）
+# 只放部署期固定项；db.dsn 与 auth.secret 由 deploy/.env 通过环境变量注入，不写在这里
+app:
+  env: prod
+server:
+  port: 8080
+  mode: release
+  webDist: /app/web/dist
+storage:
+  driver: local
+  localRoot: /data
+log:
+  level: info
+  dir: /logs
+backup:
+  dir: /backup

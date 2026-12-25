@@ -202,15 +202,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
     <PageSection
       bare
       title="分层报量配置"
       description="配置按高程分层的报量口径，生成表达式后带到体积计算（格网法）使用。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon><Layers class="size-5 text-primary" /></template>
 
-      <div class="space-y-4 p-4">
+      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
           <span class="font-medium">注意口径边界：</span>
           分层报量不是独立保存的配置对象，而是体积计算的一个参数（落

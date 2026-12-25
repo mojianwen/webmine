@@ -27,8 +27,10 @@ const props = withDefaults(
     /** 主元素；不传则取样品里出现的第一个元素 */
     elementCode?: string
     height?: number
+    /** 填充模式：撑满父容器剩余高度（页签切换、单屏锁高时用），视口高度不再写死 */
+    fill?: boolean
   }>(),
-  { elementCode: '', height: 520 },
+  { elementCode: '', height: 520, fill: false },
 )
 
 const host = ref<HTMLDivElement | null>(null)
@@ -308,9 +310,12 @@ function snapshot() {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-xl border border-slate-800/70 bg-slate-950 shadow-sm">
+  <div
+    class="overflow-hidden rounded-xl border border-slate-800/70 bg-slate-950 shadow-sm"
+    :class="fill ? 'flex h-full min-h-0 flex-col' : ''"
+  >
     <!-- 工具条 -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 px-3 py-2">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 px-3 py-2">
       <div class="flex items-center gap-2 text-xs text-slate-300">
         <span class="font-medium text-slate-100">轨迹三维</span>
         <span class="text-slate-500">·</span>
@@ -377,8 +382,12 @@ function snapshot() {
       </div>
     </div>
 
-    <!-- 视口 -->
-    <div class="relative" :style="{ height: `${height}px` }">
+    <!-- 视口：fill 模式下由 flex 吃掉剩余高度，并留最小高度兜底（窄屏/未锁高时不成 0 高） -->
+    <div
+      class="relative"
+      :class="fill ? 'min-h-[320px] flex-1' : ''"
+      :style="fill ? undefined : { height: `${height}px` }"
+    >
       <div
         ref="host"
         class="absolute inset-0"

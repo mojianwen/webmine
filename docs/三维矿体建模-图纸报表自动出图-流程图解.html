@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>三维矿体建模 + 图纸报表自动出图 · 业务流程图解</title>
+<style>
+  :root{
+    --ink:#1c2b39; --ink-2:#4a5d6e; --ink-3:#8595a5;
+    --teal:#0e8f9b;  --teal-deep:#0b6f78;  --teal-bg:#e6f6f3;  --teal-line:#7fdcc8;
+    --purple:#8b5fc9; --purple-deep:#6f46a8; --purple-bg:#f1eafb; --purple-line:#c3a6ea;
+    --blue:#2f6fd6;  --blue-deep:#255ab3;   --blue-bg:#e8f0fb;   --blue-line:#9cc4ef;
+    --green:#2ba05a; --green-bg:#e9f7ef;
+    --dash:#46586a;
+    --card-shadow:0 10px 26px rgba(20,60,70,.10);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:linear-gradient(160deg,#eef3f4 0%,#e7eef2 100%);
+    color:var(--ink); padding:36px 20px; overflow-x:auto;
+  }
+  .head{max-width:1240px;margin:0 auto 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;}
+  .head h1{font-size:27px;font-weight:800;letter-spacing:1px;}
+  .head h1 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(90deg,#0d9488,#16a34a);
+    border-radius:999px;padding:4px 12px;margin-right:12px;vertical-align:4px;letter-spacing:2px;}
+  .head p{font-size:14px;color:var(--ink-2);margin-top:10px;line-height:1.7;}
+  .stage-pills{display:flex;gap:10px;flex:0 0 auto;}
+  .pill{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:9px 16px;border-radius:999px;border:1.5px solid;}
+  .pill i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .pill.p1{color:var(--teal-deep);border-color:var(--teal-line);background:var(--teal-bg);}
+  .pill.p1 i{background:var(--teal);}
+  .pill.p2{color:var(--purple-deep);border-color:var(--purple-line);background:var(--purple-bg);}
+  .pill.p2 i{background:var(--purple);}
+  .pill.p3{color:var(--blue-deep);border-color:var(--blue-line);background:var(--blue-bg);}
+  .pill.p3 i{background:var(--blue);}
+
+  .board{
+    position:relative;width:1240px;height:880px;margin:0 auto;
+    background:#fff;
+    background-image:
+      linear-gradient(rgba(13,148,136,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(13,148,136,.045) 1px,transparent 1px);
+    background-size:28px 28px;
+    border-radius:26px;
+    box-shadow:0 24px 60px rgba(20,60,70,.16);
+    overflow:hidden;
+  }
+  .band{position:absolute;left:14px;right:14px;border-radius:20px;}
+  .band.b1{top:18px;height:244px;background:linear-gradient(90deg,var(--teal-bg) 0%,rgba(230,246,243,0) 62%);}
+  .band.b2{top:272px;height:244px;background:linear-gradient(90deg,var(--purple-bg) 0%,rgba(241,234,251,0) 62%);}
+  .band.b3{top:526px;height:244px;background:linear-gradient(90deg,var(--blue-bg) 0%,rgba(232,240,251,0) 62%);}
+
+  .cat{
+    position:absolute;left:20px;width:196px;height:196px;border-radius:20px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    border:2px solid;
+    box-shadow:var(--card-shadow);
+  }
+  .cat.a{top:42px;background:linear-gradient(165deg,#ffffff 55%,var(--teal-bg));border-color:var(--teal-line);}
+  .cat.b{top:296px;background:linear-gradient(165deg,#ffffff 55%,var(--purple-bg));border-color:var(--purple-line);}
+  .cat.c{top:550px;background:linear-gradient(165deg,#ffffff 55%,var(--blue-bg));border-color:var(--blue-line);}
+  .cat .cat-icon{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 14px rgba(20,60,70,.12),inset 0 1px 0 #fff;}
+  .cat.a .cat-icon{background:var(--teal-bg);}
+  .cat.b .cat-icon{background:var(--purple-bg);}
+  .cat.c .cat-icon{background:var(--blue-bg);}
+  .cat .cat-label{font-size:22px;font-weight:800;line-height:1.3;text-align:center;letter-spacing:1px;}
+  .cat .cat-en{font-size:11px;font-weight:600;letter-spacing:2px;color:var(--ink-3);}
+  .cat .cat-step{position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+    font-size:11px;font-weight:800;color:#fff;padding:3px 14px;border-radius:999px;letter-spacing:1px;white-space:nowrap;}
+  .cat.a .cat-step{background:var(--teal);}
+  .cat.b .cat-step{background:var(--purple);}
+  .cat.c .cat-step{background:var(--blue);}
+
+  .node{position:absolute;width:216px;perspective:800px;}
+  .node .card{
+    background:linear-gradient(180deg,#ffffff 0%,#fbfefd 100%);
+    border-radius:18px;border:1px solid #e2edf0;
+    box-shadow:0 8px 20px rgba(20,60,70,.10),0 2px 4px rgba(20,60,70,.06),inset 0 1px 0 #fff;
+    overflow:hidden;transform-style:preserve-3d;
+    transition:transform .3s ease, box-shadow .3s ease;
+  }
+  .node:hover .card{transform:translateY(-8px) rotateX(6deg);box-shadow:0 26px 44px rgba(20,60,70,.18);}
+  .node .pic{position:relative;height:112px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .node .pic::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+    background-size:16px 16px;
+  }
+  .node .pic svg{width:100%;height:100%;display:block;position:relative;
+    filter:drop-shadow(0 7px 9px rgba(15,60,70,.20));
+    animation:floaty 4.5s ease-in-out infinite alternate;}
+  @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+  .node.n1 .pic{background:linear-gradient(180deg,#d9f3ee 0%,#f2fbf9 100%);}
+  .node.n2 .pic,.node.n3 .pic,.node.n4 .pic{background:linear-gradient(180deg,#e3d9f7 0%,#f7f4fd 100%);}
+  .node.n5 .pic,.node.n6 .pic{background:linear-gradient(180deg,#d8e7fa 0%,#f2f7fe 100%);}
+  .node .accent{height:4px;position:relative;overflow:hidden;}
+  .node .accent::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.6) 50%,transparent 100%);
+    background-size:60px 100%;background-position:-60px 0;
+    animation:sheen 3s linear infinite;}
+  @keyframes sheen{to{background-position:180px 0;}}
+  .node.n1 .accent{background:var(--teal);}
+  .node.n2 .accent,.node.n3 .accent,.node.n4 .accent{background:var(--purple);}
+  .node.n5 .accent,.node.n6 .accent{background:var(--blue);}
+  .node .txt{padding:12px 16px 14px;text-align:center;}
+  .node .title{font-size:17px;font-weight:800;letter-spacing:.5px;}
+  .node.n1 .title{color:var(--teal-deep);}
+  .node.n2 .title,.node.n3 .title,.node.n4 .title{color:var(--purple-deep);}
+  .node.n5 .title,.node.n6 .title{color:var(--blue-deep);}
+  .node .sub{font-size:12.5px;color:var(--ink-2);line-height:1.65;margin-top:6px;}
+  .node .badge{
+    position:absolute;top:100px;left:50%;transform:translateX(-50%);z-index:4;
+    width:34px;height:34px;border-radius:50%;color:#fff;
+    font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;
+    border:3px solid #fff;
+  }
+  .node .badge::after{content:"";position:absolute;inset:-7px;border-radius:50%;
+    border:2px dashed rgba(255,255,255,.9);opacity:.35;animation:spin 9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .node.n1 .badge{background:var(--teal);box-shadow:0 6px 14px rgba(14,143,155,.4);}
+  .node.n2 .badge,.node.n3 .badge,.node.n4 .badge{background:var(--purple);box-shadow:0 6px 14px rgba(139,95,201,.4);}
+  .node.n5 .badge,.node.n6 .badge{background:var(--blue);box-shadow:0 6px 14px rgba(47,111,214,.4);}
+
+  .artifact{
+    position:absolute;width:300px;height:96px;border-radius:18px;
+    background:linear-gradient(165deg,#ffffff 60%,rgba(255,255,255,0));
+    border:1px solid #e2edf0;box-shadow:0 8px 20px rgba(20,60,70,.10),inset 0 1px 0 #fff;
+    display:flex;align-items:center;gap:16px;padding:0 20px;
+    border-left-width:5px;
+  }
+  .artifact.k1{border-left-color:var(--teal);}
+  .artifact.k2{border-left-color:var(--purple);}
+  .artifact.k3{border-left-color:var(--blue);}
+  .artifact .a-icon{flex:0 0 54px;width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;}
+  .artifact.k1 .a-icon{background:var(--teal-bg);}
+  .artifact.k2 .a-icon{background:var(--purple-bg);}
+  .artifact.k3 .a-icon{background:var(--blue-bg);}
+  .artifact .a-title{font-size:16px;font-weight:800;}
+  .artifact .a-sub{font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5;}
+  .artifact .a-tag{margin-left:auto;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;flex:0 0 auto;}
+  .artifact.k1 .a-tag{color:var(--teal-deep);background:var(--teal-bg);}
+  .artifact.k2 .a-tag{color:var(--purple-deep);background:var(--purple-bg);}
+  .artifact.k3 .a-tag{color:var(--blue-deep);background:var(--blue-bg);}
+
+  #links{position:absolute;inset:0;z-index:1;pointer-events:none;}
+  .flow{fill:none;stroke-width:2.8;stroke-dasharray:9 7;animation:march 1s linear infinite;}
+  .flow.c1{stroke:var(--teal);}
+  .flow.c2{stroke:var(--purple);}
+  .flow.c3{stroke:var(--blue);}
+  .flow.green{stroke:var(--green);stroke-dasharray:12 9;animation:march 1.5s linear infinite;}
+  @keyframes march{to{stroke-dashoffset:-16;}}
+
+  .feedback-tag{
+    position:absolute;left:470px;bottom:56px;z-index:2;
+    font-size:13px;font-weight:700;color:var(--green);
+    background:var(--green-bg);border:1.5px dashed var(--green);
+    padding:7px 16px;border-radius:999px;
+  }
+  .legend{position:absolute;left:44px;bottom:22px;display:flex;gap:28px;font-size:13px;color:var(--ink-2);align-items:center;z-index:2;}
+  .legend .lg{display:flex;align-items:center;gap:8px;}
+  .legend .line{width:36px;height:0;border-top:2.8px dashed var(--dash);}
+  .legend .line.c1{border-top-color:var(--teal);}
+  .legend .line.c2{border-top-color:var(--purple);}
+  .legend .line.c3{border-top-color:var(--blue);}
+  .legend .line.g{border-top-color:var(--green);}
+
+  .node,.cat,.artifact{opacity:0;transform:translateY(14px);animation:enter .6s ease forwards;position:absolute;z-index:2;}
+  .cat.a,.node.n1{animation-delay:.05s;} .node.n2,.artifact.k1{animation-delay:.18s;}
+  .cat.b,.node.n3{animation-delay:.31s;} .node.n4,.artifact.k2{animation-delay:.44s;}
+  .cat.c,.node.n5{animation-delay:.57s;} .node.n6,.artifact.k3{animation-delay:.70s;}
+  @keyframes enter{to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div>
+    <h1><span class="tag">流程图解 V2 · 三</span>三维矿体建模 + 图纸报表自动出图</h1>
+    <p>按「勘查准备 → 矿体建模 → 出图报表」三个阶段编排：钻孔勘查数据整编入库，剖面轮廓连成三维矿体，块体品位估算后模板化批量出图，成果反哺矿体模型持续更新。</p>
+  </div>
+  <div class="stage-pills">
+    <div class="pill p1"><i></i>① 勘查准备</div>
+    <div class="pill p2"><i></i>② 矿体建模</div>
+    <div class="pill p3"><i></i>③ 出图报表</div>
+  </div>
+</header>
+
+<div class="board">
+  <div class="band b1"></div>
+  <div class="band b2"></div>
+  <div class="band b3"></div>
+
+  <!-- 左侧阶段卡 -->
+  <div class="cat a">
+    <span class="cat-step">阶段一</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0e8f9b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 21V9l6-4 6 4v12"/><path d="M4 21h16"/>
+        <path d="M6 13h12M6 17h12"/><path d="M12 5v16" opacity=".4"/>
+        <circle cx="12" cy="3" r="1.6"/>
+      </svg>
+    </div>
+    <div class="cat-label">勘查<br/>准备</div>
+    <div class="cat-en">EXPLORATION</div>
+  </div>
+
+  <div class="cat b">
+    <span class="cat-step">阶段二</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#8b5fc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="12" cy="7" rx="7" ry="3"/>
+        <path d="M5 7c0 4 2 9 7 12 5-3 7-8 7-12"/>
+        <path d="M5 7c0 3 3.1 5 7 5s7-2 7-5" opacity=".5"/>
+        <path d="M12 12v7"/>
+      </svg>
+    </div>
+    <div class="cat-label">矿体<br/>建模</div>
+    <div class="cat-en">ORE MODELING</div>
+  </div>
+
+  <div class="cat c">
+    <span class="cat-step">阶段三</span>
+    <div class="cat-icon">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#2f6fd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 16V5h16v11z"/><path d="M4 16h16M8 20h8"/>
+        <path d="M7 13l3-4 3 3 4-5"/>
+      </svg>
+    </div>
+    <div class="cat-label">出图<br/>报表</div>
+    <div class="cat-en">DRAWING &amp; REPORT</div>
+  </div>
+
+  <!-- 节点 1：勘查数据整编 -->
+  <div class="node n1" style="left:242px;top:40px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 地层 -->
+          <rect x="24" y="52" width="168" height="18" fill="#bfe9e0"/>
+          <rect x="24" y="70" width="168" height="18" fill="#8fd6c8" opacity=".8"/>
+          <rect x="24" y="88" width="168" height="16" fill="#5cc0ad" opacity=".7"/>
+          <line x1="24" y1="96" x2="192" y2="96" stroke="#0b6f78" stroke-width="1.6"/>
+          <!-- 钻机塔架 -->
+          <g stroke="#0b6f78" stroke-width="2" fill="none" stroke-linecap="round">
+            <path d="M62,22 L54,52 M62,22 L70,52 M54,52 L70,52 M58,30 L66,30"/>
+          </g>
+          <!-- 钻孔与样品点 -->
+          <g stroke="#0e8f9b" stroke-width="2.4">
+            <line x1="62" y1="52" x2="62" y2="96"/>
+            <line x1="112" y1="56" x2="112" y2="96"/>
+            <line x1="162" y1="56" x2="162" y2="96"/>
+          </g>
+          <g fill="#fff" stroke="#0e8f9b" stroke-width="1.6">
+            <circle cx="62" cy="64" r="2.6"/><circle cx="62" cy="76" r="2.6"/><circle cx="62" cy="88" r="2.6"/>
+            <circle cx="112" cy="64" r="2.6"/><circle cx="112" cy="82" r="2.6"/>
+            <circle cx="162" cy="70" r="2.6"/><circle cx="162" cy="86" r="2.6"/>
+          </g>
+          <!-- 岩芯样品盒 -->
+          <g>
+            <rect x="88" y="18" width="30" height="14" rx="2.5" fill="#fff" stroke="#0e8f9b" stroke-width="1.8"/>
+            <line x1="98" y1="18" x2="98" y2="32" stroke="#0e8f9b" stroke-width="1.4"/>
+            <line x1="108" y1="18" x2="108" y2="32" stroke="#0e8f9b" stroke-width="1.4"/>
+          </g>
+          <text x="176" y="26" font-size="10" fill="#0b6f78" font-weight="700">化验品位</text>
+          <line x1="172" y1="30" x2="150" y2="38" stroke="#0e8f9b" stroke-width="1.4" stroke-dasharray="3 3"/>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">勘查数据整编</div>
+        <div class="sub">钻孔编录 · 化验品位<br/>勘探线数据统一入库</div>
+      </div>
+    </div>
+    <span class="badge">1</span>
+  </div>
+
+  <!-- 节点 2：校验与钻孔分层 -->
+  <div class="node n2" style="left:542px;top:40px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 钻孔柱状图 -->
+          <g>
+            <rect x="52" y="20" width="34" height="76" rx="4" fill="#fff" stroke="#8b5fc9" stroke-width="2"/>
+            <rect x="52" y="20" width="34" height="16" fill="#a3ded1"/>
+            <rect x="52" y="36" width="34" height="20" fill="#c3a6ea"/>
+            <rect x="52" y="56" width="34" height="22" fill="#8b5fc9" opacity=".55"/>
+            <rect x="52" y="78" width="34" height="18" fill="#d7b8ec"/>
+            <line x1="52" y1="36" x2="86" y2="36" stroke="#6f46a8" stroke-width="1.4"/>
+            <line x1="52" y1="56" x2="86" y2="56" stroke="#6f46a8" stroke-width="1.4"/>
+            <line x1="52" y1="78" x2="86" y2="78" stroke="#6f46a8" stroke-width="1.4"/>
+          </g>
+          <!-- 深度刻度 -->
+          <g stroke="#c3a6ea" stroke-width="1.4">
+            <line x1="40" y1="36" x2="52" y2="36"/><line x1="40" y1="56" x2="52" y2="56"/><line x1="40" y1="78" x2="52" y2="78"/>
+          </g>
+          <text x="28" y="40" font-size="9" fill="#6f46a8" font-weight="700">−120</text>
+          <text x="28" y="60" font-size="9" fill="#6f46a8" font-weight="700">−180</text>
+          <!-- 品位标签 -->
+          <g font-size="9.5" fill="#6f46a8" font-weight="700">
+            <text x="92" y="46">岩性分层</text>
+            <text x="92" y="68">品位赋值</text>
+          </g>
+          <line x1="90" y1="42" x2="88" y2="44" stroke="#8b5fc9" stroke-width="1.4"/>
+          <!-- 校验放大镜 -->
+          <g>
+            <circle cx="158" cy="46" r="17" fill="#fff" stroke="#8b5fc9" stroke-width="2.6"/>
+            <polyline points="149,46 156,53 168,38" fill="none" stroke="#8b5fc9" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="170" y1="58" x2="182" y2="70" stroke="#8b5fc9" stroke-width="3.4" stroke-linecap="round"/>
+          </g>
+          <!-- 剔除异常 -->
+          <g stroke="#e08a8a" stroke-width="1.6">
+            <line x1="146" y1="84" x2="154" y2="92"/><line x1="154" y1="84" x2="146" y2="92"/>
+            <line x1="168" y1="84" x2="176" y2="92"/><line x1="176" y1="84" x2="168" y2="92"/>
+          </g>
+          <text x="158" y="106" font-size="9.5" fill="#b06a6a" font-weight="700">查错去重</text>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">校验与钻孔分层</div>
+        <div class="sub">数据查错去重<br/>岩性分层与品位赋值</div>
+      </div>
+    </div>
+    <span class="badge">2</span>
+  </div>
+
+  <!-- 节点 3：矿体三维建模 -->
+  <div class="node n3" style="left:242px;top:294px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 矿体透镜体（三角网线框） -->
+          <path d="M36,72 Q70,26 112,30 Q158,34 180,66 Q150,92 104,88 Q62,86 36,72 Z"
+                fill="rgba(139,95,201,.18)" stroke="#8b5fc9" stroke-width="2.2"/>
+          <g stroke="#8b5fc9" stroke-width="1.1" opacity=".8" fill="none">
+            <path d="M36,72 Q76,50 112,30 M60,80 Q92,52 132,32 M90,87 Q122,56 158,35 M128,86 Q156,62 180,66"/>
+            <path d="M48,58 L96,44 L142,48 M58,74 L104,58 L156,58 M76,84 L122,72 L168,68"/>
+          </g>
+          <!-- 剖面轮廓线 -->
+          <g stroke="#6f46a8" stroke-width="2" fill="none">
+            <path d="M56,52 Q68,36 84,38" opacity=".0"/>
+            <line x1="88" y1="32" x2="88" y2="88" stroke-dasharray="4 4" opacity=".7"/>
+            <line x1="136" y1="34" x2="136" y2="84" stroke-dasharray="4 4" opacity=".7"/>
+          </g>
+          <!-- 标注 -->
+          <g font-size="10" fill="#6f46a8" font-weight="700">
+            <text x="184" y="42">矿体</text>
+            <text x="76" y="106">勘探线剖面</text>
+          </g>
+          <line x1="104" y1="106" x2="104" y2="98" stroke="#6f46a8" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">矿体三维建模</div>
+        <div class="sub">剖面轮廓连接成矿体线框<br/>生成三维实体模型</div>
+      </div>
+    </div>
+    <span class="badge">3</span>
+  </div>
+
+  <!-- 节点 4：块体与品位估算 -->
+  <div class="node n4" style="left:542px;top:294px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 块体模型 3x3 -->
+          <g stroke="#6f46a8" stroke-width="1.4">
+            <!-- 后排 -->
+            <polygon points="76,40 100,32 124,40 100,48" fill="#a78bdb"/>
+            <polygon points="100,48 124,40 148,48 124,56" fill="#8b5fc9"/>
+            <polygon points="76,40 100,48 100,60 76,52" fill="#7a49b4"/>
+            <!-- 中排 -->
+            <polygon points="52,54 76,46 100,54 76,62" fill="#a78bdb"/>
+            <polygon points="100,54 124,46 148,54 124,62" fill="#9a6fce"/>
+            <polygon points="52,54 76,62 76,74 52,66" fill="#7a49b4"/>
+            <polygon points="100,54 76,62 76,74 100,66" fill="#6f46a8"/>
+            <polygon points="148,54 124,62 124,74 148,66" fill="#6f46a8"/>
+            <!-- 前排 -->
+            <polygon points="52,66 76,74 100,66 76,58" opacity="0"/>
+            <polygon points="76,74 100,66 124,74 100,82" fill="#9a6fce"/>
+            <polygon points="52,66 76,74 76,86 52,78" fill="#5d3a96"/>
+            <polygon points="100,66 76,74 76,86 100,78" fill="#6f46a8"/>
+            <polygon points="100,66 124,74 124,86 100,78" fill="#8257bd"/>
+            <polygon points="124,74 148,66 148,78 124,86" fill="#5d3a96"/>
+          </g>
+          <!-- 品位标注 -->
+          <g font-size="8.5" fill="#fff" font-weight="800">
+            <text x="104" y="53">2.1%</text>
+            <text x="80" y="67">3.4%</text>
+            <text x="104" y="79">1.8%</text>
+          </g>
+          <!-- 插值示意 -->
+          <g font-size="9.5" fill="#6f46a8" font-weight="700">
+            <text x="152" y="44">克里金插值</text>
+            <text x="152" y="60">距离幂次反比</text>
+            <text x="152" y="76">品位分级赋色</text>
+          </g>
+          <circle cx="146" cy="40" r="2.6" fill="#8b5fc9"/>
+          <circle cx="146" cy="56" r="2.6" fill="#8b5fc9"/>
+          <circle cx="146" cy="72" r="2.6" fill="#8b5fc9"/>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">块体与品位估算</div>
+        <div class="sub">块体划分 · 克里金插值<br/>矿石量按品位分级</div>
+      </div>
+    </div>
+    <span class="badge">4</span>
+  </div>
+
+  <!-- 节点 5：图纸自动出图 -->
+  <div class="node n5" style="left:242px;top:548px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 平面图 -->
+          <g>
+            <rect x="28" y="22" width="62" height="50" rx="5" fill="#fff" stroke="#2f6fd6" stroke-width="2"/>
+            <ellipse cx="59" cy="47" rx="22" ry="14" fill="none" stroke="#9cc4ef" stroke-width="1.6"/>
+            <ellipse cx="59" cy="47" rx="13" ry="8" fill="rgba(47,111,214,.2)" stroke="#2f6fd6" stroke-width="1.8"/>
+            <line x1="30" y1="47" x2="88" y2="47" stroke="#9cc4ef" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="52" y="66" font-size="0"> </text>
+            <text x="40" y="30" font-size="9" fill="#255ab3" font-weight="700">矿体平面图</text>
+          </g>
+          <!-- 剖面图 -->
+          <g>
+            <rect x="104" y="22" width="62" height="50" rx="5" fill="#fff" stroke="#2f6fd6" stroke-width="2"/>
+            <path d="M118,64 L118,40 Q128,30 140,34 Q154,38 158,50 L158,64 Z" fill="rgba(47,111,214,.22)" stroke="#2f6fd6" stroke-width="1.8"/>
+            <line x1="112" y1="64" x2="158" y2="64" stroke="#9cc4ef" stroke-width="1.4"/>
+            <line x1="128" y1="28" x2="128" y2="60" stroke="#9cc4ef" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <text x="114" y="30" font-size="9" fill="#255ab3" font-weight="700">勘探线剖面</text>
+          </g>
+          <!-- 柱状图 -->
+          <g>
+            <rect x="180" y="22" width="14" height="50" rx="3" fill="#fff" stroke="#2f6fd6" stroke-width="1.8"/>
+            <rect x="181" y="26" width="12" height="10" fill="#a3ded1"/>
+            <rect x="181" y="36" width="12" height="12" fill="#c3a6ea"/>
+            <rect x="181" y="48" width="12" height="14" fill="#8b5fc9" opacity=".5"/>
+            <rect x="181" y="62" width="12" height="8" fill="#d7b8ec"/>
+          </g>
+          <!-- 批量出图箭头 -->
+          <g stroke="#255ab3" stroke-width="2.4" fill="none" stroke-linecap="round">
+            <line x1="64" y1="84" x2="64" y2="100"/>
+            <line x1="136" y1="84" x2="136" y2="100"/>
+          </g>
+          <path d="M64,84 l-4,6 M64,84 l4,6 M136,84 l-4,6 M136,84 l4,6" stroke="#255ab3" stroke-width="2" fill="none"/>
+          <text x="76" y="102" font-size="10" fill="#255ab3" font-weight="800">模板化批量出图</text>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">图纸自动出图</div>
+        <div class="sub">剖面图 · 平面图 · 柱状图<br/>模板化批量出图</div>
+      </div>
+    </div>
+    <span class="badge">5</span>
+  </div>
+
+  <!-- 节点 6：储量报表输出 -->
+  <div class="node n6" style="left:542px;top:548px;">
+    <div class="card">
+      <div class="pic">
+        <svg viewBox="0 0 216 112">
+          <!-- 储量报表 -->
+          <g>
+            <rect x="36" y="22" width="88" height="78" rx="6" fill="#fff" stroke="#2f6fd6" stroke-width="2"/>
+            <rect x="36" y="22" width="88" height="16" rx="6" fill="rgba(47,111,214,.25)"/>
+            <!-- 饼图 -->
+            <g transform="translate(62,60)">
+              <circle r="16" fill="rgba(47,111,214,.25)" stroke="#2f6fd6" stroke-width="1.6"/>
+              <path d="M0,0 L16,0 A16,16 0 0 1 -8,13.8 Z" fill="#2f6fd6" opacity=".85"/>
+            </g>
+            <!-- 表行 -->
+            <g stroke="#9cc4ef" stroke-width="1.2">
+              <line x1="88" y1="46" x2="116" y2="46"/><line x1="88" y1="58" x2="116" y2="58"/>
+              <line x1="88" y1="70" x2="116" y2="70"/><line x1="88" y1="82" x2="116" y2="82"/>
+            </g>
+            <g fill="#2f6fd6">
+              <rect x="88" y="42" width="20" height="4" rx="1.5"/>
+              <rect x="88" y="54" width="24" height="4" rx="1.5"/>
+              <rect x="88" y="66" width="18" height="4" rx="1.5"/>
+              <rect x="88" y="78" width="22" height="4" rx="1.5"/>
+            </g>
+          </g>
+          <!-- 保有/动用标签 -->
+          <g font-size="9.5" fill="#255ab3" font-weight="800">
+            <text x="42" y="106">保有储量</text>
+            <text x="90" y="106">动用储量</text>
+          </g>
+          <!-- 自动生成勾 -->
+          <circle cx="172" cy="60" r="15" fill="#2f6fd6"/>
+          <polyline points="165,60 171,66 180,53" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="146" y="94" font-size="10" fill="#255ab3" font-weight="800">自动生成</text>
+        </svg>
+      </div>
+      <div class="accent"></div>
+      <div class="txt">
+        <div class="title">储量报表输出</div>
+        <div class="sub">保有 / 动用储量<br/>三角形单元报表自动生成</div>
+      </div>
+    </div>
+    <span class="badge">6</span>
+  </div>
+
+  <!-- 成果盒 -->
+  <div class="artifact k1" style="left:828px;top:100px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0e8f9b" stroke-width="1.8" stroke-linecap="round">
+        <ellipse cx="12" cy="5.5" rx="7" ry="2.5"/>
+        <path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/>
+        <path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">勘查综合数据库</div>
+      <div class="a-sub">钻孔、品位、勘探线数据一体管理</div>
+    </div>
+    <span class="a-tag">阶段成果 ①</span>
+  </div>
+
+  <div class="artifact k2" style="left:828px;top:332px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8b5fc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+        <path d="M12 3v9M4 7.5l8 4.5 8-4.5M12 12v9" opacity=".55"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">矿体三维模型</div>
+      <div class="a-sub">线框模型与块体品位模型</div>
+    </div>
+    <span class="a-tag">阶段成果 ②</span>
+  </div>
+
+  <div class="artifact k3" style="left:828px;top:564px;">
+    <div class="a-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2f6fd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h9l4 4v14H6z"/>
+        <path d="M14 3v5h5"/>
+        <path d="M9 14l2 2 4-4"/>
+      </svg>
+    </div>
+    <div>
+      <div class="a-title">图纸报表成果包</div>
+      <div class="a-sub">图报模板化输出，反哺模型更新</div>
+    </div>
+    <span class="a-tag">阶段成果 ③</span>
+  </div>
+
+  <!-- 连线层 -->
+  <svg id="links" width="1240" height="880" viewBox="0 0 1240 880">
+    <defs>
+      <marker id="arrowT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#0e8f9b"/>
+      </marker>
+      <marker id="arrowP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#8b5fc9"/>
+      </marker>
+      <marker id="arrowB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#2f6fd6"/>
+      </marker>
+      <marker id="arrowG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z" fill="#2ba05a"/>
+      </marker>
+    </defs>
+
+    <!-- 阶段一 -->
+    <path class="flow c1" d="M462,144 H538" marker-end="url(#arrowT)"/>
+    <path class="flow c1" d="M762,144 H824" marker-end="url(#arrowT)"/>
+    <path class="flow c1" d="M740,256 V272 H350 V290" marker-end="url(#arrowP)"/>
+
+    <!-- 阶段二 -->
+    <path class="flow c2" d="M462,378 H538" marker-end="url(#arrowP)"/>
+    <path class="flow c2" d="M762,378 H824" marker-end="url(#arrowP)"/>
+    <path class="flow c2" d="M740,510 V526 H350 V544" marker-end="url(#arrowB)"/>
+
+    <!-- 阶段三 -->
+    <path class="flow c3" d="M462,632 H538" marker-end="url(#arrowB)"/>
+    <path class="flow c3" d="M762,632 H824" marker-end="url(#arrowB)"/>
+
+    <!-- 成果反哺闭环 -->
+    <path class="flow green" d="M978,664 V790 H118 V140 H238" marker-end="url(#arrowG)"/>
+  </svg>
+
+  <div class="feedback-tag">⟲ 成果反哺 · 矿体模型动态更新闭环</div>
+
+  <div class="legend">
+    <div class="lg"><span class="line c1"></span>主流程 · 勘查准备</div>
+    <div class="lg"><span class="line c2"></span>主流程 · 矿体建模</div>
+    <div class="lg"><span class="line c3"></span>主流程 · 出图报表</div>
+    <div class="lg"><span class="line g"></span>成果反哺闭环</div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "id": 3,
+  "projectId": null,
+  "code": "SUR-IN",
+  "name": "SUR-IN",
+  "pointSetId": 3,
+  "versionNo": 1,
+  "buildMethod": "tin",
+  "pointCount": 180,
+  "faceCount": 308,
+  "chunkCount": 4,
+  "zMin": 965.079,
+  "zMax": 1049.862,
+  "hasHole": false,
+  "holeNote": "",
+  "status": "ready",
+  "area": 385000,
+  "buildParams": {
+    "area": 385000,
+    "filter": {
+      "droppedDegenerate": 0,
+      "droppedLongEdge": 0,
+      "input": 308,
+      "kept": 308,
+      "maxEdgeLen": 0,
+      "medianEdge": 50,
+      "minAngleDeg": 45
+    },
+    "holeArea": 0,
+    "maxEdge": 0,
+    "minAngle": 0,
+    "mode": "inside",
+    "pointSetCode": "SUR-IN",
+    "pointSetValid": 180,
+    "ringCount": 1
+  },
+  "createdAt": "2026-12-22T22:17:11.454354+08:00"
+}

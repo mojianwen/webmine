@@ -18,8 +18,8 @@
  *      射线上有无穷多个点，"落在工作平面"是唯一能让两个人量出同一个数的约定。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { Drill, Crosshair, RefreshCw, X } from 'lucide-vue-next'
-import { Badge, Button, Input } from '@mo/components'
+import { Drill, Crosshair, Info, RefreshCw, X } from 'lucide-vue-next'
+import { Badge, Button, Input, Tooltip, TooltipContent, TooltipTrigger } from '@mo/components'
 import { listHolesApi, type HoleView } from '../api/geo'
 import {
   distancePointToSegment,
@@ -943,18 +943,18 @@ defineExpose({ reload: load, focusHole: selectHole })
         <!-- 选中孔 -->
         <div class="rounded-lg border border-slate-200 bg-white p-2">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-800">当前钻孔</span>
+            <span class="text-[12px] font-medium text-slate-800">当前钻孔</span>
             <div v-if="matches.length > 1" class="flex gap-1">
-              <button class="rounded border border-slate-300 px-1.5 text-[10px] text-slate-600 hover:bg-slate-100" @click="stepMatch(-1)">上一条</button>
-              <button class="rounded border border-slate-300 px-1.5 text-[10px] text-slate-600 hover:bg-slate-100" @click="stepMatch(1)">下一条</button>
+              <button class="rounded border border-slate-300 px-1.5 text-[11px] text-slate-600 hover:bg-slate-100" @click="stepMatch(-1)">上一条</button>
+              <button class="rounded border border-slate-300 px-1.5 text-[11px] text-slate-600 hover:bg-slate-100" @click="stepMatch(1)">下一条</button>
             </div>
           </div>
-          <div v-if="selected" class="space-y-1 text-[11px] text-slate-600">
+          <div v-if="selected" class="space-y-1 text-[12px] text-slate-600">
             <div class="flex items-center gap-1.5">
-              <span class="font-mono text-[12px] font-medium text-slate-900">{{ selected.holeNo }}</span>
-              <Badge variant="outline" class="h-4 px-1 text-[10px]">{{ holeTypeLabel(selected.holeType) }}</Badge>
+              <span class="font-mono text-[13px] font-medium text-slate-900">{{ selected.holeNo }}</span>
+              <Badge variant="outline" class="h-5 px-1.5 text-[11px]">{{ holeTypeLabel(selected.holeType) }}</Badge>
             </div>
-            <div class="font-mono text-[10px] text-slate-500">
+            <div class="font-mono text-[11px] text-slate-500">
               孔口 E {{ fmt(selected.collar.e, 2) }} · N {{ fmt(selected.collar.n, 2) }} · Z {{ fmt(selected.collar.z, 2) }}
             </div>
             <div class="text-slate-500">
@@ -964,17 +964,17 @@ defineExpose({ reload: load, focusHole: selectHole })
               孔底（推算）Z {{ fmt(selected.endZ, 2) }} m · 水平偏移 {{ fmt(selected.deviation, 1) }} m
             </div>
             <div class="flex gap-1 pt-1">
-              <Button size="sm" variant="outline" class="h-6 px-2 text-[11px]" @click="selectHole(selected.holeId)">
-                <Crosshair class="h-3 w-3" />
+              <Button size="sm" variant="outline" class="h-7 px-2.5 text-[12px]" @click="selectHole(selected.holeId)">
+                <Crosshair class="h-3.5 w-3.5" />
                 定位
               </Button>
-              <Button size="sm" class="h-6 px-2 text-[11px]" @click="openDetail(selected.holeId)">
-                <Drill class="h-3 w-3" />
+              <Button size="sm" class="h-7 px-2.5 text-[12px]" @click="openDetail(selected.holeId)">
+                <Drill class="h-3.5 w-3.5" />
                 进详情
               </Button>
             </div>
           </div>
-          <p v-else class="text-[11px] text-slate-500">在图上单击一个孔，或用上面的搜索框定位。</p>
+          <p v-else class="text-[12px] text-slate-500">在图上单击一个孔，或用上面的搜索框定位。</p>
         </div>
 
         <!-- 测量 -->
@@ -1032,17 +1032,28 @@ defineExpose({ reload: load, focusHole: selectHole })
               </div>
             </li>
           </ul>
-          <p class="mt-1 text-[10px] leading-4 text-slate-500">
-            口径：面积按最佳拟合平面取空间面积（同时给水平投影）；体积按<b>区域柱体法</b>——水平投影面积 × 指定高差。
-            点会先吸附孔口/孔底，吸附不到才落在工作平面。
-          </p>
         </div>
 
-        <!-- 统计与说明 -->
-        <div v-if="stats" class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] leading-4 text-slate-500">
-          <p>离群隐藏 {{ stats.droppedCount }} 孔 · 超范围 {{ stats.outOfRangeCount }} 孔 · 最大孔深 {{ fmt(stats.maxDepth, 0) }} m</p>
-          <p>孔底为推算值（直线口径）。看完整体分布后，点「进详情」可看真实测斜轨迹与样品。</p>
-        </div>
+        <!-- 统计与说明：收成一条 tips，悬停/聚焦时展开完整说明 -->
+        <Tooltip v-if="stats">
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="flex w-full cursor-help items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            >
+              <Info class="h-3.5 w-3.5 shrink-0" />
+              统计与口径说明
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left" class="max-w-[300px] space-y-1 text-[11px] leading-relaxed">
+            <p>离群隐藏 {{ stats.droppedCount }} 孔 · 超范围 {{ stats.outOfRangeCount }} 孔 · 最大孔深 {{ fmt(stats.maxDepth, 0) }} m</p>
+            <p>孔底为推算值（直线口径）。看完整体分布后，点「进详情」可看真实测斜轨迹与样品。</p>
+            <p>
+              <b class="font-semibold">测量口径：</b>面积按最佳拟合平面取空间面积（同时给水平投影）；体积按<b class="font-semibold">区域柱体法</b>——水平投影面积
+              × 指定高差。点会先吸附孔口/孔底，吸附不到才落在工作平面。
+            </p>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </div>
   </div>

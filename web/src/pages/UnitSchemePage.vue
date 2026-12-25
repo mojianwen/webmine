@@ -160,11 +160,12 @@ async function newVersion(u: UnitSchemeView) {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
     <PageSection
       title="单位方案"
       description="品位 / 矿石量 / 金属量三件套决定金属量怎么算。页脚口径文本由系数矩阵生成，出图出表原样打印。"
       bare
+      class="flex min-h-0 flex-[3] flex-col overflow-hidden"
     >
       <template #icon>
         <Scale class="h-5 w-5 text-primary" />
@@ -185,7 +186,7 @@ async function newVersion(u: UnitSchemeView) {
 
       <div
         v-if="mineError || pageError"
-        class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
       >
         <p class="flex items-center gap-1.5 font-medium">
           <TriangleAlert class="h-4 w-4" />
@@ -194,17 +195,17 @@ async function newVersion(u: UnitSchemeView) {
         <p class="mt-1">{{ (mineError || pageError)?.message }}</p>
       </div>
 
-      <div class="px-6 pb-4 pt-2">
-        <div v-if="items.length" class="overflow-x-auto">
-          <Table>
-            <TableHeader>
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-4 pt-2">
+        <div v-if="items.length" class="min-h-0 flex-1">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-36">编码</TableHead>
+                <TableHead class="w-36 whitespace-nowrap">编码</TableHead>
                 <TableHead>方案</TableHead>
-                <TableHead class="w-40">组合</TableHead>
-                <TableHead class="w-20">版本</TableHead>
-                <TableHead class="w-24">生效</TableHead>
-                <TableHead class="w-36 text-right">操作</TableHead>
+                <TableHead class="w-40 whitespace-nowrap">组合</TableHead>
+                <TableHead class="w-20 whitespace-nowrap">版本</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">生效</TableHead>
+                <TableHead class="w-36 whitespace-nowrap text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -267,6 +268,7 @@ async function newVersion(u: UnitSchemeView) {
           : '选择上方任一方案查看其系数行'
       "
       bare
+      class="flex min-h-0 flex-[2] flex-col overflow-hidden"
     >
       <template #icon>
         <Table2 class="h-5 w-5 text-primary" />
@@ -275,30 +277,30 @@ async function newVersion(u: UnitSchemeView) {
         <Badge v-if="factorText" variant="outline">本方案系数 {{ factorText }}</Badge>
       </template>
 
-      <div class="px-6 pb-4 pt-2">
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-4 pt-2">
         <div
           v-if="factorsError"
-          class="mb-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+          class="mb-3 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
         >
           <p class="font-medium">{{ factorsError.hint?.title || '加载失败' }}</p>
           <p class="mt-1">{{ factorsError.message }}</p>
           <p v-if="factorsError.hint?.hint" class="mt-1 text-xs">{{ factorsError.hint.hint }}</p>
         </div>
 
-        <p v-if="factorFooter" class="mb-3 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+        <p v-if="factorFooter" class="mb-3 shrink-0 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
           页脚口径：{{ factorFooter }}
         </p>
 
-        <div v-if="factors.length" class="overflow-x-auto">
-          <Table>
-            <TableHeader>
+        <div v-if="factors.length" class="min-h-0 flex-1">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-24">品位</TableHead>
-                <TableHead class="w-24">矿石量</TableHead>
-                <TableHead class="w-24">金属量</TableHead>
-                <TableHead class="w-28">系数</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">品位</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">矿石量</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">金属量</TableHead>
+                <TableHead class="w-28 whitespace-nowrap">系数</TableHead>
                 <TableHead>推导式</TableHead>
-                <TableHead class="w-24">表版本</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">表版本</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

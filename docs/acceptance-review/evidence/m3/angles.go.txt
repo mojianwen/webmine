@@ -1,0 +1,37 @@
+package reserve
+
+import (
+	"context"
+	"math"
+	"testing"
+)
+
+func TestReviewAngles(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	for _, angle := range []float64{55, 79.9, 80, 90} {
+		fixture := newBlockFixture(t, db)
+		update := db.Exec(`UPDATE geo_hole SET hole_type='inclined', dip=?, azimuth=90 WHERE mine_id=?`, -angle, fixture.mineID)
+		if update.Error != nil || update.RowsAffected != 1 {
+			t.Fatalf("fixture: %d %v", update.RowsAffected, update.Error)
+		}
+		division := fixture.divideInput(false)
+		division.OreDip = 20
+		blocks, err := fixture.svc.Divide(ctx, fixture.mineID, 1, division)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := fixture.calcInput(blocks.BlockIDs)
+		input.OreDip = 20
+		result, err := fixture.svc.CalcBlocks(ctx, fixture.mineID, 1, input)
+		if err != nil || len(result.Items) != 2 {
+			t.Fatalf("calc: %v", err)
+		}
+		actual := result.Items[0]
+		if actual.AreaValue != 100 {
+			t.Fatalf("area: %v", actual.AreaValue)
+		}
+		expected := 400 * math.Sin((angle-20)*math.Pi/180) / math.Cos(20*math.Pi/180)
+		t.Logf("M3 angle=%.1f V=%.5f Q=%.5f Au=%.6f reference=%.6f relative=%.4f%%", angle, actual.Volume, actual.Tonnage, actual.MetalMass["Au"], expected, 100*(actual.Volume/expected-1))
+	}
+}

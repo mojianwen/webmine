@@ -213,6 +213,7 @@ function jumpTo(name?: string) {
     title="项目列表"
     description="一次建模 / 一次储量计算的容器。坐标系创建后不可更换，换系须新建项目。"
     bare
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <FolderKanban class="h-5 w-5 text-primary" />
@@ -233,7 +234,7 @@ function jumpTo(name?: string) {
     </template>
 
     <!-- 筛选条 -->
-    <div class="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-6 py-2">
       <Button
         v-for="f in statusFilters"
         :key="f.value || 'all'"
@@ -266,7 +267,7 @@ function jumpTo(name?: string) {
     <!-- 错误：区分"没有授权"与"业务错误"，并给出下一步 -->
     <div
       v-if="mineError || listError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -287,18 +288,18 @@ function jumpTo(name?: string) {
       </Button>
     </div>
 
-    <div class="px-6 pb-2 pt-2">
-      <div v-if="items.length" class="overflow-x-auto">
-        <Table>
-          <TableHeader>
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-2 pt-2">
+      <div v-if="items.length" class="min-h-0 flex-1">
+        <Table container-class="h-full">
+          <TableHeader class="sticky top-0 z-10 bg-card">
             <TableRow>
-              <TableHead class="w-28">编号</TableHead>
+              <TableHead class="w-28 whitespace-nowrap">编号</TableHead>
               <TableHead>项目</TableHead>
-              <TableHead class="w-24">类型</TableHead>
-              <TableHead class="w-20">年度</TableHead>
-              <TableHead class="w-24">状态</TableHead>
-              <TableHead class="w-28">开始日期</TableHead>
-              <TableHead class="w-40 text-right">操作</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">类型</TableHead>
+              <TableHead class="w-20 whitespace-nowrap">年度</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">状态</TableHead>
+              <TableHead class="w-28 whitespace-nowrap">开始日期</TableHead>
+              <TableHead class="w-40 whitespace-nowrap text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -318,7 +319,7 @@ function jumpTo(name?: string) {
               <TableCell class="tabular-nums">{{ p.calcYear }}</TableCell>
               <TableCell>
                 <span
-                  class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs"
+                  class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs"
                   :class="{
                     'border-emerald-500/40 bg-emerald-500/10 text-emerald-600':
                       projectStatusMeta(p.status).tone === 'ok',
@@ -378,7 +379,7 @@ function jumpTo(name?: string) {
         :description="canCreate ? '点右上角「新建项目」建档；系统会自动按编号规则取号。' : '当前账号没有新建项目的权限。'"
       />
 
-      <div v-if="totalPages > 1" class="flex justify-center py-4">
+      <div v-if="totalPages > 1" class="flex shrink-0 justify-center border-t border-border py-3">
         <Pagination :page="page" :total-pages="totalPages" @update:page="changePage" />
       </div>
     </div>

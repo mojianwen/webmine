@@ -246,7 +246,7 @@ async function loadCalc(row: SectionCalcRow) {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="断面法计算"
     description="相邻断面按公式逐段积分 → 累加体积 → × 体重 → 吨位 → × 品位 × 系数 → 金属量。一条断面只画了一半，整批拒算。"
     bare
@@ -278,7 +278,7 @@ async function loadCalc(row: SectionCalcRow) {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -290,7 +290,7 @@ async function loadCalc(row: SectionCalcRow) {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-[320px_1fr]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-[320px_1fr]">
       <!-- 左：口径 -->
       <div class="space-y-3">
         <div class="rounded-lg border border-border p-3">

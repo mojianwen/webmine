@@ -357,7 +357,7 @@ const summary = computed(() => ({
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="块段划分工作台"
     description="把矿段切成互不重叠、合起来盖满矿段的块段。手工划块：粘贴一圈坐标即可；划完在块段计算页按口径算储量。"
     bare
@@ -404,7 +404,7 @@ const summary = computed(() => ({
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -416,7 +416,7 @@ const summary = computed(() => ({
       </p>
     </div>
 
-    <div v-else class="space-y-3 px-6 py-4">
+    <div v-else class="space-y-3 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <!-- 覆盖校验（EX-30）：只在填了目标面积时才有 -->
       <div
         v-if="lastDivide"

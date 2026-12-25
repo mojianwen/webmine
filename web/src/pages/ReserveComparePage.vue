@@ -230,7 +230,7 @@ async function doSaveNote() {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="两法对比"
     description="块段法与断面法交叉验证：口径必须完全一致（版本/指标/系数/体重），差异率以断面法为分母并保留符号。超差（默认 5%）必须写差异说明。"
     bare
@@ -262,7 +262,7 @@ async function doSaveNote() {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -274,7 +274,7 @@ async function doSaveNote() {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-[320px_1fr]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-[320px_1fr]">
       <!-- 左：选两侧结果 -->
       <div class="space-y-3">
         <div class="rounded-lg border border-border p-3">

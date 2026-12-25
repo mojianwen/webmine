@@ -372,12 +372,17 @@ onBeforeUnmount(stopPoll)
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
+    <div v-if="mineError" class="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
       <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
     </div>
 
-    <PageSection bare title="DTM 生成向导" description="点集 → 构网参数 → 生成三角网地形。构网完成后直接进入三维查看器。">
+    <PageSection
+      bare
+      title="DTM 生成向导"
+      description="点集 → 构网参数 → 生成三角网地形。构网完成后直接进入三维查看器。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
       <template #icon><Mountain class="size-5 text-primary" /></template>
       <template #actions>
         <Button variant="outline" size="sm" :disabled="loading" @click="loadAll">
@@ -385,7 +390,7 @@ onBeforeUnmount(stopPoll)
         </Button>
       </template>
 
-      <div class="border-b border-border px-4 py-3">
+      <div class="shrink-0 border-b border-border px-4 py-3">
         <div class="flex items-center gap-2 text-xs">
           <span
             v-for="(label, i) in ['选择点集', '构网参数', '生成地形']"
@@ -406,12 +411,12 @@ onBeforeUnmount(stopPoll)
         </div>
       </div>
 
-      <div v-if="pageError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+      <div v-if="pageError" class="m-4 shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
         {{ pageError.message }}
       </div>
 
       <!-- ① 选择点集 -->
-      <div v-if="step === 1" class="space-y-4 p-4">
+      <div v-if="step === 1" class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="flex flex-wrap items-center gap-2">
           <Button v-if="canCreatePoint" size="sm" variant="outline" @click="importOpen = !importOpen">
             <FileUp class="mr-1 size-3.5" />{{ importOpen ? '收起导入' : '导入新点集' }}
@@ -577,7 +582,7 @@ onBeforeUnmount(stopPoll)
       </div>
 
       <!-- ② 构网参数 -->
-      <div v-else-if="step === 2" class="space-y-4 p-4">
+      <div v-else-if="step === 2" class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="rounded-lg border border-border p-3">
           <div class="mb-2 text-xs text-muted-foreground">
             输入点集：<span class="font-medium text-foreground">{{ selected?.code }}</span>
@@ -642,7 +647,7 @@ onBeforeUnmount(stopPoll)
       </div>
 
       <!-- ③ 生成中 -->
-      <div v-else class="space-y-4 p-4">
+      <div v-else class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div v-if="taskInfo" class="rounded-lg border border-border p-4">
           <div class="flex items-center gap-2 text-xs">
             <Badge :variant="taskInfo.status === 'running' ? 'secondary' : 'outline'">

@@ -254,7 +254,7 @@ async function loadSegments() {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="圈矿工作台"
     description="按工业指标沿钻孔逐样扫描，圈出连续矿段：单样分类 → 粗合并 → 夹石判定 → 品位校验 → 厚度校验 → 落库。先预演，再圈定。"
     bare
@@ -292,7 +292,7 @@ async function loadSegments() {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -304,7 +304,7 @@ async function loadSegments() {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-[320px_1fr] gap-4 px-6 py-4">
+    <div v-else class="grid grid-cols-[320px_1fr] gap-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <!-- 左：参数 -->
       <div class="space-y-3">
         <div class="rounded-lg border border-border p-3">

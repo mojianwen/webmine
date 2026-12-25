@@ -337,7 +337,7 @@ async function doExtrap() {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="断面编辑"
     description="逐条断面画矿体轮廓（矿体减去夹石 = 净面积），必要时记录尖灭与外推。轮廓是断面法唯一的计算输入，自交或面积为 0 会被硬拦。"
     bare
@@ -373,7 +373,7 @@ async function doExtrap() {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -385,7 +385,7 @@ async function doExtrap() {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-[260px_1fr]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-[260px_1fr]">
       <!-- 左：断面清单 -->
       <div class="space-y-2">
         <p class="text-xs font-medium">断面（{{ sections.length }} 条）</p>

@@ -183,7 +183,7 @@ const affectedItems = computed(() =>
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="特高品位处理"
     description="按倍数/分位数识别特高品位，用 cap、separate、exclude 三种口径处理。先预演看前后对照，确认后再应用。"
     bare
@@ -211,7 +211,7 @@ const affectedItems = computed(() =>
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -223,7 +223,7 @@ const affectedItems = computed(() =>
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!schemes.length && !loading"
         title="还没有特高品位方案"

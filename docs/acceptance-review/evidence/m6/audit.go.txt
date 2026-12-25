@@ -1,0 +1,73 @@
+package output
+
+import (
+    "os"
+    "path/filepath"
+    "testing"
+)
+
+func saveM6(t *testing.T,name string,data []byte){
+    if err:=os.WriteFile(filepath.Join(os.Getenv("M6_DIR"),name),data,0600);err!=nil{t.Fatal(err)}
+}
+
+func TestM6Review(t *testing.T){
+    db:=openTestDB(t)
+    mine,user:=setupMine(t,db)
+    traverse,level:=seedMineBasics(t,db,mine)
+    project:=seedHoleAndBlock(t,db,mine,level)
+    seedUnitFactor(t,db,mine)
+    seedQuantity(t,db,mine,level)
+    svc,_:=newOutputService(t,db)
+    ctx:=prepareCtx(mine,user)
+    check:=func(err error){if err!=nil{t.Fatal(err)}}
+    exec:=func(sql string,args ...any){check(db.Exec(sql,args...).Error)}
+    id:=func(sql string,args ...any)int64{var result int64;check(db.Raw(sql,args...).Row().Scan(&result));return result}
+    tunnel:=id(`INSERT INTO sur_tunnel(mine_id,tunnel_no,name,tunnel_type,centerline,level_id) SELECT mine_id,'T1','T1','drift',geom,level_id FROM sur_traverse WHERE id=? RETURNING id`,traverse)
+    exec(`INSERT INTO sur_grade_line(mine_id,tunnel_id,code,geom) VALUES (?,?,'G1',ST_GeomFromText('LINESTRING Z(500000 3200002 101,500050 3200002 101.25)',0))`,mine,tunnel)
+    exec(`INSERT INTO sur_tunnel_section(mine_id,traverse_id,section_no,section_type,geom,is_closed) VALUES (?,?,'SEC1','rect',ST_GeomFromText('POLYGON Z((500020 3200000 99,500020 3200003 99,500020 3200003 102,500020 3200000 102,500020 3200000 99))',0),true)`,mine,traverse)
+    req:=basePrepare(t,svc,db,mine,level)
+    req.Elements=append(req.Elements,ElementInput{Type:elDrillhole},ElementInput{Type:elBlock},ElementInput{Type:elSection},ElementInput{Type:elGrade},ElementInput{Type:elText})
+    req.ScaleDenom=1
+    _,err:=svc.Prepare(ctx,mine,user,req)
+    t.Logf("1:1 %v",err)
+    req.ScaleDenom=2000
+    drawing,err:=svc.Prepare(ctx,mine,user,req);check(err)
+    preview,err:=svc.Preview(ctx,mine,drawing.DrawingID);check(err)
+    t.Logf("preview: %v",preview.Stats)
+    export:=func(name string,force bool){
+        check(svc.ExecuteExport(ctx,mine,user,drawing.DrawingID,force,nil))
+        var file int64;var stats string
+        check(db.Raw(`SELECT file_id,entity_stats::text FROM drw_drawing WHERE id=?`,drawing.DrawingID).Row().Scan(&file,&stats))
+        t.Log(name,stats)
+        saveM6(t,name+".dxf",readFileBytes(t,svc,mine,file))
+    }
+    export("plan",false)
+    exec(`UPDATE sur_traverse SET geom=ST_GeomFromText('LINESTRING Z(500000 3200000 100,500080 3200000 100)',0) WHERE mine_id=?`,mine)
+    export("repeat",true)
+    report:=func(name string,request PreviewRequest){
+        acc,err:=svc.ExportReport(ctx,mine,user,ExportRequest{PreviewRequest:request,FileName:name});check(err)
+        footer,err:=svc.footerText(ctx,mine);check(err)
+        mark,_,err:=svc.watermarkOf(ctx,mine,request.ReserveVersionID);check(err)
+        check(svc.ExecuteExportReport(ctx,mine,user,reportTaskParams{ExportID:acc.ExportID,Request:request,FileName:name,Footer:footer,Watermark:mark},nil))
+        entry,err:=svc.GetExport(ctx,mine,acc.ExportID);check(err)
+        saveM6(t,name+".xlsx",readFileBytes(t,svc,mine,*entry.FileID))
+    }
+    report("quantity",PreviewRequest{DataSource:srcQuantity})
+    scheme:=id(`INSERT INTO prj_unit_scheme(mine_id,code,name,grade_unit,ore_unit,metal_unit,density_unit,is_current,footer_text) VALUES (?,'AU','Au','g/t','t','t','t/m3',true,'Au g/t') RETURNING id`,mine)
+    version:=id(`INSERT INTO geo_dataset_version(mine_id,dataset_id,version_no,note,status,committed_by) SELECT mine_id,id,1,'M6','committed',? FROM geo_dataset WHERE mine_id=? RETURNING id`,user,mine)
+    chain:=id(`INSERT INTO res_calc_chain(mine_id,project_id,code,calc_type,dataset_version_id,unit_scheme_id,unit_factor_id,thickness_type,projection_type,density_mode,density_value,input_manifest,software_version) SELECT mine_id,?,'M6','block',?,?,id,'vertical','horizontal','manual',2.7,'{}','test' FROM prj_unit_factor WHERE mine_id=? RETURNING id`,project,version,scheme,mine)
+    exec(`INSERT INTO res_block(mine_id,project_id,block_no,level_id,boundary) VALUES (?,?,'B-02',?,ST_MakeEnvelope(500010,3200000,500030,3200010,0))`,mine,project,level)
+    exec(`INSERT INTO res_block_calc(mine_id,project_id,block_id,chain_id,area_value,area_type,thickness_true,thickness_vertical,thickness_horizontal,thickness_used,thickness_source,volume,density,tonnage,grades,metal_mass,reserve_category,is_valid) SELECT mine_id,project_id,id,?,100,'horizontal',4,5,7,5,'measured_avg',CASE WHEN block_no='B-01' THEN 500 ELSE 1000 END,2.7,CASE WHEN block_no='B-01' THEN 1350 ELSE 2700 END,CASE WHEN block_no='B-01' THEN '{"Au":2}' ELSE '{"Au":5}' END::jsonb,CASE WHEN block_no='B-01' THEN '{"Au":0.0027}' ELSE '{"Au":0.0135}' END::jsonb,'measured',true FROM res_block WHERE mine_id=?`,chain,mine)
+    reserve:=id(`INSERT INTO res_reserve_version(mine_id,project_id,code,name,calc_method,block_chain_id) VALUES (?,?,'R1','R1','block',?) RETURNING id`,mine,project,chain)
+    request:=PreviewRequest{DataSource:srcBlock,ReserveVersionID:&reserve,Element:"Au"}
+    report("draft",request)
+    exec(`UPDATE res_block_calc SET grades='{"Au":6}',metal_mass='{"Au":0.0162}' WHERE chain_id=? AND tonnage=2700`,chain)
+    report("revised",request)
+    exec(`UPDATE res_reserve_version SET status='published',approved_by=?,approved_at=now(),published_at=now(),is_readonly=true WHERE id=?`,user,reserve)
+    report("published",request)
+    exec(`INSERT INTO res_block(mine_id,project_id,block_no,level_id,boundary) SELECT ?,?,'C-'||lpad(n::text,3,'0'),?,ST_MakeEnvelope(500100+n*10,3200000,500110+n*10,3200010,0) FROM generate_series(1,98) n`,mine,project,level)
+    exec(`INSERT INTO res_block_calc(mine_id,project_id,block_id,chain_id,area_value,area_type,thickness_true,thickness_vertical,thickness_horizontal,thickness_used,thickness_source,volume,density,tonnage,grades,metal_mass,reserve_category,is_valid) SELECT mine_id,project_id,id,?,100,'horizontal',4,5,7,5,'measured_avg',500,2.7,1350,'{"Au":2}','{"Au":0.0027}','measured',true FROM res_block WHERE mine_id=? AND block_no LIKE 'C-%'`,chain,mine)
+    report("hundred",PreviewRequest{DataSource:srcBlock,CalcChainID:&chain,Element:"Au"})
+    exec(`INSERT INTO sur_quantity(mine_id,level_id,period,section_area,length,volume,support_type,method) SELECT ?,?,to_char(date '2010-01-01'+n*interval '1 month','YYYY-MM'),10,1,10,'bolt','section_area' FROM generate_series(0,97) n`,mine,level)
+    report("months",PreviewRequest{DataSource:srcQuantity})
+}

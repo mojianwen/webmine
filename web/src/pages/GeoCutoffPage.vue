@@ -267,7 +267,7 @@ const previewEmpty = computed(() => preview.value !== null && preview.value.segm
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="工业指标方案"
     description="一套指标定一套圈矿规则：边界品位、最低工业品位、最小可采厚度、夹石厚度、矿体倾角。改指标请新建方案，旧方案仍被已圈矿段引用。"
     bare
@@ -309,7 +309,7 @@ const previewEmpty = computed(() => preview.value !== null && preview.value.segm
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -321,7 +321,7 @@ const previewEmpty = computed(() => preview.value !== null && preview.value.segm
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!projects.length"
         title="还没有储量项目"

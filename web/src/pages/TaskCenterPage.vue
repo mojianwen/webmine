@@ -290,6 +290,7 @@ onUnmounted(stopPoll)
     title="任务中心"
     description="异步任务列表、进度追踪与一键重试。执行中的任务每 2 秒自动刷新。"
     bare
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <ListChecks class="h-5 w-5 text-primary" />
@@ -308,13 +309,12 @@ onUnmounted(stopPoll)
         >
           只读
         </Badge>
-        <Button variant="outline" size="sm" :disabled="loading" @click="load()">
+        <Button size="sm" :disabled="loading" @click="load()">
           <RefreshCw class="h-3.5 w-3.5" :class="loading ? 'animate-spin' : ''" />
           刷新
         </Button>
         <Button
           v-if="canOperate"
-          variant="outline"
           size="sm"
           :disabled="submitting || !mineId"
           @click="submitDemo(0)"
@@ -324,7 +324,6 @@ onUnmounted(stopPoll)
         </Button>
         <Button
           v-if="canOperate"
-          variant="outline"
           size="sm"
           :disabled="submitting || !mineId"
           title="跑到 60% 时失败，用于演示失败与重试"
@@ -336,7 +335,7 @@ onUnmounted(stopPoll)
       </div>
     </template>
 
-    <div class="flex flex-wrap items-center gap-1.5 border-b border-border px-6 py-3">
+    <div class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-6 py-2">
       <Button
         v-for="f in statusFilters"
         :key="f.value || 'all'"
@@ -362,29 +361,34 @@ onUnmounted(stopPoll)
       </span>
     </div>
 
-    <div v-if="listError" class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+    <div v-if="listError" class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
       {{ listError }}
     </div>
 
-    <div class="px-6 pb-2">
-      <div v-if="items.length" class="overflow-x-auto">
-        <Table>
-          <TableHeader>
+    <!--
+      表格区占满剩余高度后在卡片内部滚动（页面本身不出滚动条）：
+      外层 min-h-0 + flex-1 给出确定高度，内层 h-full + Table container-class="h-full"
+      把高度交给表格自带的 overflow-auto 容器，表头 sticky 钉住。
+    -->
+    <div class="min-h-0 flex-1 overflow-hidden px-6 pb-2 pt-1">
+      <div v-if="items.length" class="h-full">
+        <Table container-class="h-full">
+          <TableHeader class="sticky top-0 z-10 bg-card">
             <TableRow>
-              <TableHead class="w-24">状态</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">状态</TableHead>
               <TableHead>任务</TableHead>
-              <TableHead class="w-28">类型</TableHead>
-              <TableHead class="w-56">进度</TableHead>
-              <TableHead class="w-36">创建时间</TableHead>
-              <TableHead class="w-20">耗时</TableHead>
-              <TableHead class="w-44 text-right">操作</TableHead>
+              <TableHead class="w-28 whitespace-nowrap">类型</TableHead>
+              <TableHead class="w-56 whitespace-nowrap">进度</TableHead>
+              <TableHead class="w-36 whitespace-nowrap">创建时间</TableHead>
+              <TableHead class="w-20 whitespace-nowrap">耗时</TableHead>
+              <TableHead class="w-44 whitespace-nowrap text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-for="task in items" :key="task.id">
               <TableCell>
                 <span
-                  class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs"
+                  class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs"
                   :class="statusMeta(task.status).badge"
                 >
                   <span class="h-1.5 w-1.5 rounded-full" :class="statusMeta(task.status).dot" />
@@ -404,7 +408,7 @@ onUnmounted(stopPoll)
                 </p>
               </TableCell>
               <TableCell>
-                <span class="text-xs text-muted-foreground">{{ typeLabel(task.type) }}</span>
+                <span class="whitespace-nowrap text-xs text-muted-foreground">{{ typeLabel(task.type) }}</span>
               </TableCell>
               <TableCell>
                 <Progress :model-value="progressPercent(task.progress)" class="h-1.5" />
@@ -414,12 +418,12 @@ onUnmounted(stopPoll)
                 </p>
               </TableCell>
               <TableCell>
-                <span class="text-xs tabular-nums text-muted-foreground">
+                <span class="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                   {{ formatTime(task.createdAt) }}
                 </span>
               </TableCell>
               <TableCell>
-                <span class="text-xs tabular-nums text-muted-foreground">
+                <span class="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                   {{ formatDuration(elapsedSeconds(task)) }}
                 </span>
               </TableCell>
@@ -472,7 +476,7 @@ onUnmounted(stopPoll)
       <div v-else class="py-10 text-center text-sm text-muted-foreground">加载中…</div>
     </div>
 
-    <div v-if="totalPages > 1" class="flex items-center justify-between border-t border-border px-6 py-3">
+    <div v-if="totalPages > 1" class="flex shrink-0 items-center justify-between border-t border-border px-6 py-2">
       <span class="text-xs text-muted-foreground">
         第 {{ page }} / {{ totalPages }} 页，共 {{ total }} 条
       </span>

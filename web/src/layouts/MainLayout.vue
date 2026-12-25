@@ -2,14 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { DropdownMenuRoot } from 'reka-ui'
-import {
-  Activity,
-  Building2,
-  ChevronsUpDown,
-  CircleUserRound,
-  LogOut,
-  Palette,
-} from 'lucide-vue-next'
+import { ChevronsUpDown, CircleUserRound, LogOut, Palette } from 'lucide-vue-next'
 import { BasicLayout } from '@mo/layouts'
 import {
   Button,
@@ -28,6 +21,7 @@ import { useTheme } from '../stores/theme'
 import MineSwitcher from '../components/MineSwitcher.vue'
 import NotificationCenter from '../components/NotificationCenter.vue'
 import { useMine } from '../composables/useMine'
+import logoMineGeology from '../assets/logo-mine-geology.svg'
 
 const router = useRouter()
 const session = useSession()
@@ -61,30 +55,15 @@ async function handleLogout() {
 <template>
   <BasicLayout :menu-groups="menus">
     <template #logo>
-      <Activity class="h-5 w-5 shrink-0 text-primary" />
+      <img :src="logoMineGeology" alt="矿山地质" class="h-7 w-7 shrink-0" />
     </template>
     <template #logo-text>
       <span class="whitespace-nowrap text-lg text-[#008B94] dark:text-cyan-300">地质工程管理系统</span>
     </template>
 
-    <!-- 公司信息 + 矿山切换器（与 Logo 同区，白色胶囊与菜单选中态呼应） -->
+    <!-- 矿山切换器（顶部） -->
     <template #sidebar-top>
-      <div class="space-y-2">
-        <div class="flex items-center gap-3 rounded-lg bg-white p-2 shadow-sm dark:bg-card">
-          <div
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
-          >
-            <Building2 class="h-4.5 w-4.5" />
-          </div>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium">天河道云科技</p>
-            <p class="truncate text-xs text-muted-foreground">
-              {{ roleLabel }} · 地质工程
-            </p>
-          </div>
-        </div>
-        <MineSwitcher />
-      </div>
+      <MineSwitcher />
     </template>
 
     <RouterView :key="mineKey" />
@@ -97,31 +76,31 @@ async function handleLogout() {
           <Button
             variant="ghost"
             size="sm"
-            class="shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+            class="shrink-0 gap-1 px-2 text-[#008B94] hover:bg-[#D6EDFA] hover:text-[#008B94] dark:text-cyan-300 dark:hover:bg-muted"
             :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
             @click="toggle"
           >
-            <Palette class="h-4 w-4 shrink-0" />
-            <span class="text-xs">背景</span>
+            <Palette class="h-4.5 w-4.5 shrink-0" />
+            <span class="text-sm">背景</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ isDark ? '切换到浅色模式' : '切换到深色模式' }}</TooltipContent>
       </Tooltip>
 
-      <div class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+      <div class="mx-1 h-5 w-px bg-[#008B94]/20" aria-hidden="true" />
 
       <DropdownMenuRoot>
         <DropdownMenuTrigger as-child>
           <Button
             variant="ghost"
             size="sm"
-            class="min-w-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+            class="min-w-0 gap-1.5 px-2 text-[#008B94] hover:bg-[#D6EDFA] hover:text-[#008B94] dark:text-cyan-300 dark:hover:bg-muted"
             :aria-label="`用户菜单：${session.user?.name ?? '未登录'}`"
           >
-            <CircleUserRound class="h-4 w-4 shrink-0" />
+            <CircleUserRound class="h-4.5 w-4.5 shrink-0" />
             <span class="flex min-w-0 items-center gap-0.5">
-              <span class="max-w-[8rem] truncate text-xs">{{ session.user?.name ?? '未登录' }}</span>
-              <ChevronsUpDown class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span class="max-w-[8rem] truncate text-sm">{{ session.user?.name ?? '未登录' }}</span>
+              <ChevronsUpDown class="h-4 w-4 shrink-0 opacity-70" />
             </span>
           </Button>
         </DropdownMenuTrigger>

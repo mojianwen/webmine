@@ -400,7 +400,7 @@ function statusVariant(s: string): 'default' | 'outline' | 'destructive' {
 </script>
 
 <template>
-  <PageSection title="批量导入" description="Excel / CAD / CASS 数据导入四步向导：上传 → 映射 → 校验 → 入库。" bare>
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full" title="批量导入" description="Excel / CAD / CASS 数据导入四步向导：上传 → 映射 → 校验 → 入库。" bare>
     <template #icon>
       <Upload class="h-5 w-5 text-primary" />
     </template>
@@ -421,7 +421,7 @@ function statusVariant(s: string): 'default' | 'outline' | 'destructive' {
     <!-- 错误提示 -->
     <div
       v-else-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <AlertTriangle class="h-4 w-4" />
@@ -433,7 +433,7 @@ function statusVariant(s: string): 'default' | 'outline' | 'destructive' {
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <!-- 步骤条 -->
       <div class="flex items-center gap-2 text-xs">
         <span v-for="(s, i) in (['upload', 'mapping', 'preview', 'done'] as Step[])" :key="s" class="flex items-center gap-1.5">

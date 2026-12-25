@@ -145,11 +145,11 @@ onUnmounted(() => {
     <template #trigger>
       <button
         type="button"
-        class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#008B94] transition-colors hover:bg-[#D6EDFA] hover:text-[#008B94] dark:text-cyan-300 dark:hover:bg-muted"
         :aria-label="unread > 0 ? `通知：${unread} 条未读` : '通知'"
         data-test="notify-bell"
       >
-        <Bell class="h-4 w-4" />
+        <Bell class="h-4.5 w-4.5" />
         <span
           v-if="unread > 0"
           class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-medium text-white"

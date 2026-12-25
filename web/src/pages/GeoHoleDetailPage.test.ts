@@ -136,29 +136,42 @@ describe('单孔详情', () => {
   })
 
   /**
-   * 版面约定：三维在页面头部，孔口信息在它下面。
+   * 版面约定：三维轨迹与孔口信息用两个页签切换，默认显示三维。
    *
-   * 为什么值得写条用例：这不是"个人审美"而是有理由的版面——
-   * 先给空间形态、再给数字，用户对坐标/方位/倾角的判断会快得多；
-   * 反过来先读 8 个数字，注意力已经被数字分散了。改顺序的人未必知道这个理由，
-   * 所以用 DOM 顺序把它钉住（顺带防止"三维被塞到某个 tab 里"这类退化）。
+   * 之前两块上下堆叠，逼得整页上下滚动；改成页签后页面锁一屏（lg:h-full + overflow-hidden），
+   * 三维占满剩余高度，孔口信息与二维表在页签内独立滚动。
    */
-  it('三维排在孔口信息之前（DOM 顺序，不是靠文字位置）', async () => {
+  it('三维轨迹与孔口信息用两个页签切换，默认显示三维', async () => {
     const { wrapper } = await mountAt('7')
+
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((t) => t.text())).toEqual(['三维轨迹', '孔口信息'])
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
 
     const scene = wrapper.findComponent(HoleTrajectory3D)
     expect(scene.exists()).toBe(true)
+    const scenePanel = scene.element.parentElement as HTMLElement
+    expect(scenePanel.style.display).not.toBe('none')
 
-    const head = wrapper.findAll('h3').find((el) => el.text().includes('孔口信息'))
-    expect(head).toBeTruthy()
+    const infoHead = wrapper.findAll('h3').find((el) => el.text().includes('孔口信息'))
+    expect(infoHead).toBeTruthy()
+    const infoPanel = infoHead!.element.closest('.overflow-y-auto') as HTMLElement
+    expect(infoPanel).toBeTruthy()
+    expect(infoPanel.style.display).toBe('none')
 
-    // 用 compareDocumentPosition 而不是 indexOf：页头描述里也有"孔口信息"四个字，
-    // 按文本找位置会被它带偏，测了个假。
-    const pos = scene.element.compareDocumentPosition(head!.element)
-    expect(pos & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await tabs[1]!.trigger('click')
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    expect(scenePanel.style.display).toBe('none')
+    expect(infoPanel.style.display).not.toBe('none')
   })
 
   it('二维表格都还在：轨迹推算 / 测斜 / 样品（换布局不能顺手动掉内容）', async () => {
+    // 轨迹块只在有轨迹点时渲染；给一个点，让「轨迹推算」来自真正的区块标题，
+    // 而不是靠页头描述文本里恰好有这几个字蒙对
+    api.getHoleTrajectoryApi.mockResolvedValue({
+      method: 'min_curvature',
+      points: [{ e: 452000, n: 3000000, z: 100 }],
+    })
     const { wrapper } = await mountAt('7')
     const text = wrapper.text()
 

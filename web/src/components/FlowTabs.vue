@@ -51,7 +51,7 @@ const activeBoard = computed(() => flowBoards.find((f) => f.key === active.value
           {{ f.label }}
         </button>
       </div>
-      <p class="hidden shrink-0 text-xs text-muted-foreground xl:block xl:max-w-[48%] xl:truncate">
+      <p class="hidden shrink-0 text-[13px] text-muted-foreground xl:block xl:max-w-[48%] xl:truncate">
         {{ activeBoard.desc }}
       </p>
     </div>

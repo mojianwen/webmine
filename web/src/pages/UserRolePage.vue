@@ -419,7 +419,7 @@ function goPage(p: number) {
 </script>
 
 <template>
-  <PageSection title="用户与角色" description="账号、角色与矿山授权关系的维护入口。">
+  <PageSection title="用户与角色" description="账号、角色与矿山授权关系的维护入口。" fill>
     <!-- 页签 -->
     <div class="mb-4 flex items-center gap-2 border-b pb-2">
       <Button

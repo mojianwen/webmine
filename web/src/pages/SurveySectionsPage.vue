@@ -455,8 +455,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
+    <div v-if="mineError" class="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
       <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
     </div>
 
@@ -464,6 +464,7 @@ onMounted(load)
       bare
       title="巷道断面"
       description="断面按巷道归集；三心拱等无法参数化的类型用实测点内插生成。面积一律由服务端重算。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon><Ruler class="size-5 text-primary" /></template>
       <template #actions>
@@ -475,12 +476,12 @@ onMounted(load)
         </Button>
       </template>
 
-      <div v-if="pageError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+      <div v-if="pageError" class="m-4 shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
         {{ pageError.message }}
       </div>
 
       <!-- 筛选条 -->
-      <div class="flex flex-wrap items-end gap-2 border-b border-border p-3">
+      <div class="flex shrink-0 flex-wrap items-end gap-2 border-b border-border p-3">
         <div class="relative">
           <Search class="pointer-events-none absolute top-2 left-2 size-3.5 text-muted-foreground" />
           <Input
@@ -520,27 +521,27 @@ onMounted(load)
         <span class="ml-auto text-xs text-muted-foreground">共 {{ total }} 条</span>
       </div>
 
-      <div class="grid gap-4 p-3 lg:grid-cols-12">
+      <div class="grid min-h-0 flex-1 gap-4 overflow-hidden p-3 lg:grid-cols-12 lg:grid-rows-1">
         <!-- ===== 左：断面表 ===== -->
-        <div class="lg:col-span-8">
+        <div class="flex min-h-0 flex-col lg:col-span-8">
           <EmptyState
             v-if="!loading && items.length === 0"
             title="还没有断面"
             description="断面的来源有三条：PG-60 录支距自动生成、本页内插三心拱、或批量导入支距表。"
             class="my-6"
           />
-          <div v-else class="overflow-auto rounded-lg border border-border">
-            <Table>
-              <TableHeader>
+          <div v-else class="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
+            <Table container-class="h-full">
+              <TableHeader class="sticky top-0 z-10 bg-card">
                 <TableRow>
-                  <TableHead class="h-9 text-xs">断面编号</TableHead>
-                  <TableHead class="h-9 text-xs">巷道</TableHead>
-                  <TableHead class="h-9 text-right text-xs">桩号 m</TableHead>
-                  <TableHead class="h-9 text-xs">类型</TableHead>
-                  <TableHead class="h-9 text-right text-xs">面积 m²</TableHead>
-                  <TableHead class="h-9 text-right text-xs">周长 m</TableHead>
-                  <TableHead class="h-9 text-xs">状态</TableHead>
-                  <TableHead class="h-9 w-16 text-xs">操作</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-xs">断面编号</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-xs">巷道</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-right text-xs">桩号 m</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-xs">类型</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-right text-xs">面积 m²</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-right text-xs">周长 m</TableHead>
+                  <TableHead class="h-9 whitespace-nowrap text-xs">状态</TableHead>
+                  <TableHead class="h-9 w-16 whitespace-nowrap text-xs">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -580,13 +581,13 @@ onMounted(load)
             </Table>
           </div>
 
-          <div v-if="totalPages > 1" class="mt-3 flex justify-end">
+          <div v-if="totalPages > 1" class="mt-3 flex shrink-0 justify-end">
             <Pagination :page="page" :total-pages="totalPages" @update:page="goPage" />
           </div>
         </div>
 
         <!-- ===== 右：剖面示意图（UI-69 四要素）===== -->
-        <div class="lg:col-span-4">
+        <div class="min-h-0 overflow-y-auto lg:col-span-4">
           <div class="rounded-lg border border-border">
             <div class="flex items-center justify-between border-b border-border px-3 py-2 text-xs">
               <span class="font-medium">剖面示意图</span>

@@ -298,8 +298,8 @@ function applyQuery() {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
+    <div v-if="mineError" class="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
       <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
     </div>
 
@@ -307,6 +307,7 @@ function applyQuery() {
       bare
       title="体积计算"
       description="两期 DTM 之间的挖填方量。上期为较新地表、下期为较旧地表，净方量 = 挖方 − 填方。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon><Calculator class="size-5 text-primary" /></template>
       <template #actions>
@@ -315,7 +316,7 @@ function applyQuery() {
         </Button>
       </template>
 
-      <div v-if="pageError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+      <div v-if="pageError" class="m-4 shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
         {{ pageError.message }}
       </div>
 
@@ -325,7 +326,7 @@ function applyQuery() {
         description="体积计算需要两期已就绪的地形。请先在「DTM 生成向导」里用点集构建地形，等状态变为可用后再回来计算。"
       />
 
-      <div v-else class="space-y-4 p-4">
+      <div v-else class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="rounded-lg border border-border p-3">
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label class="block text-xs">

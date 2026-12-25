@@ -1,0 +1,61 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' font-family='Microsoft YaHei, sans-serif' font-size='14' fill='#233d45'>
+<title>青岩测绘 · 地质工程管理系统工作台</title>
+<style>.sub{fill:#586f78;font-size:13px}.bold{font-weight:700}.green{fill:#08665f}.line{stroke:#dce7e6;fill:none}.icon{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}</style>
+<defs>
+<path id='hill' d='M620 211 C690 190 676 120 757 138 S837 37 910 83 S980 82 1035 42' fill='none' stroke='#99cfc0'/>
+<clipPath id='crop'><rect x='256' y='84' width='1160' height='128' rx='12'/></clipPath>
+<g id='row'>
+<rect width='1104' height='142' rx='10' fill='currentColor' opacity='.055'/>
+<path class='line' d='M186 24V118M834 24V118'/>
+<path d='M486 71h32l-6 -6m6 6-6 6' class='icon'/>
+<path d='M1056 71h18l-7 -7m7 7-7 7' class='icon'/>
+<text x='864' y='39' font-size='12' fill='currentColor'>阶段成果</text>
+</g>
+<path id='down' d='M0 0l5 5 5-5' class='icon'/>
+</defs>
+<rect width='1440' height='900' fill='#f5f8fa'/>
+<rect width='232' height='900' fill='#f2f7f6'/>
+<rect width='1440' height='64' fill='white'/>
+<path class='line' d='M0 64H1440M232 0V900'/>
+<path fill='#08665f' d='M18 42L32 15 40 30 45 22 56 42H47L43 35 39 42 32 29 26 42Z'/>
+<path fill='#54b5a2' d='M18 45H56L37 51Z'/>
+<text x='66' y='39' font-size='18' class='bold'>地质工程管理系统</text>
+<g color='#47646b'><path class='icon' d='M257 24h18v16h-18zM263 24v16M1175 37h16q-2-2-2-7a6 6 0 0 0-12 0q0 5-2 7M1181 40q2 3 4 0'/><use href='#down' x='1400' y='30'/></g>
+<text x='298' y='37' class='sub'>工作台　 /</text><text x='379' y='37' class='bold'>工作台首页</text>
+<circle cx='1194' cy='20' r='9' fill='#08665f'/><text x='1191' y='24' fill='white' font-size='11'>3</text>
+<text x='1222' y='37'>外观</text><path class='line' d='M1270 21v22'/>
+<circle cx='1306' cy='32' r='17' fill='#daeee9'/><text x='1299' y='37' class='green bold'>管</text><text x='1332' y='37'>系统管理员</text>
+<text x='24' y='100' class='sub'>天河道云科技</text>
+<rect x='14' y='116' width='204' height='72' rx='9' fill='white' stroke='#cedfdb'/>
+<g color='#08665f'><path class='icon' d='M26 159l10-19 6 11 4-6 8 14z'/><use href='#down' x='193' y='149'/></g>
+<text x='64' y='146' class='bold'>演示矿山</text><text x='64' y='168' class='sub'>DEMO · CGCS2000</text>
+<rect x='14' y='238' width='204' height='38' rx='7' fill='#08665f'/>
+<g color='#47646b'><use href='#down' x='193' y='213'/><use href='#down' x='193' y='341'/><use href='#down' x='193' y='574'/>
+<path class='icon' d='M25 223v-9l8-7 8 7v9zM25 351v-14h6l3 3h8v11zM24 575l9-5 9 5-9 5zM24 580l9 5 9-5'/></g>
+<g class='bold'><text x='52' y='221'>工作台</text><text x='52' y='349'>项目与基础数据</text><text x='52' y='582'>地质数据</text></g>
+<path d='M27 250h5v5h-5zM35 250h5v5h-5zM27 258h5v5h-5zM35 258h5v5h-5z' fill='white'/>
+<text x='52' y='262' fill='white' class='bold'>工作台首页</text>
+<text x='52' y='299' fill='#425b64'>任务中心<tspan x='52' y='386'>项目列表</tspan><tspan x='52' dy='36'>坐标系配置</tspan><tspan x='52' dy='36'>高程基准</tspan><tspan x='52' dy='36'>图层与工程号</tspan><tspan x='52' dy='36'>单位制配置</tspan><tspan x='52' y='619'>钻孔库总览</tspan><tspan x='52' dy='36'>批量导入</tspan><tspan x='52' dy='36'>数据检查与清理</tspan><tspan x='52' dy='36'>特高品位处理</tspan><tspan x='52' dy='36'>组合样品</tspan><tspan x='52' dy='36'>数据质量报告</tspan><tspan x='52' dy='36'>数据集版本</tspan><tspan x='52' dy='36'>基本统计</tspan></text>
+<g clip-path='url(#crop)'><rect x='256' y='84' width='1160' height='128' fill='#e4f4ef'/>
+<g opacity='.72'><use href='#hill' y='-44'/><use href='#hill' y='-33'/><use href='#hill' y='-22'/><use href='#hill' y='-11'/><use href='#hill'/><use href='#hill' y='11'/><use href='#hill' y='22'/><use href='#hill' y='33'/><use href='#hill' y='44'/><use href='#hill' y='55'/><use href='#hill' y='66'/><use href='#hill' y='77'/><use href='#hill' y='88'/><use href='#hill' y='99'/><use href='#hill' y='110'/><use href='#hill' y='121'/><use href='#hill' y='132'/><use href='#hill' y='143'/></g></g>
+<text x='284' y='141' font-size='23' class='bold'>欢迎回来，系统管理员</text><text x='284' y='174' class='sub'>2026 年 12 月 23 日　星期三　 /　演示矿山</text>
+<rect x='560' y='129' width='112' height='38' rx='7' fill='#08665f'/><text x='578' y='153' fill='white'>任务中心　→</text>
+<rect x='1040' y='105' width='350' height='86' rx='10' fill='white' opacity='.9'/><path class='line' d='M1215 121v54'/>
+<g text-anchor='middle'><text x='1128' y='137' class='sub'>在线监测点</text><text x='1302' y='137' class='sub'>待处理预警</text><text x='1128' y='175' font-size='30' class='bold green'>12</text><text x='1302' y='175' font-size='30' fill='#a85007' class='bold'>2</text></g>
+<rect x='256' y='232' width='1160' height='644' rx='12' fill='white' stroke='#dce7e6'/>
+<text x='284' y='277' font-size='20' class='bold'>业务流程图解</text><text x='1310' y='276' class='green'>系统管理 ↗</text>
+<text x='284' y='325' class='green bold'>巷道测量数字化</text><text x='427' y='325'>表面模型算量</text><text x='556' y='325'>三维矿体建模</text>
+<path class='line' d='M284 342H1388'/><path stroke='#08665f' stroke-width='3' d='M284 342h98'/>
+<g transform='translate(284 366)' color='#08766c'>
+<use href='#row'/><text x='24' y='52' fill='currentColor' class='bold'>01　/　外业</text><text x='24' y='91' font-size='19' class='bold'>现场采集</text>
+<g class='icon'><path d='M212 92V61Q240 23 268 61V92M206 93H276M230 91l10-32 10 32M240 91V59M234 51h12v8h-12zM552 48h54v46h-54zM552 62h54M552 78h54M570 62v32M588 62v32'/><path stroke-dasharray='3 3' d='M246 55l19 21M246 55l9-6'/></g>
+<text x='294' y='65' class='bold'>断面测量采集</text><text x='294' y='90' class='sub'>全站仪与激光测距</text><text x='632' y='65' class='bold'>数据数字化</text><text x='632' y='90' class='sub'>坐标转换与校核</text><text x='864' y='72' class='bold'>数字化测量台账</text><text x='864' y='97' class='sub'>导线点、断面数据入库</text></g>
+<g transform='translate(284 526)' color='#3167a0'>
+<use href='#row'/><text x='24' y='52' fill='currentColor' class='bold'>02　/　内业</text><text x='24' y='91' font-size='19' class='bold'>数字化成图</text>
+<g class='icon'><path d='M210 45v50h64M218 82l16-19 17 7 17-20M549 94h60M554 94V69a25 25 0 0 1 50 0V94'/><path stroke-dasharray='4 3' d='M560 94V69a19 19 0 0 1 38 0V94M579 37v62'/></g>
+<text x='294' y='65' class='bold'>巷道中线生成</text><text x='294' y='90' class='sub'>确定里程、坡度与方位</text><text x='632' y='65' class='bold'>断面图绘制</text><text x='632' y='90' class='sub'>套合实测与设计轮廓</text><text x='864' y='72' class='bold'>巷道断面图集</text><text x='864' y='97' class='sub'>按里程归档断面图</text></g>
+<g transform='translate(284 686)' color='#536383'>
+<use href='#row'/><text x='24' y='52' fill='currentColor' class='bold'>03　/　成果</text><text x='24' y='91' font-size='19' class='bold'>算量出数</text>
+<g class='icon'><path d='M214 60l27-15 28 15-28 16zM214 60v23l27 15 28-15V60M241 76v22M557 44h32l13 13v41h-45zM589 44v14h13M566 86h27M570 80v-8M579 80V64M588 80V69'/></g>
+<text x='294' y='65' class='bold'>储量断面算量</text><text x='294' y='90' class='sub'>按断面计算体积与储量</text><text x='632' y='65' class='bold'>一键出数</text><text x='632' y='90' class='sub'>生成图件与报表</text><text x='864' y='72' class='bold'>储量收方成果包</text><text x='864' y='97' class='sub'>汇总报表并回填台账</text></g>
+</svg>

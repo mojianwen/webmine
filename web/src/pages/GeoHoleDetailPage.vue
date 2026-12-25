@@ -64,6 +64,14 @@ const holeId = computed(() => {
 })
 const invalidId = computed(() => !isNew.value && holeId.value === 0)
 
+/** 页签：三维轨迹 / 孔口信息（页面锁一屏，两块内容不再上下堆叠） */
+const TABS = [
+  { key: 'scene', label: '三维轨迹' },
+  { key: 'info', label: '孔口信息' },
+] as const
+type DetailTab = (typeof TABS)[number]['key']
+const tab = ref<DetailTab>('scene')
+
 const detail = ref<HoleDetail | null>(null)
 const trajectory = ref<TrajectoryResult | null>(null)
 const loading = ref(false)
@@ -87,7 +95,10 @@ onMounted(async () => {
 
 // 从「录入钻孔」跳到详情后（组件复用），id 变化要重新拉
 watch(id, async (v) => {
-  if (v !== 'new') await load()
+  if (v !== 'new') {
+    tab.value = 'scene'
+    await load()
+  }
 })
 
 async function loadDatasets() {
@@ -143,6 +154,7 @@ function onCreated(holeId: number) {
     :title="isNew ? '录入钻孔' : `钻孔 ${detail?.hole.holeNo ?? ''}`"
     :description="isNew ? '录入孔口、测斜与样品。' : '孔口信息、测斜、样品与轨迹推算。'"
     bare
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <Route class="h-5 w-5 text-primary" />
@@ -156,7 +168,7 @@ function onCreated(holeId: number) {
     </template>
 
     <!-- 录入钻孔 -->
-    <div v-if="isNew" class="px-6 py-4">
+    <div v-if="isNew" class="min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <div
         v-if="mineError"
         class="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
@@ -179,7 +191,7 @@ function onCreated(holeId: number) {
     <!-- 错误 -->
     <div
       v-else-if="mineError || error"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -191,13 +203,36 @@ function onCreated(holeId: number) {
       </p>
     </div>
 
-    <!-- 详情 -->
-    <div v-else-if="detail" class="space-y-6 px-6 py-4">
-      <!-- 轨迹三维（S1）：放页面头部 —— 三维先给"这孔长什么样"，再往下才是数据摘要。
-           外层 v-else-if 已保证 detail 非空且非新建态，这里不重复判空（原先的
-           `v-if="detail && !isNew"` 在本分支里恒为真，属于死条件）。 -->
-      <HoleTrajectory3D :detail="detail" :trajectory="trajectory" />
+    <!-- 详情：两个页签（三维轨迹 / 孔口信息），页面锁一屏、不出现上下滚动条 -->
+    <div v-else-if="detail" class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 py-4">
+      <!-- 页签按钮 -->
+      <div class="flex shrink-0 flex-wrap items-center gap-2" role="tablist" aria-label="钻孔详情视图">
+        <button
+          v-for="t in TABS"
+          :key="t.key"
+          type="button"
+          role="tab"
+          :aria-selected="tab === t.key"
+          :class="
+            tab === t.key
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'border border-border bg-muted/30 text-muted-foreground hover:border-primary/50 hover:text-foreground'
+          "
+          class="rounded-lg px-4 py-1.5 text-sm font-medium transition-colors"
+          @click="tab = t.key"
+        >
+          {{ t.label }}
+        </button>
+      </div>
 
+      <!-- ① 三维轨迹（S1）：放页面头部 —— 先给"这孔长什么样"，占满剩余高度。
+           v-show 而非 v-if：切到「孔口信息」再切回来不重建 WebGL 场景。 -->
+      <div v-show="tab === 'scene'" class="min-h-0 flex-1 overflow-hidden">
+        <HoleTrajectory3D :detail="detail" :trajectory="trajectory" fill />
+      </div>
+
+      <!-- ② 孔口信息与明细（轨迹推算 / 测斜 / 样品）：页签内独立滚动，页面本身不滚 -->
+      <div v-show="tab === 'info'" class="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
       <!-- 孔口信息 -->
       <div class="rounded-lg border border-border p-4">
         <h3 class="text-sm font-medium">孔口信息</h3>
@@ -356,6 +391,7 @@ function onCreated(holeId: number) {
             </TableBody>
           </Table>
         </div>
+      </div>
       </div>
     </div>
 

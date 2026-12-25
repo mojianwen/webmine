@@ -6,7 +6,7 @@ import { Button } from '@mo/components'
 import { monitorSummary, myMinesApi, type MonitorSummary } from '../api/system'
 import { ApiError } from '../api/request'
 import { formatToday, greeting, statText } from '../lib/portal'
-import { hasPermission, roleLabel, useSession } from '../stores/session'
+import { hasPermission, useSession } from '../stores/session'
 import FlowTabs from '../components/FlowTabs.vue'
 
 const router = useRouter()
@@ -70,7 +70,7 @@ onMounted(loadSummary)
     <!-- 欢迎横幅：渐变底 + 白字 + 操作按钮 + 指标徽章；
          指标仅宽屏(xl+)显示，窄视口不换行、横幅保持单行高度，给流程图解让出纵向空间 -->
     <div
-      class="relative shrink-0 overflow-hidden rounded-xl bg-gradient-to-r from-primary to-emerald-600 p-3 text-white dark:from-cyan-800 dark:to-emerald-700"
+      class="relative shrink-0 overflow-hidden rounded-xl bg-gradient-to-r from-primary to-emerald-600 px-3 py-[17px] text-white dark:from-cyan-800 dark:to-emerald-700"
     >
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -100,9 +100,6 @@ onMounted(loadSummary)
         </div>
 
         <div class="flex items-center gap-2">
-          <span class="rounded-full bg-white/15 px-3 py-1 text-xs backdrop-blur">
-            {{ roleLabel }}
-          </span>
           <div v-if="canStats" class="hidden gap-2 xl:flex" :aria-busy="statsLoading" :title="statsHint">
             <div class="rounded-lg bg-white/10 px-3 py-1.5 text-center backdrop-blur">
               <p class="text-base font-semibold tabular-nums">{{ onlineText }}</p>

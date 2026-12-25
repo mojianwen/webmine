@@ -142,7 +142,7 @@ function maxCount(h: { counts: number[] }): number {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     :title="isZone ? '分区统计' : '基本统计'"
     :description="isZone
       ? '按岩性 / 中段 / 孔别分区统计品位分布，用于分区品位对比与圈矿参考。'
@@ -185,7 +185,7 @@ function maxCount(h: { counts: number[] }): number {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -197,7 +197,7 @@ function maxCount(h: { counts: number[] }): number {
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <!-- 元素选择 -->
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-muted-foreground">统计元素</span>

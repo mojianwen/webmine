@@ -1,0 +1,44 @@
+{
+  "projectId": 1,
+  "levels": [],
+  "blocks": [
+    {
+      "id": 1,
+      "blockNo": "B-1",
+      "blockName": "",
+      "boundary": "POLYGON((451995 2999995,452005 2999995,452005 3000005,451995 3000005,451995 2999995))",
+      "reserveCategory": "measured",
+      "sourceMode": "manual",
+      "calcStatus": "calculated",
+      "isExtrapolated": false,
+      "levelId": null,
+      "levelCode": "",
+      "levelElevation": null,
+      "floorElevation": 96,
+      "floorSource": "segment",
+      "areaHorizontal": 100,
+      "thicknessVertical": 4,
+      "thicknessUsed": 4,
+      "thicknessSource": "measured_avg",
+      "chainId": 3,
+      "calcAt": "2026-12-22T21:59:38+08:00",
+      "calcValid": true,
+      "tonnage": 1200,
+      "volume": 400,
+      "grades": {
+        "Au": 3.5
+      },
+      "overlaps": []
+    }
+  ],
+  "elements": [
+    "Au"
+  ],
+  "totalTonnage": 1200,
+  "totalVolume": 400,
+  "unlocatedCount": 0,
+  "floorFilledCount": 1,
+  "noThicknessCount": 0,
+  "overlapPairCount": 0,
+  "invalidCalcCount": 0
+}

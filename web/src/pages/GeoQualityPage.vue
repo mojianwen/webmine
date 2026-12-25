@@ -121,7 +121,7 @@ const dimEntries = computed(() => Object.entries(detail.value?.dims ?? {}))
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="数据质量报告"
     description="百分制评分 + 六维指标 + 扣分明细，报告绑定数据集版本，版本变更后自动标记过期。"
     bare
@@ -149,7 +149,7 @@ const dimEntries = computed(() => Object.entries(detail.value?.dims ?? {}))
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -158,7 +158,7 @@ const dimEntries = computed(() => Object.entries(detail.value?.dims ?? {}))
       <p class="mt-1">{{ (mineError || pageError)?.message }}</p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <EmptyState
         v-if="!reports.length && !loading"
         title="还没有质量报告"

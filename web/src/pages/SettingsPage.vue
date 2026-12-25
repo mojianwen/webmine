@@ -164,7 +164,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageSection title="系统参数" description="阈值、开关与默认值的集中维护入口。">
+  <PageSection title="系统参数" description="阈值、开关与默认值的集中维护入口。" fill>
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <Input
         v-model="keyword"

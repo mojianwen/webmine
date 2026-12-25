@@ -151,7 +151,7 @@ function fmtTime(v: string | undefined | null): string {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="储量成果报告"
     description="上半段管成果版本：汇总两法结果、提交审批、审批通过后发布为只读，未审批导出带「草稿」水印；下半段按一条计算链出储量汇总表，每个吨位都能追到口径与数据版本。"
     bare
@@ -180,7 +180,7 @@ function fmtTime(v: string | undefined | null): string {
             {{ c.code }} · v{{ c.datasetVersionId }} · {{ blockChainTypeLabel(c.calcType) }}
           </option>
         </select>
-        <Button variant="outline" size="sm" :disabled="!result" @click="printReport">
+        <Button size="sm" :disabled="!result" @click="printReport">
           <Printer class="h-3.5 w-3.5" />
           打印 / 存 PDF
         </Button>
@@ -189,7 +189,7 @@ function fmtTime(v: string | undefined | null): string {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -201,7 +201,7 @@ function fmtTime(v: string | undefined | null): string {
       </p>
     </div>
 
-    <div v-else class="space-y-4 px-6 py-4">
+    <div v-else class="space-y-4 min-h-0 flex-1 overflow-y-auto px-6 py-4">
       <!-- 成果版本（PG-45 上半段，API-119~124）：汇总 → 提交 → 审批 → 发布只读 -->
       <ReserveVersionPanel :mine-id="mineId ?? 0" :project-id="projectId" />
 

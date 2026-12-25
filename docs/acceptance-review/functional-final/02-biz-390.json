@@ -1,0 +1,555 @@
+[
+  {
+    "pg": "21",
+    "path": "/geo/holes/mapping",
+    "errors": [],
+    "clicked": [
+      "刷新:click",
+      "新建钻孔库:dialog",
+      "新建映射方案:dialog"
+    ],
+    "at": "#/geo/holes/mapping",
+    "main": "地质工程管理系统\n建库与字段映射\n\n管理钻孔库（数据集）与导入用的字段映射方案。\n\n返回钻孔库总览\n刷新\n钻孔",
+    "buttons": [
+      "打开导航",
+      "返回钻孔库总览",
+      "刷新",
+      "新建钻孔库",
+      "新建映射方案"
+    ]
+  },
+  {
+    "pg": "23",
+    "path": "/geo/import",
+    "errors": [],
+    "clicked": [],
+    "at": "#/geo/import",
+    "main": "地质工程管理系统\n批量导入\n\nExcel / CAD / CASS 数据导入四步向导：上传 → 映射 → 校验",
+    "buttons": [
+      "打开导航",
+      "Excel 表格",
+      "CAD 图纸",
+      "CASS 点位",
+      "单表导入",
+      "整簿一键导入"
+    ]
+  },
+  {
+    "pg": "24",
+    "path": "/geo/check",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/geo/check",
+    "main": "地质工程管理系统\n数据检查与清理\n\n体检数据的完整性、一致性与区间合规性；错误级问题未处理前会阻断算量与出图。",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "执行体检"
+    ]
+  },
+  {
+    "pg": "25",
+    "path": "/geo/topgrade",
+    "errors": [],
+    "clicked": [
+      "新建方案:dialog"
+    ],
+    "at": "#/geo/topgrade",
+    "main": "地质工程管理系统\n特高品位处理\n\n按倍数/分位数识别特高品位，用 cap、separate、exclude 三",
+    "buttons": [
+      "打开导航",
+      "新建方案"
+    ]
+  },
+  {
+    "pg": "28",
+    "path": "/geo/composite",
+    "errors": [],
+    "clicked": [
+      "新建方案:dialog"
+    ],
+    "at": "#/geo/composite",
+    "main": "地质工程管理系统\n组合样品\n\n按固定长度把不等长样品按累计金属量守恒切分为组合样；残段可并入、单独成段或丢弃。",
+    "buttons": [
+      "打开导航",
+      "新建方案"
+    ]
+  },
+  {
+    "pg": "30",
+    "path": "/geo/import/cad",
+    "errors": [],
+    "clicked": [],
+    "at": "#/geo/import/cad",
+    "main": "地质工程管理系统\n批量导入\n\nExcel / CAD / CASS 数据导入四步向导：上传 → 映射 → 校验",
+    "buttons": [
+      "打开导航",
+      "Excel 表格",
+      "CAD 图纸",
+      "CASS 点位"
+    ]
+  },
+  {
+    "pg": "31",
+    "path": "/geo/import/cass",
+    "errors": [],
+    "clicked": [],
+    "at": "#/geo/import/cass",
+    "main": "地质工程管理系统\n批量导入\n\nExcel / CAD / CASS 数据导入四步向导：上传 → 映射 → 校验",
+    "buttons": [
+      "打开导航",
+      "Excel 表格",
+      "CAD 图纸",
+      "CASS 点位"
+    ]
+  },
+  {
+    "pg": "32",
+    "path": "/geo/versions",
+    "errors": [
+      "400/api/v1/geo/datasets/2/manifest",
+      "400/api/v1/geo/datasets/2/manifest"
+    ],
+    "clicked": [],
+    "at": "#/geo/versions",
+    "main": "地质工程管理系统\n数据集版本\n\n版本链是统计与质量报告的锚点：改一次数据留一条痕，提交一次生成一版。对比看净差",
+    "buttons": [
+      "打开导航",
+      "!版本对比",
+      "导出",
+      "提交新版本"
+    ]
+  },
+  {
+    "pg": "40",
+    "path": "/reserve/delineate",
+    "errors": [],
+    "clicked": [],
+    "at": "#/reserve/delineate",
+    "main": "地质工程管理系统\n圈矿工作台\n\n按工业指标沿钻孔逐样扫描，圈出连续矿段：单样分类 → 粗合并 → 夹石判定 →",
+    "buttons": [
+      "打开导航",
+      "!预演",
+      "!圈定并落库",
+      "去矿段列表调整"
+    ]
+  },
+  {
+    "pg": "41",
+    "path": "/reserve/cutoff",
+    "errors": [],
+    "clicked": [
+      "新建方案:dialog"
+    ],
+    "at": "#/reserve/cutoff",
+    "main": "地质工程管理系统\n工业指标方案\n\n一套指标定一套圈矿规则：边界品位、最低工业品位、最小可采厚度、夹石厚度、矿体",
+    "buttons": [
+      "打开导航",
+      "新建方案"
+    ]
+  },
+  {
+    "pg": "42",
+    "path": "/reserve/segments",
+    "errors": [],
+    "clicked": [],
+    "at": "#/reserve/segments",
+    "main": "地质工程管理系统\n矿段列表\n\n按方案与孔查看圈出的矿段，逐段核对理由链；切错的地方可以拆分、合并或手工改边界—",
+    "buttons": [
+      "打开导航",
+      "!合并所选（0）",
+      "!上一页",
+      "!下一页"
+    ]
+  },
+  {
+    "pg": "43",
+    "path": "/reserve/blocks/divide",
+    "errors": [],
+    "clicked": [],
+    "at": "#/reserve/blocks/divide",
+    "main": "地质工程管理系统\n块段划分工作台\n\n把矿段切成互不重叠、合起来盖满矿段的块段。手工划块：粘贴一圈坐标即可；划完",
+    "buttons": [
+      "打开导航",
+      "手工划块"
+    ]
+  },
+  {
+    "pg": "44",
+    "path": "/reserve/blocks/calc",
+    "errors": [],
+    "clicked": [],
+    "at": "#/reserve/blocks/calc",
+    "main": "地质工程管理系统\n块段计算\n\n面积 × 配套厚度 = 体积，× 体重 = 吨位，× 品位 × 系数 = 金属量",
+    "buttons": [
+      "打开导航",
+      "!开始计算",
+      "刷新块段"
+    ]
+  },
+  {
+    "pg": "45",
+    "path": "/reserve/report",
+    "errors": [],
+    "clicked": [],
+    "at": "#/reserve/report",
+    "main": "地质工程管理系统\n储量成果报告\n\n上半段管成果版本：汇总两法结果、提交审批、审批通过后发布为只读，未审批导出带",
+    "buttons": [
+      "打开导航",
+      "!打印 / 存 PDF",
+      "汇总成果版本"
+    ]
+  },
+  {
+    "pg": "46",
+    "path": "/reserve/sections",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/reserve/sections",
+    "main": "地质工程管理系统\n断面系列管理\n\n按方位与间距批量切制断面线。切完每条断面都要画矿体轮廓才能积分；范围优先取块",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "!切制断面"
+    ]
+  },
+  {
+    "pg": "47",
+    "path": "/reserve/sections/edit",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/reserve/sections/edit",
+    "main": "地质工程管理系统\n断面编辑\n\n逐条断面画矿体轮廓（矿体减去夹石 = 净面积），必要时记录尖灭与外推。轮廓是断面",
+    "buttons": [
+      "打开导航",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "48",
+    "path": "/reserve/sections/calc",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/reserve/sections/calc",
+    "main": "地质工程管理系统\n断面法计算\n\n相邻断面按公式逐段积分 → 累加体积 → × 体重 → 吨位 → × 品位 ×",
+    "buttons": [
+      "打开导航",
+      "!开始计算",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "49",
+    "path": "/reserve/compare",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/reserve/compare",
+    "main": "地质工程管理系统\n两法对比\n\n块段法与断面法交叉验证：口径必须完全一致（版本/指标/系数/体重），差异率以断面",
+    "buttons": [
+      "打开导航",
+      "!开始对比",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "50",
+    "path": "/surface/dtm",
+    "errors": [],
+    "clicked": [
+      "新建 DTM:click"
+    ],
+    "at": "#/surface/dtm",
+    "main": "地质工程管理系统\n数字地形模型\n\n三角网地表（DTM）：点集构网的产物，是体积算量、剖面与三维查看的底座。\n\n",
+    "buttons": [
+      "打开导航",
+      "新建 DTM",
+      "刷新",
+      "FF",
+      "三维查看",
+      "_"
+    ]
+  },
+  {
+    "pg": "51",
+    "path": "/surface/dtm/new",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/surface/dtm/new",
+    "main": "地质工程管理系统\nDTM 生成向导\n\n点集 → 构网参数 → 生成三角网地形。构网完成后直接进入三维查看器。\n",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "导入新点集",
+      "!下一步：构网参数"
+    ]
+  },
+  {
+    "pg": "52",
+    "path": "/surface/dtm/2",
+    "errors": [
+      "409/api/v1/surface/dtms/2/mesh",
+      "409/api/v1/surface/dtms/2/mesh"
+    ],
+    "clicked": [],
+    "at": "#/surface/dtm/2",
+    "main": "地质工程管理系统\n返回\nFF\nv1\n可用\n\nFF\n\n重载\n点数\n0\n三角面\n0\n分块\n0\n高程范围\n— ~ —",
+    "buttons": [
+      "打开导航",
+      "返回",
+      "重载",
+      "!轴测",
+      "!俯视",
+      "!正视",
+      "!侧视",
+      "!复位",
+      "!线框",
+      "!钻孔",
+      "!块段",
+      "!等高线 DXF",
+      "!剖面 DXF"
+    ]
+  },
+  {
+    "pg": "53",
+    "path": "/surface/volume",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/surface/volume",
+    "main": "地质工程管理系统\n体积计算\n\n两期 DTM 之间的挖填方量。上期为较新地表、下期为较旧地表，净方量 = 挖方 ",
+    "buttons": [
+      "打开导航",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "54",
+    "path": "/surface/volume/layers",
+    "errors": [],
+    "clicked": [],
+    "at": "#/surface/volume/layers",
+    "main": "地质工程管理系统\n分层报量配置\n\n配置按高程分层的报量口径，生成表达式后带到体积计算（格网法）使用。\n\n注意口",
+    "buttons": [
+      "打开导航",
+      "10m",
+      "20m",
+      "25m",
+      "50m",
+      "复制",
+      "回填为参数",
+      "去体积计算",
+      "保存当前"
+    ]
+  },
+  {
+    "pg": "55",
+    "path": "/surface/balance",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/surface/balance",
+    "main": "地质工程管理系统\n土方平衡\n\n在单期地形上求挖填相等的平衡标高，或验算某个指定标高下的挖填差与残差。\n\n刷新\n",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "求平衡标高"
+    ]
+  },
+  {
+    "pg": "60",
+    "path": "/survey/import",
+    "errors": [],
+    "clicked": [
+      "刷新:click",
+      "新建:dialog"
+    ],
+    "at": "#/survey/import",
+    "main": "地质工程管理系统\n测量数据导入\n\n导线（巷道名 + 测站）是骨架，支距是断面的原始数据。一组支距即刻生成一个断",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "新建"
+    ]
+  },
+  {
+    "pg": "61",
+    "path": "/survey/sections",
+    "errors": [],
+    "clicked": [
+      "刷新:click",
+      "查询:click"
+    ],
+    "at": "#/survey/sections",
+    "main": "地质工程管理系统\n巷道断面\n\n断面按巷道归集；三心拱等无法参数化的类型用实测点内插生成。面积一律由服务端重算。",
+    "buttons": [
+      "打开导航",
+      "内插三心拱",
+      "刷新",
+      "查询",
+      "重置"
+    ]
+  },
+  {
+    "pg": "62",
+    "path": "/survey/tunnel",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/survey/tunnel",
+    "main": "地质工程管理系统\n构体参数\n\n选择巷道（可多选，交集部分会被布尔并集合并）\n\n没有可构体的巷道。每条巷道至少需",
+    "buttons": [
+      "打开导航",
+      "_",
+      "_",
+      "!生成巷道实体",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "63",
+    "path": "/survey/junction",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/survey/junction",
+    "main": "地质工程管理系统\n裁剪参数\n\n目标实体（被裁的那条）\n\n没有可裁剪的实体。请先到「巷道实体生成」建出实体，并在",
+    "buttons": [
+      "打开导航",
+      "!执行裁剪并计量",
+      "刷新",
+      "刷新"
+    ]
+  },
+  {
+    "pg": "64",
+    "path": "/survey/grade-line",
+    "errors": [],
+    "clicked": [],
+    "at": "#/survey/grade-line",
+    "main": "地质工程管理系统\n腰线参数\n\n巷道\n\n还没有巷道。巷道由导线派生：在下面选一条导线点「生成巷道」即可，不用手工",
+    "buttons": [
+      "打开导航",
+      "!生成腰线"
+    ]
+  },
+  {
+    "pg": "65",
+    "path": "/drawing/config",
+    "errors": [],
+    "clicked": [],
+    "at": "#/drawing/config",
+    "main": "地质工程管理系统\n出图参数\n图框模板\nA1 标准图框 1:2000 · A1 · 1:2000 · 默认\nA0",
+    "buttons": [
+      "打开导航",
+      "!出图准备"
+    ]
+  },
+  {
+    "pg": "66",
+    "path": "/drawing/preview",
+    "errors": [],
+    "clicked": [],
+    "at": "#/drawing/preview",
+    "main": "地质工程管理系统\n出图配置\n图纸预览\n刷新\n导出 DXF\n\n还没有图纸\n\n先去「出图配置」准备一张图：选图框与",
+    "buttons": [
+      "打开导航",
+      "出图配置",
+      "!刷新",
+      "!导出 DXF"
+    ]
+  },
+  {
+    "pg": "70",
+    "path": "/output/templates",
+    "errors": [],
+    "clicked": [
+      "新建模板:click"
+    ],
+    "at": "#/output/templates",
+    "main": "地质工程管理系统\n报表模板映射\n\n上传客户 xlsx 表样后配置列映射；缺必需列时保存会被拒绝。\n\n新建模板\n",
+    "buttons": [
+      "打开导航",
+      "新建模板",
+      "块段法储量表（标准） 默认 块段法块段表 · 16 列",
+      "内外检质量统计表（标准） 默认 内外检质量统计表 · 7 列",
+      "验收工程量月报表（标准） 默认 验收工程量表 · 12 列",
+      "断面法计算表（标准） 默认 断面法逐段计算表 · 13 列",
+      "保存",
+      "按字段顺序铺满",
+      "加一列",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_",
+      "_"
+    ]
+  },
+  {
+    "pg": "71",
+    "path": "/output/reports",
+    "errors": [],
+    "clicked": [],
+    "at": "#/output/reports",
+    "main": "地质工程管理系统\n报表预览导出\n\n预览只取数不落盘；导出会按模板回填 xlsx，未审批的成果打草稿水印。\n\n内",
+    "buttons": [
+      "打开导航",
+      "!预览",
+      "!导出 xlsx"
+    ]
+  },
+  {
+    "pg": "72",
+    "path": "/reserve/orebody",
+    "errors": [],
+    "clicked": [
+      "刷新:click"
+    ],
+    "at": "#/reserve/orebody",
+    "main": "地质工程管理系统\n矿体展示\n\n矿体按品位连续着色，与地形、钻孔孔口同场景套合。只读视图：数字全部来自已算好的块",
+    "buttons": [
+      "打开导航",
+      "刷新",
+      "探明",
+      "控制",
+      "推断",
+      "只看失格",
+      "地形",
+      "钻孔",
+      "平滑",
+      "轴测",
+      "俯视",
+      "正视",
+      "自转",
+      "聚焦矿体",
+      "复位",
+      "存图"
+    ]
+  }
+]

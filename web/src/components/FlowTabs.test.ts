@@ -3,17 +3,17 @@ import { describe, expect, it } from 'vitest'
 import FlowTabs from './FlowTabs.vue'
 
 describe('FlowTabs', () => {
-  it('渲染三业务页签，默认展示巷道测量画板', () => {
+  it('渲染三业务页签，默认展示三维矿体建模画板', () => {
     const wrapper = mount(FlowTabs)
 
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs.map((t) => t.text())).toEqual(['巷道测量数字化', '表面模型算量', '三维矿体建模'])
+    expect(tabs.map((t) => t.text())).toEqual(['三维矿体建模', '巷道测量数字化', '表面模型算量'])
     expect(tabs[0]!.attributes('aria-selected')).toBe('true')
 
     // 原生画板：阶段卡 / 节点徽标 / 成果盒 / 反哺标签齐全，不再有 iframe
     expect(wrapper.find('iframe').exists()).toBe(false)
-    expect(wrapper.text()).toContain('外业采集')
-    expect(wrapper.text()).toContain('断面测量采集')
+    expect(wrapper.text()).toContain('勘查准备')
+    expect(wrapper.text()).toContain('勘查数据整编')
     expect(wrapper.text()).toContain('阶段成果 ①')
     expect(wrapper.text()).toContain('成果反哺')
     expect(wrapper.findAll('.badge')).toHaveLength(6)
@@ -24,14 +24,14 @@ describe('FlowTabs', () => {
     const wrapper = mount(FlowTabs)
 
     await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
+    expect(wrapper.text()).toContain('外业采集')
+    expect(wrapper.text()).toContain('断面测量采集')
+    expect(wrapper.text()).toContain('算量出数')
+
+    await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
     expect(wrapper.text()).toContain('数据准备')
     expect(wrapper.text()).toContain('建模分析')
     expect(wrapper.text()).toContain('算量出图')
-
-    await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
-    expect(wrapper.text()).toContain('勘查准备')
-    expect(wrapper.text()).toContain('矿体建模')
-    expect(wrapper.text()).toContain('出图报表')
   })
 
   it('画板节点示意图来自原始文档（SVG 原文注入）', () => {

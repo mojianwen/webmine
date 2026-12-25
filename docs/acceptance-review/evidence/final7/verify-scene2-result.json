@@ -1,0 +1,356 @@
+{
+ "at": "2026-12-23T06:48:17.218Z",
+ "results": [
+  {
+   "id": "S0-1",
+   "name": "DTM A 面数（15×15 → 2×14×14）",
+   "want": 392,
+   "got": 392,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S0-2",
+   "name": "DTM A 参与构网点数",
+   "want": 225,
+   "got": 225,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-05a",
+   "name": "inside 构网成功",
+   "want": "ready",
+   "got": "ready",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-05b",
+   "name": "面数 < 全域 392（边界外三角被裁）",
+   "want": "<392",
+   "got": 308,
+   "tol": 0,
+   "pass": true,
+   "note": "裁后/全域 = 78.6%"
+  },
+  {
+   "id": "S2-05c",
+   "name": "面数约为全域 80%（±8%）",
+   "want": "≈314",
+   "got": 308,
+   "tol": "±8%",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-05d",
+   "name": "inside 构网面积（560×700，三角离散）",
+   "want": 392000,
+   "got": 385000,
+   "tol": "±2%",
+   "pass": true,
+   "note": "偏差 -1.79%"
+  },
+  {
+   "id": "S2-06",
+   "name": "不传 boundaryWkt",
+   "want": "400（业务码任意）",
+   "got": "400/10001",
+   "tol": 0,
+   "pass": true,
+   "note": "闭合线内构网必须提供 boundaryWkt"
+  },
+  {
+   "id": "S2-20a",
+   "name": "边界面积",
+   "want": 40000,
+   "got": 40000,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20b",
+   "name": "边界内挖方 = 40,000×5",
+   "want": 200000,
+   "got": 200000,
+   "tol": "≤0.1%",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20c",
+   "name": "边界内填方",
+   "want": 0,
+   "got": 0,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20d",
+   "name": "边界来源",
+   "want": "user",
+   "got": "user",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20e",
+   "name": "与全域体积之比（应为 4/49 = 8.16%）",
+   "want": "（记录）",
+   "got": "8.163%",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20f",
+   "name": "比例守恒：4/49",
+   "want": "8.163%",
+   "got": "8.163%",
+   "tol": "±0.1%",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-13a",
+   "name": "boundarySource",
+   "want": "intersection",
+   "got": "intersection",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-13b",
+   "name": "boundaryArea",
+   "want": 490000,
+   "got": 490000,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-12",
+   "name": "全域挖方（解析 490,000×5）",
+   "want": 2450000,
+   "got": 2450000,
+   "tol": "1e-6",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-12b",
+   "name": "全域填方",
+   "want": 0,
+   "got": 0,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-15a",
+   "name": "层数",
+   "want": 5,
+   "got": 5,
+   "tol": 0,
+   "pass": true,
+   "note": "940.000-962.000 / 962.000-984.000 / 984.000-1006.000 / 1006.000-1028.000 / 1028.000-1050.000"
+  },
+  {
+   "id": "S2-15b",
+   "name": "Σ层挖方 = 全域",
+   "want": 2450000,
+   "got": "2450000.000",
+   "tol": "≤1e-6",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-15c",
+   "name": "layerSumMatches 标志",
+   "want": true,
+   "got": true,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-15d",
+   "name": "末层 isLastClosed",
+   "want": true,
+   "got": true,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-15e",
+   "name": "各层挖方",
+   "want": "（记录）",
+   "got": "940.000~962.000:191241 | 962.000~984.000:374284 | 984.000~1006.000:749193 | 1006.000~1028.000:718834 | 1028.000~1050.000:416447",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-15x",
+   "name": "顶层未覆盖最高点 → 60009（不是静默漏量）",
+   "want": "dead/60009",
+   "got": "dead/60009",
+   "tol": 0,
+   "pass": true,
+   "note": "[60009] 分层区间 [940.000, 1045.000] 没有覆盖实际高程 [945.258, 1049.796]：顶层 1045.000 m 以外还有 42020.444 m³（挖，占 1.72%）。这部分方量"
+  },
+  {
+   "id": "S2-16-起点 0",
+   "name": "layerDsl=起点 0",
+   "want": "400",
+   "got": "400/60008",
+   "tol": 0,
+   "pass": true,
+   "note": "第 1 段展开后层数超过上限 200（请加大步距）；正确写法如 \"0 20 100 ; sum(ne"
+  },
+  {
+   "id": "S2-16-步长 0",
+   "name": "layerDsl=步长 0",
+   "want": "400",
+   "got": "400/60008",
+   "tol": 0,
+   "pass": true,
+   "note": "第 1 行第 1 列：步距必须大于 0（当前 0.000）；正确写法如 \"0 20 100 ; su"
+  },
+  {
+   "id": "S2-16-超 255 字符",
+   "name": "layerDsl=超 255 字符",
+   "want": "400",
+   "got": "400/60008",
+   "tol": 0,
+   "pass": true,
+   "note": "分层表达式过长（261 字符，上限 255）：请用步距写法表达同样的分层，如 1100 20 120"
+  },
+  {
+   "id": "S2-18a",
+   "name": "平衡标高落在 A 期高程区间内（950~1050）",
+   "want": "950~1050",
+   "got": "1004.680",
+   "tol": 0,
+   "pass": true,
+   "note": "converged=true iter=6"
+  },
+  {
+   "id": "S2-18b",
+   "name": "平衡点｜clip−fill｜/（clip+fill）",
+   "want": "≤1%",
+   "got": "0.0674%",
+   "tol": "≤1%",
+   "pass": true,
+   "note": "clip=4914076.965609 fill=4920706.184359"
+  },
+  {
+   "id": "S2-18c",
+   "name": "收敛标志",
+   "want": true,
+   "got": true,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-19-H*+5",
+   "name": "H*+5 方向",
+   "want": "fill>clip",
+   "got": "clip=3712441.8 fill=6169293.0",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-19-H*−5",
+   "name": "H*−5 方向",
+   "want": "clip>fill",
+   "got": "clip=6306869.0 fill=3863720.3",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20b-1",
+   "name": "边界面积",
+   "want": 40000,
+   "got": 40000,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-20b-2",
+   "name": "边界内仍能求平衡",
+   "want": "≤1%",
+   "got": "0.379%",
+   "tol": "≤1%",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-22a",
+   "name": "同编号重算产生新版本",
+   "want": 2,
+   "got": 2,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-22b",
+   "name": "旧版本仍可查",
+   "want": 1,
+   "got": 1,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-23a",
+   "name": "全域体积失格",
+   "want": false,
+   "got": false,
+   "tol": 0,
+   "pass": true,
+   "note": "DTM E2E-DTM-A-82752 已重新构网（版本 2），本结果基于旧图形"
+  },
+  {
+   "id": "S2-23b",
+   "name": "分层结果失格",
+   "want": false,
+   "got": false,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-23c",
+   "name": "平衡结果失格",
+   "want": false,
+   "got": false,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S2-23d",
+   "name": "失格后数值不变（历史留痕）",
+   "want": "2450000.000000",
+   "got": "2450000.000000",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  }
+ ]
+}

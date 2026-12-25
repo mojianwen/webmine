@@ -114,8 +114,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
+    <div v-if="mineError" class="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
       <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
     </div>
 
@@ -123,6 +123,7 @@ onMounted(load)
       bare
       title="数字地形模型"
       description="三角网地表（DTM）：点集构网的产物，是体积算量、剖面与三维查看的底座。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon><Mountain class="size-5 text-primary" /></template>
       <template #actions>
@@ -134,7 +135,7 @@ onMounted(load)
         </Button>
       </template>
 
-      <div v-if="loadError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+      <div v-if="loadError" class="m-4 shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
         {{ loadError }}
       </div>
 
@@ -144,20 +145,21 @@ onMounted(load)
         description="DTM 由点集构网生成。点「新建 DTM」进入生成向导：先导入地表散点（CSV/CASS）或直接用钻孔孔口，再设置构网参数。"
       />
 
-      <Table v-else>
-        <TableHeader>
-          <TableRow>
-            <TableHead>编码 / 名称</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead class="text-right">点数</TableHead>
-            <TableHead class="text-right">三角面</TableHead>
-            <TableHead class="text-right">分块</TableHead>
-            <TableHead class="text-right">高程范围（m）</TableHead>
-            <TableHead class="text-right">投影面积</TableHead>
-            <TableHead class="text-right">版本</TableHead>
-            <TableHead class="text-right">操作</TableHead>
-          </TableRow>
-        </TableHeader>
+      <div v-else class="min-h-0 flex-1 overflow-hidden px-6 pb-4 pt-2">
+        <Table container-class="h-full">
+          <TableHeader class="sticky top-0 z-10 bg-card">
+            <TableRow>
+              <TableHead class="whitespace-nowrap">编码 / 名称</TableHead>
+              <TableHead class="whitespace-nowrap">状态</TableHead>
+              <TableHead class="whitespace-nowrap text-right">点数</TableHead>
+              <TableHead class="whitespace-nowrap text-right">三角面</TableHead>
+              <TableHead class="whitespace-nowrap text-right">分块</TableHead>
+              <TableHead class="whitespace-nowrap text-right">高程范围（m）</TableHead>
+              <TableHead class="whitespace-nowrap text-right">投影面积</TableHead>
+              <TableHead class="whitespace-nowrap text-right">版本</TableHead>
+              <TableHead class="whitespace-nowrap text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
         <TableBody>
           <TableRow v-for="row in rows" :key="row.id">
             <TableCell>
@@ -194,7 +196,8 @@ onMounted(load)
             </TableCell>
           </TableRow>
         </TableBody>
-      </Table>
+        </Table>
+      </div>
     </PageSection>
 
     <DialogRoot :open="!!pendingDelete" @update:open="(v: boolean) => !v && (pendingDelete = null)">

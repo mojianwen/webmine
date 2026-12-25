@@ -105,11 +105,12 @@ function jumpTo(name?: string) {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
     <PageSection
       title="高程基准"
       description="高程基准与平面坐标系独立配置、可任意组合。每个数据集都必须带基准标识，图签与报表页脚会打印它。"
       bare
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon>
         <Layers3 class="h-5 w-5 text-primary" />
@@ -130,7 +131,7 @@ function jumpTo(name?: string) {
 
       <div
         v-if="mineError || pageError"
-        class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
       >
         <p class="flex items-center gap-1.5 font-medium">
           <TriangleAlert class="h-4 w-4" />
@@ -139,29 +140,29 @@ function jumpTo(name?: string) {
         <p class="mt-1">{{ (mineError || pageError)?.message }}</p>
       </div>
 
-      <div class="px-6 pb-4 pt-2">
-        <div v-if="items.length" class="overflow-x-auto">
-          <Table>
-            <TableHeader>
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-4 pt-2">
+        <div v-if="items.length" class="min-h-0 flex-1">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-40">编码</TableHead>
+                <TableHead class="w-40 whitespace-nowrap">编码</TableHead>
                 <TableHead>名称</TableHead>
-                <TableHead class="w-40">类型</TableHead>
-                <TableHead class="w-40">与 1985 高程差值</TableHead>
-                <TableHead class="w-24">生效</TableHead>
+                <TableHead class="w-40 whitespace-nowrap">类型</TableHead>
+                <TableHead class="w-40 whitespace-nowrap">与 1985 高程差值</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">生效</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               <TableRow v-for="v in items" :key="v.id">
                 <TableCell><span class="font-mono text-xs">{{ v.code }}</span></TableCell>
                 <TableCell class="text-sm">{{ v.name }}</TableCell>
-                <TableCell class="text-xs text-muted-foreground">{{ vdatumTypeLabel(v.vdatumType) }}</TableCell>
+                <TableCell class="text-xs">{{ vdatumTypeLabel(v.vdatumType) }}</TableCell>
                 <TableCell class="tabular-nums text-xs">{{ v.offsetToNational.toFixed(4) }} m</TableCell>
                 <TableCell>
-                  <Badge v-if="v.isCurrent" variant="outline" class="border-emerald-500/40 text-emerald-600">
+                  <Badge v-if="v.isCurrent" variant="outline" class="whitespace-nowrap border-emerald-500/40 text-emerald-600">
                     当前
                   </Badge>
-                  <Button v-else-if="canSwitch" size="sm" variant="outline" :disabled="switching || loading || creating" @click="setCurrent(v)">设为当前</Button>
+                  <Button v-else-if="canSwitch" size="sm" variant="outline" class="whitespace-nowrap" :disabled="switching || loading || creating" @click="setCurrent(v)">设为当前</Button>
                   <span v-else class="text-xs text-muted-foreground">—</span>
                 </TableCell>
               </TableRow>
@@ -170,6 +171,7 @@ function jumpTo(name?: string) {
         </div>
         <EmptyState
           v-else-if="!loading"
+          class="my-4"
           title="还没有高程基准"
           description="至少需要一个基准（通常是 1985 国家高程）才能建项目。"
         />

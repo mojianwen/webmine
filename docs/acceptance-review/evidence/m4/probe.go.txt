@@ -1,0 +1,57 @@
+package surface
+
+import (
+ "context"
+ "encoding/json"
+ "os"
+ "path/filepath"
+ "testing"
+)
+
+func TestM4Review(test *testing.T) {
+ db:=openTestDB(test)
+ fs:=newFileService(test,db)
+ service:=NewService(NewRepo(db)).WithFiles(fs)
+ ctx:=context.Background()
+ root:=os.Getenv("M4_REVIEW_ROOT")
+ if root=="" {test.Skip("M4_REVIEW_ROOT unset")}
+ check:=func(err error){if err!=nil {test.Fatal(err)}}
+ save:=func(name string,data any){raw,err:=json.MarshalIndent(data,"","  ");check(err);check(os.WriteFile(filepath.Join(root,name+".json"),raw,0600))}
+ ids:=[]int64{}
+ for index,filename:=range []string{"04_points_a.csv","05_points_b.csv","04_points_a.csv","06_points_c.csv"}{
+  data,err:=os.ReadFile(filepath.Join("../../scripts/qa/e2e/data",filename));check(err)
+  code:=[]string{"SUR-A","SUR-B","SUR-IN","SUR-C"}[index]
+  imp,err:=service.ImportPointSet(ctx,1,1,ImportRequest{Code:code,Name:code,SourceType:"csv",FileID:uploadCSV(test,fs,1,string(data)),DedupeRule:"first",DedupeDist:0.01,Mapping:&ColumnMapping{No:"点号",Code:"编码",E:"E",N:"N",Z:"Z"}});check(err)
+  build:=BuildRequest{Code:code,Name:code,PointSetID:imp.PointSet.ID,Mode:"scatter"}
+  if index==2 {build.Mode="inside";build.BoundaryWKT="POLYGON((500000 3200000,500560 3200000,500560 3200700,500000 3200700,500000 3200000))"}
+  result,err:=service.BuildDtm(ctx,1,1,build);check(err);check(service.ExecuteBuild(ctx,1,result.DtmID,nil))
+  model,err:=service.GetDtm(ctx,1,result.DtmID);check(err);save(code,model);ids=append(ids,result.DtmID)
+ }
+ boundary:="POLYGON((500200 3200200,500400 3200200,500400 3200400,500200 3200400,500200 3200200))"
+ for _,name:=range []string{"tin","reverse","grid","short","clip","inside","inreverse","ingrid","periodC","threshold"}{
+  request:=VolumeRequest{UpperDtmID:ids[1],LowerDtmID:ids[0],Code:name,MinThickness:0.01}
+  method:=VolumeMethodTin
+  switch name {
+  case "reverse": request.UpperDtmID,request.LowerDtmID=ids[0],ids[1]
+  case "grid","short": method=VolumeMethodGrid;request.GridSpacing=5;request.LayerDSL="940 22 1050";if name=="short" {request.LayerDSL="940 21 1045"}
+  case "clip": request.BoundaryWKT=boundary
+  case "inside":request.LowerDtmID=ids[2]
+  case "inreverse":request.UpperDtmID=ids[2];request.LowerDtmID=ids[1]
+  case "ingrid":request.LowerDtmID=ids[2];method=VolumeMethodGrid;request.GridSpacing=5
+  case "periodC":request.UpperDtmID=ids[3]
+  case "threshold":request.MinThickness=50
+  }
+  started,err:=service.StartVolume(ctx,1,1,request,method)
+  if err!=nil {save(name,err.Error());continue}
+  view,err:=service.GetVolume(ctx,1,started.VolumeID);check(err);save(name,view)
+ }
+ for _,name:=range []string{"balance","bounded","high","low"}{
+  request:=BalanceRequest{DtmID:ids[0],Code:name,Tolerance:0.01};if name=="bounded"{request.BoundaryWKT=boundary}
+  if name=="high" || name=="low" {height:=1009.680;if name=="low"{height=999.680};request.TargetMode="elevation";request.TargetElevation=&height}
+  started,err:=service.StartBalance(ctx,1,1,request);check(err);view,err:=service.GetBalance(ctx,1,started.BalanceID);check(err);save(name,view)
+ }
+ query:=SectionQuery{X1:500000,Y1:3200000,X2:500700,Y2:3200700}
+ profile,err:=service.SectionProfile(ctx,1,ids[0],query);check(err);save("profile",profile)
+ contour,err:=service.ExportContoursDxf(ctx,1,ids[0],ContourQuery{Interval:5,IndexEvery:5});check(err);check(os.WriteFile(filepath.Join(root,"contours.dxf"),contour.Content,0600))
+ section,err:=service.ExportSectionDxf(ctx,1,ids[0],query);check(err);check(os.WriteFile(filepath.Join(root,"section.dxf"),section.Content,0600))
+}

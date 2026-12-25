@@ -1,0 +1,79 @@
+{
+  "clips": [
+    {
+      "id": 1,
+      "targetSolidId": 1,
+      "overlapSolidId": 2,
+      "overlapCode": "S-4",
+      "seq": 1,
+      "volumeBefore": 4080,
+      "clipVolume": 30.566,
+      "volumeAfter": 4049.434,
+      "createdAt": "2026-12-23T09:14:51+08"
+    }
+  ],
+  "before": [
+    {
+      "id": 2,
+      "period": "2026-12",
+      "volume": 499.452,
+      "isClipped": false,
+      "solidId": 4,
+      "solidCode": "S-6",
+      "tunnelId": null,
+      "tunnelName": "",
+      "method": "solid_volume",
+      "volumeBefore": null,
+      "clipVolume": null,
+      "createdAt": "2026-12-23T09:14:52+08"
+    },
+    {
+      "id": 1,
+      "period": "2026-12",
+      "volume": 4049.241,
+      "isClipped": true,
+      "solidId": 1,
+      "solidCode": "S-3",
+      "tunnelId": null,
+      "tunnelName": "",
+      "method": "solid_volume",
+      "volumeBefore": 4080,
+      "clipVolume": 30.566,
+      "createdAt": "2026-12-23T09:14:51+08"
+    }
+  ],
+  "grade": {
+    "avg": 0.00499993750117185,
+    "points": 21,
+    "profile": 101,
+    "start": {
+      "l": 0,
+      "z": 951.8,
+      "slope": 0.004999937501172988,
+      "extended": false
+    },
+    "end": {
+      "l": 400.005,
+      "z": 953.8,
+      "slope": 0.004999937501167298,
+      "extended": false
+    }
+  },
+  "task": "succeeded",
+  "after": [
+    {
+      "id": 1,
+      "period": "2026-12",
+      "volume": 4049.241,
+      "isClipped": true,
+      "solidId": 1,
+      "solidCode": "S-3",
+      "tunnelId": null,
+      "tunnelName": "",
+      "method": "solid_volume",
+      "volumeBefore": 4080,
+      "clipVolume": 30.566,
+      "createdAt": "2026-12-23T09:14:51+08"
+    }
+  ]
+}

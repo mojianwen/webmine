@@ -282,7 +282,7 @@ async function loadChainResult(c: CalcChainView) {
 </script>
 
 <template>
-  <PageSection
+  <PageSection class="flex min-h-0 flex-col overflow-hidden lg:h-full"
     title="块段计算"
     description="面积 × 配套厚度 = 体积，× 体重 = 吨位，× 品位 × 系数 = 金属量。口径必须配对，配错的体积会错 30%~200% 却看不出来。"
     bare
@@ -314,7 +314,7 @@ async function loadChainResult(c: CalcChainView) {
 
     <div
       v-if="mineError || pageError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -326,7 +326,7 @@ async function loadChainResult(c: CalcChainView) {
       </p>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 px-6 py-4 lg:grid-cols-[320px_1fr]">
+    <div v-else class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-[320px_1fr]">
       <!-- 左：口径 -->
       <div class="space-y-3">
         <div class="rounded-lg border border-border p-3">

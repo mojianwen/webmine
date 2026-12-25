@@ -1,0 +1,48 @@
+{
+  "compareId": 1,
+  "reserveVersionId": 1,
+  "version": 1,
+  "blockTonnage": 1080,
+  "sectionTonnage": 1080,
+  "tonnageDiffRate": 0,
+  "blockMetal": {
+    "Au": 3.78
+  },
+  "sectionMetal": {
+    "Au": 3.7800000000000002
+  },
+  "metalDiffRate": {
+    "Au": 0
+  },
+  "requiresNote": true,
+  "isExplained": true,
+  "diffNote": "验收专用：两法总量相同，核查储量分类及差异触发的实际原因。",
+  "tonnageTolerance": 0.05,
+  "metalTolerance": 0.1,
+  "categories": [
+    {
+      "category": "measured",
+      "blockTonnage": 1080,
+      "sectionTonnage": 0,
+      "tonnageDiffRate": 1,
+      "overTolerance": true
+    },
+    {
+      "category": "unclassified",
+      "blockTonnage": 0,
+      "sectionTonnage": 1080,
+      "tonnageDiffRate": -1,
+      "overTolerance": true
+    }
+  ],
+  "overTonnage": false,
+  "overMetal": null,
+  "inputCheck": {
+    "cutoffSchemeMatched": true,
+    "datasetVersionMatched": true,
+    "densityMatched": true,
+    "mismatchedFields": [],
+    "unitFactorMatched": true
+  },
+  "summaryText": "块段法 1080.00 t / 断面法 1080.00 t，吨位差异 +0.00%（分母=断面法），未超 5% 阈值。"
+}

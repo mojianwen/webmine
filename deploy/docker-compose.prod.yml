@@ -1,0 +1,71 @@
+name: webmine
+
+# 用法（在仓库根目录 /opt/webmine）：
+#   docker compose -f deploy/docker-compose.prod.yml build
+#   docker compose -f deploy/docker-compose.prod.yml up -d
+# 变量取 deploy/.env（compose 自动加载同目录 .env）
+# 密钥只通过 WEBMINE_* 环境变量注入，不写进 config.prod.yaml
+
+services:
+  db:
+    build:
+      context: ./db
+    image: webmine-postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: webmine
+      POSTGRES_USER: webmine
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U webmine -d webmine"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    # 不映射 5432 到宿主机：只走 compose 内网
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: webmine-api:${APP_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      WEBMINE_CONFIG_DIR: /app/config
+      WEBMINE_MIGRATIONS_DIR: /app/migrations
+      WEBMINE_DB_DSN: postgres://webmine:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@db:5432/webmine?sslmode=disable
+      WEBMINE_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in deploy/.env}
+    volumes:
+      - ./config.prod.yaml:/app/config/config.prod.yaml:ro
+      - ../data:/data
+      - ../logs:/logs
+      - ../backup:/backup
+    ports:
+      - "8080:8080"          # 走 HTTPS 反代时改成 "127.0.0.1:8080:8080"
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  pgdata:

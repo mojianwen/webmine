@@ -1,0 +1,93 @@
+{
+  "id": 3,
+  "projectId": null,
+  "code": "grid",
+  "method": "grid",
+  "upperDtmId": 2,
+  "lowerDtmId": 1,
+  "upperDtmVersion": 1,
+  "lowerDtmVersion": 1,
+  "boundarySource": "intersection",
+  "boundaryArea": 490000,
+  "clipVolume": "2450000.000000",
+  "fillVolume": "0.000000",
+  "netVolume": "2450000.000000",
+  "gridSpacing": "5.000",
+  "minThickness": "0.010",
+  "layerDsl": "940 22 1050",
+  "params": {
+    "boundaryArea": 490000,
+    "boundaryParts": 1,
+    "boundarySource": "intersection",
+    "cellAreaDiff": 0,
+    "cellAreaSum": 490000,
+    "cellCount": 19600,
+    "edgeCells": 0,
+    "filteredCells": 0,
+    "lowerFaceCount": 392,
+    "lowerVersion": 1,
+    "method": "grid",
+    "skippedCells": 0,
+    "upperChunks": 4,
+    "upperFaceCount": 392,
+    "upperVersion": 1
+  },
+  "layers": [
+    {
+      "seq": 1,
+      "layerFrom": "940.000",
+      "layerTo": "962.000",
+      "isLastClosed": false,
+      "clipVolume": "191241.328750",
+      "fillVolume": "0.000000",
+      "netVolume": "191241.328750"
+    },
+    {
+      "seq": 2,
+      "layerFrom": "962.000",
+      "layerTo": "984.000",
+      "isLastClosed": false,
+      "clipVolume": "374283.862500",
+      "fillVolume": "0.000000",
+      "netVolume": "374283.862500"
+    },
+    {
+      "seq": 3,
+      "layerFrom": "984.000",
+      "layerTo": "1006.000",
+      "isLastClosed": false,
+      "clipVolume": "749193.122500",
+      "fillVolume": "0.000000",
+      "netVolume": "749193.122500"
+    },
+    {
+      "seq": 4,
+      "layerFrom": "1006.000",
+      "layerTo": "1028.000",
+      "isLastClosed": false,
+      "clipVolume": "718834.215000",
+      "fillVolume": "0.000000",
+      "netVolume": "718834.215000"
+    },
+    {
+      "seq": 5,
+      "layerFrom": "1028.000",
+      "layerTo": "1050.000",
+      "isLastClosed": true,
+      "clipVolume": "416447.471250",
+      "fillVolume": "0.000000",
+      "netVolume": "416447.471250"
+    }
+  ],
+  "layerSumMatches": true,
+  "isValid": true,
+  "crossCheck": {
+    "volumeId": 1,
+    "method": "tin",
+    "netVolume": "2450000.000000",
+    "diffPct": 0,
+    "withinTol": true,
+    "comparedAt": "2026-12-22T22:17:11+08:00"
+  },
+  "createdAt": "2026-12-22T22:17:11.545272+08:00"
+}

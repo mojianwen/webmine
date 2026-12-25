@@ -12,7 +12,14 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+// 数组顺序即页签顺序与默认展示项：三维矿体建模排第一并默认显示
 const DOCS = [
+  {
+    key: 'orebody',
+    label: '三维矿体建模',
+    file: 'docs/三维矿体建模-图纸报表自动出图-流程图解.html',
+    desc: '勘查准备 → 矿体建模 → 出图报表：钻孔入库、剖面连体、块体估算后模板化批量出图。',
+  },
   {
     key: 'tunnel',
     label: '巷道测量数字化',
@@ -24,12 +31,6 @@ const DOCS = [
     label: '表面模型算量',
     file: 'docs/表面模型算量-流程图解-V2.html',
     desc: '数据准备 → 建模分析 → 算量出图：六节点沿数据链流转，成果反哺地表模型迭代闭环。',
-  },
-  {
-    key: 'orebody',
-    label: '三维矿体建模',
-    file: 'docs/三维矿体建模-图纸报表自动出图-流程图解.html',
-    desc: '勘查准备 → 矿体建模 → 出图报表：钻孔入库、剖面连体、块体估算后模板化批量出图。',
   },
 ]
 

@@ -1,0 +1,23 @@
+# 构建上下文瘦身/防泄漏：生产镜像不需要本地依赖、运行数据与密钥
+.git
+.gitignore
+.workbuddy
+.agents
+docs
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+data
+logs
+backup
+*.exe
+*.exe~
+*.log
+config.yaml
+config.prod.yaml
+.env
+.env.*
+.tmp-verify
+deploy/.env
+deploy/config.prod.yaml

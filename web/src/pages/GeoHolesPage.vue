@@ -189,15 +189,14 @@ async function confirmCreateDataset() {
 
 <template>
   <!--
-    三维视图把卡片定高成「一屏减掉 main 的 p-5」并改成 flex 列：
-    视口吃掉剩下的全部竖向空间，页面不再出现"卡片下面空一条"的观感。
-    列表视图保持自然高度（表格该滚就滚页面，别把分页挤进内滚区）。
+    满屏布局：三维/列表两种视图都锁一屏（lg:h-full 参照布局层剩余高度），
+    三维画布撑满卡片、列表表格在卡片内滚动且分页固定在底部；移动端仍按文档流自然高度。
   -->
   <PageSection
     title="钻孔库总览"
     description="默认三维总览：整库钻孔的空间分布、孔深与偏移一眼看清，可量距离/面积/体积；切到列表做逐孔检索与录入。"
     bare
-    :class="view === '3d' ? 'lg:flex lg:flex-col lg:h-[calc(100vh-2.5rem)]' : ''"
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <Drill class="h-5 w-5 text-primary" />
@@ -239,7 +238,6 @@ async function confirmCreateDataset() {
         </Button>
         <Button
           v-if="canUpdateMapping"
-          variant="outline"
           size="sm"
           @click="router.push({ name: 'geo-hole-mapping' })"
         >
@@ -251,7 +249,7 @@ async function confirmCreateDataset() {
     <!-- 错误提示 -->
     <div
       v-if="mineError || listError"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -303,11 +301,8 @@ async function confirmCreateDataset() {
       </div>
     </div>
 
-    <!-- 内容区：三维视图下作为 flex 列的伸缩项（min-h-0 让它能真正收缩），列表视图保持自然高度 -->
-    <div
-      class="px-6 pt-2"
-      :class="view === '3d' ? 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:pb-3' : ''"
-    >
+    <!-- 内容区：两种视图都占满剩余高度；三维画布撑满、列表表格内部滚动 -->
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-3 pt-2">
       <!-- 无库时引导建库 -->
       <EmptyState
         v-if="!datasets.length && !loading"
@@ -332,17 +327,17 @@ async function confirmCreateDataset() {
         @open-hole="openHoleDetail"
       />
 
-      <div v-else-if="holes.length" class="overflow-x-auto">
-        <Table>
-          <TableHeader>
+      <div v-else-if="holes.length" class="min-h-0 flex-1 overflow-hidden">
+        <Table container-class="h-full">
+          <TableHeader class="sticky top-0 z-10 bg-card">
             <TableRow>
-              <TableHead class="w-28">孔号</TableHead>
-              <TableHead class="w-20">孔别</TableHead>
-              <TableHead>孔口坐标</TableHead>
-              <TableHead class="w-24">孔深</TableHead>
-              <TableHead class="w-24">方位角</TableHead>
-              <TableHead class="w-24">倾角</TableHead>
-              <TableHead class="w-32">开孔日期</TableHead>
+              <TableHead class="w-28 whitespace-nowrap">孔号</TableHead>
+              <TableHead class="w-20 whitespace-nowrap">孔别</TableHead>
+              <TableHead class="whitespace-nowrap">孔口坐标</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">孔深</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">方位角</TableHead>
+              <TableHead class="w-24 whitespace-nowrap">倾角</TableHead>
+              <TableHead class="w-32 whitespace-nowrap">开孔日期</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -378,7 +373,7 @@ async function confirmCreateDataset() {
 
       <EmptyState v-else-if="!loading" title="没有钻孔" description="当前钻孔库还没有钻孔，点右上角「录入钻孔」开始。" />
 
-      <div v-if="view === 'list' && totalPages > 1" class="flex justify-center py-4">
+      <div v-if="view === 'list' && totalPages > 1" class="flex shrink-0 justify-center border-t border-border py-3">
         <Pagination :page="page" :total-pages="totalPages" @update:page="changePage" />
       </div>
     </div>

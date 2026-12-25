@@ -195,4 +195,16 @@ describe('ReportTemplatePage', () => {
     expect(wrapper.text()).toContain('内置')
     expect(wrapper.findAll('button').some((b) => b.text().includes('停用'))).toBe(false)
   })
+
+  it('「新建模板」在模板列表标题行，点击后进入新建态', async () => {
+    const wrapper = await mountPage()
+    const btn = buttonByText(wrapper, '新建模板')
+    // 入口与「模板（n）」标题同处左侧列表卡片头部
+    expect(btn.element.parentElement?.textContent).toContain('模板（1）')
+    await btn.trigger('click')
+    await flushPromises()
+    // 编码/数据源放开可填，保存因缺名称与必需列保持禁用
+    expect(wrapper.find('#tpl-code').attributes('disabled')).toBeUndefined()
+    expect(buttonByText(wrapper, '保存').attributes('disabled')).toBeDefined()
+  })
 })

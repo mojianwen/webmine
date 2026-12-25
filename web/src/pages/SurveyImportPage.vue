@@ -537,8 +537,8 @@ const marks = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="mineError" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+  <div class="flex min-h-0 flex-col gap-3 lg:h-full">
+    <div v-if="mineError" class="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
       <TriangleAlert class="mr-1 inline size-4" />{{ mineError.message }}
     </div>
 
@@ -546,6 +546,7 @@ const marks = computed(() => {
       bare
       title="测量数据导入"
       description="导线（巷道名 + 测站）是骨架，支距是断面的原始数据。一组支距即刻生成一个断面。"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <template #icon><Ruler class="size-5 text-primary" /></template>
       <template #actions>
@@ -554,14 +555,14 @@ const marks = computed(() => {
         </Button>
       </template>
 
-      <div v-if="pageError" class="m-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+      <div v-if="pageError" class="m-4 shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
         {{ pageError.message }}
       </div>
 
-      <div class="grid gap-4 p-4 lg:grid-cols-12">
+      <div class="grid min-h-0 flex-1 gap-4 overflow-hidden p-4 lg:grid-cols-12 lg:grid-rows-1">
         <!-- ===== 左：导线列表 ===== -->
-        <div class="lg:col-span-4">
-          <div class="rounded-lg border border-border">
+        <div class="flex min-h-0 flex-col lg:col-span-4">
+          <div class="flex min-h-0 flex-1 flex-col rounded-lg border border-border">
             <div class="flex items-center gap-2 border-b border-border p-2">
               <Input v-model="keyword" class="h-8 text-xs" placeholder="按编号/巷道名搜索" />
               <Button v-if="canWrite" size="sm" class="shrink-0" @click="createOpen = true; resetCreate()">
@@ -576,7 +577,7 @@ const marks = computed(() => {
               class="m-3"
             />
 
-            <ul v-else class="max-h-[520px] divide-y divide-border overflow-auto">
+            <ul v-else class="min-h-0 flex-1 divide-y divide-border overflow-auto">
               <li
                 v-for="t in traverses"
                 :key="t.id"
@@ -609,7 +610,7 @@ const marks = computed(() => {
         </div>
 
         <!-- ===== 右：录入与明细 ===== -->
-        <div class="lg:col-span-8">
+        <div class="min-h-0 overflow-y-auto pr-1 lg:col-span-8">
           <EmptyState
             v-if="!selectedId"
             title="请选择一条导线"

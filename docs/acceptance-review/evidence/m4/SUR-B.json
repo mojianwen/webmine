@@ -1,0 +1,38 @@
+{
+  "id": 2,
+  "projectId": null,
+  "code": "SUR-B",
+  "name": "SUR-B",
+  "pointSetId": 2,
+  "versionNo": 1,
+  "buildMethod": "tin",
+  "pointCount": 225,
+  "faceCount": 392,
+  "chunkCount": 4,
+  "zMin": 945.149,
+  "zMax": 1044.862,
+  "hasHole": false,
+  "holeNote": "",
+  "status": "ready",
+  "area": 490000,
+  "buildParams": {
+    "area": 490000,
+    "filter": {
+      "droppedDegenerate": 0,
+      "droppedLongEdge": 0,
+      "input": 392,
+      "kept": 392,
+      "maxEdgeLen": 0,
+      "medianEdge": 50,
+      "minAngleDeg": 45
+    },
+    "holeArea": 0,
+    "maxEdge": 0,
+    "minAngle": 0,
+    "mode": "scatter",
+    "pointSetCode": "SUR-B",
+    "pointSetValid": 225,
+    "ringCount": 1
+  },
+  "createdAt": "2026-12-22T22:17:11.428416+08:00"
+}

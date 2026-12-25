@@ -313,6 +313,7 @@ async function saveMapping() {
     title="建库与字段映射"
     description="管理钻孔库（数据集）与导入用的字段映射方案。"
     bare
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
     <template #icon>
       <Database class="h-5 w-5 text-primary" />
@@ -335,7 +336,7 @@ async function saveMapping() {
 
     <div
       v-if="mineError || error"
-      class="mx-6 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      class="mx-6 mt-4 shrink-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
       <p class="flex items-center gap-1.5 font-medium">
         <TriangleAlert class="h-4 w-4" />
@@ -344,9 +345,9 @@ async function saveMapping() {
       <p class="mt-1">{{ (mineError || error)?.message }}</p>
     </div>
 
-    <div class="space-y-8 px-6 py-4">
+    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden px-6 py-4">
       <!-- 数据集 -->
-      <section>
+      <section class="flex min-h-0 flex-1 flex-col">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-medium">
             钻孔库
@@ -357,16 +358,16 @@ async function saveMapping() {
             新建钻孔库
           </Button>
         </div>
-        <div v-if="datasets.length" class="mt-3 overflow-x-auto">
-          <Table>
-            <TableHeader>
+        <div v-if="datasets.length" class="mt-3 min-h-0 flex-1 overflow-hidden">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-28">编码</TableHead>
+                <TableHead class="w-28 whitespace-nowrap">编码</TableHead>
                 <TableHead>名称</TableHead>
-                <TableHead class="w-24">类型</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">类型</TableHead>
                 <TableHead>元素</TableHead>
-                <TableHead class="w-20">孔数</TableHead>
-                <TableHead class="w-20">样品数</TableHead>
+                <TableHead class="w-20 whitespace-nowrap">孔数</TableHead>
+                <TableHead class="w-20 whitespace-nowrap">样品数</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -391,7 +392,7 @@ async function saveMapping() {
       </section>
 
       <!-- 字段映射 -->
-      <section>
+      <section class="flex min-h-0 flex-1 flex-col">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-medium">
             字段映射方案
@@ -405,15 +406,15 @@ async function saveMapping() {
         <p class="mt-1 text-xs text-muted-foreground">
           可选。导入时默认按内置别名表自动对齐表头，这里只用来复用「列名特殊」的那几套。
         </p>
-        <div v-if="mappings.length" class="mt-3 overflow-x-auto">
-          <Table>
-            <TableHeader>
+        <div v-if="mappings.length" class="mt-3 min-h-0 flex-1 overflow-hidden">
+          <Table container-class="h-full">
+            <TableHeader class="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead class="w-28">编码</TableHead>
+                <TableHead class="w-28 whitespace-nowrap">编码</TableHead>
                 <TableHead>名称</TableHead>
-                <TableHead class="w-24">目标表</TableHead>
-                <TableHead class="w-20">可复用</TableHead>
-                <TableHead class="w-16 text-right">操作</TableHead>
+                <TableHead class="w-24 whitespace-nowrap">目标表</TableHead>
+                <TableHead class="w-20 whitespace-nowrap">可复用</TableHead>
+                <TableHead class="w-16 whitespace-nowrap text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

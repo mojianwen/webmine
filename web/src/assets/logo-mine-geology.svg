@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- 矿山地质系统标识：山峰轮廓 + 地下岩层（主色 #0092AE） -->
+  <path d="M1.5 22 9.8 8l4.4 7.4L18.6 6.8 30.5 22H1.5Z" fill="#0092AE" />
+  <path d="M9.8 8 7.4 15.2l2.2-1.6 2 1.3L9.8 8Z" fill="#FFFFFF" />
+  <path d="M18.6 6.8 17.3 12.2l1.7-1.2 1.6 1.3L18.6 6.8Z" fill="#FFFFFF" />
+  <rect x="1.5" y="23.8" width="29" height="2.2" rx="1.1" fill="#0092AE" />
+  <rect x="4.5" y="27" width="23" height="1.8" rx="0.9" fill="#0092AE" />
+  <rect x="8" y="29.8" width="16" height="1.8" rx="0.9" fill="#0092AE" />
+</svg>

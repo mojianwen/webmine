@@ -1,0 +1,230 @@
+{
+ "at": "2026-12-23T02:12:17.146Z",
+ "results": [
+  {
+   "id": "S3-11a",
+   "name": "断面条数",
+   "want": 13,
+   "got": 13,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-11b",
+   "name": "断面类型全部 arc_arch",
+   "want": "arc_arch",
+   "got": "arc_arch",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-11c",
+   "name": "拱断面面积（3 宽 / 全高 3.1 / 直墙 1.6）",
+   "want": "8.3343",
+   "got": "8.3343",
+   "tol": "≤0.5%",
+   "pass": true,
+   "note": "偏差 0.000%"
+  },
+  {
+   "id": "S3-11d",
+   "name": "13 条断面面积一致（max−min）",
+   "want": 0,
+   "got": 0,
+   "tol": "≤0.01 m²",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-11e",
+   "name": "areaMatched / 周长",
+   "want": "（记录）",
+   "got": "{\"perim\":10.9124}",
+   "tol": null,
+   "pass": true,
+   "note": "拱参数化 24 段，理论偏差 0.28%"
+  },
+  {
+   "id": "S3-11f",
+   "name": "内插面积（5 点实测 → Hermite）",
+   "want": "8.3343",
+   "got": "8.3059",
+   "tol": "≤1%",
+   "pass": true,
+   "note": "偏差 0.341%；crownRise=1.486 haunchRise=1.308"
+  },
+  {
+   "id": "S3-11g",
+   "name": "dryRun 不落库",
+   "want": 13,
+   "got": 13,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-12a",
+   "name": "点序反 → 自动按 U 排序（不报错，面积仍对）",
+   "want": "8.3343",
+   "got": "8.2747",
+   "tol": "≤1%",
+   "pass": true,
+   "note": "status=201"
+  },
+  {
+   "id": "S3-12b",
+   "name": "实测点 U 超出半净宽被拒",
+   "want": "70009 / 400+",
+   "got": "400/70009",
+   "tol": 0,
+   "pass": true,
+   "note": "断面参数非法: 拱部实测点不成立: 第 1 个实测点的 U=-1.9 m 超出半净宽 1.5 m：实测点必须落在断面净宽范围内"
+  },
+  {
+   "id": "S3-16a",
+   "name": "拱巷体积（B·h1+πB²/8）×60",
+   "want": "500.058",
+   "got": "499.452",
+   "tol": "≤0.5%",
+   "pass": true,
+   "note": "偏差 0.121%；面数 56"
+  },
+  {
+   "id": "S3-16b",
+   "name": "拱断面点数 / 环形边数",
+   "want": "（记录）",
+   "got": "{\"faceCount\":56}",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-18a",
+   "name": "T500-1 出口闸门",
+   "want": true,
+   "got": true,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-18b",
+   "name": "T500-3 出口闸门",
+   "want": true,
+   "got": true,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-21a",
+   "name": "裁剪前体积 主巷/穿脉",
+   "want": "（记录）",
+   "got": "4080 / 612",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-21b",
+   "name": "裁剪后体积 主巷/穿脉",
+   "want": "（记录）",
+   "got": "4049.241 / 612",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-21c",
+   "name": "裁剪明细",
+   "want": "（记录）",
+   "got": "[{\"id\":1,\"overlap\":2,\"v\":30.566}]",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-21d",
+   "name": "裁剪后主巷 = 裁剪前 − 交叠(3.0×3.0×3.4)",
+   "want": "4049.400",
+   "got": "4049.241",
+   "tol": "≤0.5%",
+   "pass": true,
+   "note": "偏差 0.004%；明细裁剪量合计 30.566"
+  },
+  {
+   "id": "S3-22",
+   "name": "守恒：总量减少量 = 交叠体积",
+   "want": "30.600",
+   "got": "30.759",
+   "tol": "≤1%",
+   "pass": true,
+   "note": "总量 4692.000 → 4661.241"
+  },
+  {
+   "id": "S3-23-exit",
+   "name": "拱巷端口的判定依据（v1.3：按沿走向偏离 + 断面偏心分列）",
+   "want": "（记录）",
+   "got": "端面沿走向偏离中线端点 0 m ≤ 0.5 m，法向夹角 0° ≤ 15°（断面形心相对中线偏心 0.829 m，已按走向投影扣除）；邻域 0.5 m 内没有相邻巷道断面或井筒——这是假出口，必须画控制线连接后才能计量",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23a",
+   "name": "无交叠实体可计量（is_clipped=false）",
+   "want": "succeeded",
+   "got": "succeeded",
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23b",
+   "name": "计量不改变实体体积",
+   "want": 499.452,
+   "got": 499.452,
+   "tol": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23c",
+   "name": "台账行数（period=2026-12）",
+   "want": "（记录）",
+   "got": "2",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23d",
+   "name": "台账合计",
+   "want": "（记录）",
+   "got": "4548.693",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23e",
+   "name": "台账明细",
+   "want": "（记录）",
+   "got": "[{\"solid\":\"S-4\",\"v\":499.452,\"clip\":false},{\"solid\":\"S-1\",\"v\":4049.241,\"clip\":true}]",
+   "tol": null,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "S3-23f",
+   "name": "台账逐行 = 对应实体当前体积",
+   "want": "4548.693",
+   "got": "4548.693",
+   "tol": "≤0.01%",
+   "pass": true,
+   "note": "差 0.0000"
+  }
+ ]
+}

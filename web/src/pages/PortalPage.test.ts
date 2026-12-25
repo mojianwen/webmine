@@ -74,7 +74,8 @@ describe('PortalPage', () => {
     const wrapper = await mountPortal()
 
     expect(wrapper.text()).toContain('欢迎回来，老莫！')
-    expect(wrapper.text()).toContain('系统管理员')
+    // 横幅不再显示角色徽章（角色信息只在右上角用户菜单里）
+    expect(wrapper.text()).not.toContain('系统管理员')
     expect(myMinesApi).toHaveBeenCalledTimes(1)
     expect(monitorSummary).toHaveBeenCalledWith(1)
 
@@ -90,7 +91,7 @@ describe('PortalPage', () => {
     expect(wrapper.text()).toContain('业务流程图解')
     // 页签区保留三业务切换
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs.map((t) => t.text())).toEqual(['巷道测量数字化', '表面模型算量', '三维矿体建模'])
+    expect(tabs.map((t) => t.text())).toEqual(['三维矿体建模', '巷道测量数字化', '表面模型算量'])
   })
 
   it('无任何业务权限时横幅收起入口按钮，且不发监测请求', async () => {

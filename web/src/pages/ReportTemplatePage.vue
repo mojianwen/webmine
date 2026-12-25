@@ -284,16 +284,11 @@ onMounted(load)
   <PageSection
     title="报表模板映射"
     description="上传客户 xlsx 表样后配置列映射；缺必需列时保存会被拒绝。"
+    class="flex min-h-0 flex-col overflow-hidden lg:h-full"
   >
-    <template #actions>
-      <Button size="sm" variant="outline" :disabled="loading" @click="startNew">
-        <Plus class="mr-1 h-3.5 w-3.5" />新建模板
-      </Button>
-    </template>
-
     <div
       v-if="pageError"
-      class="mb-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
+      class="mb-3 flex shrink-0 items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
     >
       <TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
       <div>
@@ -302,19 +297,28 @@ onMounted(load)
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+    <div
+      class="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[300px_1fr] lg:grid-rows-1"
+    >
       <!-- 模板列表 -->
-      <div class="rounded-lg border bg-card">
-        <div class="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-          模板（{{ templates.length }}）
+      <div class="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
+        <div
+          class="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5"
+        >
+          <span class="text-xs font-medium text-muted-foreground">
+            模板（{{ templates.length }}）
+          </span>
+          <Button size="sm" class="whitespace-nowrap" :disabled="loading" @click="startNew">
+            <Plus class="mr-1 h-3.5 w-3.5" />新建模板
+          </Button>
         </div>
-        <div v-if="loading" class="p-4 text-xs text-muted-foreground">加载中…</div>
+        <div v-if="loading" class="shrink-0 p-4 text-xs text-muted-foreground">加载中…</div>
         <EmptyState
           v-else-if="templates.length === 0"
           title="还没有报表模板"
-          description="点右上角「新建模板」，或刷新页面让系统补种内置模板。"
+          description="点上面的「新建模板」，或刷新页面让系统补种内置模板。"
         />
-        <ul v-else class="max-h-[520px] divide-y overflow-auto">
+        <ul v-else class="min-h-0 flex-1 divide-y overflow-auto">
           <li v-for="t in templates" :key="t.id">
             <button
               type="button"
@@ -341,8 +345,8 @@ onMounted(load)
       </div>
 
       <!-- 编辑区 -->
-      <div class="rounded-lg border bg-card">
-        <div class="flex items-center justify-between border-b px-4 py-2">
+      <div class="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
+        <div class="flex shrink-0 items-center justify-between border-b px-4 py-2">
           <div class="text-xs font-medium">
             {{ isNew ? '新建模板' : form.name || '未命名模板' }}
             <Badge v-if="form.builtin" variant="outline" class="ml-1">内置</Badge>
@@ -362,7 +366,7 @@ onMounted(load)
           </div>
         </div>
 
-        <div class="space-y-4 p-4">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="space-y-1.5">
               <label class="text-xs font-medium text-muted-foreground" for="tpl-code">模板编码</label>
@@ -439,7 +443,7 @@ onMounted(load)
               单元格填「数据区第一行的起始格」（如 D5），行数由数据决定；表头请在模板里自己写，
               这一页只管哪一列放哪个字段。
             </p>
-            <div class="max-h-[300px] space-y-1.5 overflow-auto pr-1">
+            <div class="space-y-1.5 pr-1">
               <div
                 v-for="(r, i) in form.rows"
                 :key="i"
